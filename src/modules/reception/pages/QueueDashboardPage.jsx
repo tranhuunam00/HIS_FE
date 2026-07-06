@@ -506,6 +506,9 @@ export default function QueueDashboardPage() {
         }
       }
     }
+    if (v.appointment && !v.appointment.service) {
+      return "Nội khoa";
+    }
     return null;
   };
 
