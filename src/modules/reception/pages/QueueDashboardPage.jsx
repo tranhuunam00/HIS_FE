@@ -506,7 +506,7 @@ export default function QueueDashboardPage() {
         }
       }
     }
-    return null;
+    return "Nội khoa";
   };
 
   const renderVisitCard = (visit) => {
@@ -733,6 +733,11 @@ export default function QueueDashboardPage() {
                   <div>
                     <span style={{ color: '#94a3b8' }}>Dịch vụ:</span> <strong>{visit.appointment.service?.name || 'Khám tổng quát'}</strong>
                   </div>
+                  {specialtyName && (
+                    <div>
+                      <span style={{ color: '#94a3b8' }}>Chuyên khoa:</span> <strong style={{ color: '#0369a1' }}>{specialtyName}</strong>
+                    </div>
+                  )}
                   <div>
                     <span style={{ color: '#94a3b8' }}>Bác sĩ:</span> <strong>{visit.appointment.doctor?.fullName || 'Bác sĩ bất kỳ'}</strong>
                   </div>
@@ -761,6 +766,11 @@ export default function QueueDashboardPage() {
                   <div>
                     <span style={{ color: '#94a3b8' }}>Địa chỉ:</span> <strong>{visit.patient?.address || 'N/A'}</strong>
                   </div>
+                  {specialtyName && (
+                    <div>
+                      <span style={{ color: '#94a3b8' }}>Chuyên khoa khám:</span> <strong style={{ color: '#0369a1' }}>{specialtyName}</strong>
+                    </div>
+                  )}
                   {visit.patient?.cccd && (
                     <div>
                       <span style={{ color: '#94a3b8' }}>CCCD/HC:</span> <strong>{visit.patient.cccd}</strong>
