@@ -487,6 +487,10 @@ export default function QueueDashboardPage() {
         if (specialty) return specialty.name;
       }
     }
+    if (v.appointment?.specialtyId) {
+      const specialty = specialties.find(s => s.id === v.appointment.specialtyId);
+      if (specialty) return specialty.name;
+    }
     if (v.appointment?.serviceId) {
       const svc = allServices.find(s => s.id === v.appointment.serviceId);
       if (svc && svc.specialtyId) {
@@ -505,9 +509,6 @@ export default function QueueDashboardPage() {
           if (specialty) return specialty.name;
         }
       }
-    }
-    if (v.appointment && !v.appointment.service) {
-      return "Nội khoa";
     }
     return null;
   };
