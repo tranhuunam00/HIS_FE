@@ -505,18 +505,6 @@ export default function QueueDashboardPage() {
       return { color: '#10b981', label: 'Thuong', bg: '#f0fdf4', border: '#bbf7d0' };
     };
     const prio = getPriorityStyle(visit.priorityLevel);
-
-    const getWaitTimeText = (createdAt) => {
-      if (!createdAt) return 'Vua xong';
-      const diffMs = new Date() - new Date(createdAt);
-      const diffMins = Math.floor(diffMs / 60000);
-      if (diffMins < 1) return 'Vua xong';
-      if (diffMins < 60) return `${diffMins} phut`;
-      const diffHours = Math.floor(diffMins / 60);
-      return `${diffHours} gio ${diffMins % 60} phut`;
-    };
-    const waitTime = getWaitTimeText(visit.createdAt);
-
     const isExpanded = expandedVisitId === visit.id;
 
     return (
@@ -527,29 +515,26 @@ export default function QueueDashboardPage() {
           marginBottom: '10px',
           borderRadius: '10px',
           borderLeft: `4px solid ${cardBorderColor}`,
-          boxShadow: isExpanded ? '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)' : '0 2px 4px rgba(0,0,0,0.02)',
+          boxShadow: isExpanded ? '0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.02)' : '0 2px 4px rgba(0,0,0,0.02)',
           background: '#fff',
           border: isExpanded ? '1px solid #0284c7' : '1px solid #edf2f7',
-          width: isExpanded ? '580px' : '100%',
-          zIndex: isExpanded ? 50 : 1,
-          position: 'relative',
-          transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+          width: '100%',
+          transition: 'all 0.2s ease-in-out'
         }}
         styles={{ body: { padding: '10px' } }}
         className="queue-card-hover"
       >
-        <div style={{ display: 'flex', gap: '12px' }}>
-          {/* LEFT SIDE: Standard queue card content */}
-          <div style={{ flex: '0 0 270px', width: '270px', display: 'flex', flexDirection: 'column' }}>
-            {/* Patient Name and STT badge */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px', flexWrap: 'nowrap', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          {/* Patient Name, STT and Detail Button */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginBottom: '4px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1, minWidth: 0 }}>
               <span style={{
-                fontSize: '10px',
+                fontSize: '9px',
                 fontWeight: '700',
                 color: prio.color,
                 backgroundColor: prio.bg,
-                padding: '1px 5px',
-                borderRadius: '4px',
+                padding: '1px 4px',
+                borderRadius: '3px',
                 border: `1px solid ${prio.border}`,
                 whiteSpace: 'nowrap'
               }}>
@@ -559,200 +544,185 @@ export default function QueueDashboardPage() {
                 {visit.patient?.fullName}
               </Text>
             </div>
+            <Tooltip title={isExpanded ? "Thu gọn" : "Xem chi tiết"}>
+              <Button
+                type="text"
+                size="small"
+                icon={<FileTextOutlined />}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setExpandedVisitId(isExpanded ? null : visit.id);
+                }}
+                style={{
+                  color: isExpanded ? '#0284c7' : '#64748b',
+                  padding: '0 4px',
+                  height: '20px',
+                  display: 'flex',
+                  alignItems: 'center'
+                }}
+              />
+            </Tooltip>
+          </div>
 
-            {/* Tag, visit code, and wait time */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'nowrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Tag color={detailed.color} style={{ fontWeight: '600', fontSize: '9px', borderRadius: '3px', textTransform: 'uppercase', border: 'none', padding: '0 4px', margin: 0 }}>
-                  {detailed.label}
-                </Tag>
-                <span style={{ fontSize: '9px', color: '#94a3b8', fontStyle: 'italic' }}>
-                  #{visit.visitCode?.slice(-4) || ''}
-                </span>
-              </div>
-              <span style={{ fontSize: '10px', color: '#64748b', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                <ClockCircleOutlined style={{ fontSize: '9px' }} /> {waitTime}
+          {/* Tag, visit code, and reception time */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'nowrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <Tag color={detailed.color} style={{ fontWeight: '600', fontSize: '9px', borderRadius: '3px', textTransform: 'uppercase', border: 'none', padding: '0 4px', margin: 0 }}>
+                {detailed.label}
+              </Tag>
+              <span style={{ fontSize: '9px', color: '#94a3b8', fontStyle: 'italic' }}>
+                #{visit.visitCode?.slice(-4) || ''}
               </span>
             </div>
+            <span style={{ fontSize: '10px', color: '#64748b', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
+              <ClockCircleOutlined style={{ fontSize: '9px' }} /> {dayjs(visit.createdAt).format('HH:mm')}
+            </span>
+          </div>
 
-            {/* Reason, Room and Doctor */}
-            <div style={{ fontSize: '11px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '2px', marginBottom: '6px' }}>
-              <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                <span style={{ color: '#94a3b8' }}>Ly do:</span> {visit.reason || 'Kham tong quan'}
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                  <HomeOutlined style={{ color: '#94a3b8', fontSize: '11px' }} />
-                  <strong style={{ color: '#334155' }}>{visit.currentRoom?.name || 'Chua dieu phoi'}</strong>
-                </span>
-                {visit.currentDoctor?.fullName && (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                    <UserOutlined style={{ color: '#94a3b8', fontSize: '11px' }} />
-                    BS. <strong style={{ color: '#334155' }}>{visit.currentDoctor.nickname || visit.currentDoctor.fullName}</strong>
-                  </span>
-                )}
-              </div>
+          {/* Reason, Room and Doctor */}
+          <div style={{ fontSize: '11px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '2px', marginBottom: '6px' }}>
+            <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <span style={{ color: '#94a3b8' }}>Ly do:</span> {visit.reason || 'Kham tong quan'}
             </div>
-
-            {/* Service progress */}
-            {totalCount > 0 && (
-              <div style={{ marginBottom: '6px', background: '#f0f9ff', padding: '4px 6px', borderRadius: '4px', border: '1px solid #e0f2fe' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', fontWeight: '600', color: '#0284c7', marginBottom: '2px' }}>
-                  <span>Tien do CLS: {completedCount}/{totalCount} DV</span>
-                  <span>{progressPercent}%</span>
-                </div>
-                <Progress percent={progressPercent} size="small" showInfo={false} strokeColor="#0284c7" trailColor="#e0f2fe" strokeWidth={4} style={{ margin: 0 }} />
-              </div>
-            )}
-
-            {/* Vital signs */}
-            {(visit.pulse || visit.bloodPressure || visit.temperature) ? (
-              <div style={{ marginBottom: '6px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                {visit.pulse && (
-                  <span style={{ fontSize: '9px', fontWeight: '500', background: '#fef2f2', color: '#dc2626', padding: '1px 4px', borderRadius: '3px', border: '1px solid #fee2e2' }}>
-                    ❤️ {visit.pulse}
-                  </span>
-                )}
-                {visit.bloodPressure && (
-                  <span style={{ fontSize: '9px', fontWeight: '500', background: '#f0f9ff', color: '#0284c7', padding: '1px 4px', borderRadius: '3px', border: '1px solid #e0f2fe' }}>
-                    🩸 {visit.bloodPressure}
-                  </span>
-                )}
-                {visit.temperature && (
-                  <span style={{ fontSize: '9px', fontWeight: '500', background: '#fffbeb', color: '#d97706', padding: '1px 4px', borderRadius: '3px', border: '1px solid #fef3c7' }}>
-                    🌡️ {visit.temperature}°
-                  </span>
-                )}
-              </div>
-            ) : null}
-
-            {/* Action buttons */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: '6px', borderTop: '1px solid #f1f5f9' }}>
-              {visit.status === 'ALL_SERVICES_DONE' ? (
-                <Button
-                  type="primary"
-                  size="small"
-                  icon={<CheckCircleOutlined />}
-                  onClick={() => handleConfirmResultsWait(visit.id)}
-                  style={{ backgroundColor: '#10b981', borderColor: '#10b981', fontSize: '10px', borderRadius: '4px', padding: '0 6px', height: '22px' }}
-                >
-                  Cho KQ
-                </Button>
-              ) : <div />}
-              <div style={{ display: 'flex', gap: '4px' }}>
-                <Button
-                  size="small"
-                  icon={<FileTextOutlined />}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setExpandedVisitId(isExpanded ? null : visit.id);
-                  }}
-                  style={{
-                    color: isExpanded ? '#fff' : '#0284c7',
-                    backgroundColor: isExpanded ? '#0284c7' : '#fff',
-                    borderColor: '#0284c7',
-                    fontSize: '10px',
-                    borderRadius: '4px',
-                    padding: '0 6px',
-                    height: '22px'
-                  }}
-                >
-                  {isExpanded ? 'Thu gọn' : 'Chi tiết'}
-                </Button>
-                {hasBranchPermission('canCheckIn') && (
-                  <>
-                    <Button
-                      size="small"
-                      icon={<HeartOutlined />}
-                      onClick={(e) => { e.stopPropagation(); handleOpenVitals(visit); }}
-                      style={{ color: '#ef4444', borderColor: '#fca5a5', fontSize: '10px', borderRadius: '4px', padding: '0 6px', height: '22px' }}
-                    >
-                      Sinh hieu
-                    </Button>
-                    <Button
-                      size="small"
-                      type="primary"
-                      ghost
-                      icon={<ArrowRightOutlined />}
-                      onClick={(e) => { e.stopPropagation(); handleOpenTransfer(visit); }}
-                      style={{ color: '#059669', borderColor: '#a7f3d0', fontSize: '10px', borderRadius: '4px', padding: '0 6px', height: '22px' }}
-                    >
-                      Dieu phoi
-                    </Button>
-                  </>
-                )}
-              </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
+                <HomeOutlined style={{ color: '#94a3b8', fontSize: '11px' }} />
+                <strong style={{ color: '#334155' }}>{visit.currentRoom?.name || 'Chua dieu phoi'}</strong>
+              </span>
+              {visit.currentDoctor?.fullName && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
+                  <UserOutlined style={{ color: '#94a3b8', fontSize: '11px' }} />
+                  BS. <strong style={{ color: '#334155' }}>{visit.currentDoctor.nickname || visit.currentDoctor.fullName}</strong>
+                </span>
+              )}
             </div>
           </div>
 
-          {/* RIGHT SIDE: Expanded Original Booking / Patient details */}
-          {isExpanded && (
-            <>
-              <div style={{ width: '1px', background: '#e2e8f0', alignSelf: 'stretch' }} />
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', fontSize: '11px', color: '#334155', gap: '6px', minWidth: 0 }}>
-                {visit.appointment ? (
-                  <>
-                    <div style={{ fontWeight: 700, fontSize: '12px', color: '#0284c7', borderBottom: '1px dashed #e2e8f0', paddingBottom: '4px', marginBottom: '2px', textTransform: 'uppercase' }}>
-                      Thông tin đặt lịch gốc
-                    </div>
-                    <div>
-                      <span style={{ color: '#94a3b8', fontWeight: 500 }}>Thời gian đặt:</span> <strong style={{ color: '#0f172a' }}>{visit.appointment.startTime}</strong> ngày <strong>{dayjs(visit.appointment.appointmentDate).format('DD/MM/YYYY')}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#94a3b8', fontWeight: 500 }}>Dịch vụ khám:</span> <strong>{visit.appointment.service?.name || 'Khám tổng quát'}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#94a3b8', fontWeight: 500 }}>Bác sĩ chỉ định:</span> <strong>{visit.appointment.doctor?.fullName || 'Bác sĩ bất kỳ'}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#94a3b8', fontWeight: 500 }}>SĐT liên hệ:</span> <strong>{visit.appointment.phone || visit.patient?.phone || 'N/A'}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#94a3b8', fontWeight: 500 }}>Trạng thái TK:</span>{' '}
-                      <Tag color={visit.appointment.isGuest ? 'warning' : 'success'} style={{ fontSize: '9px', lineHeight: '14px', margin: 0, padding: '0 4px' }}>
-                        {visit.appointment.isGuest ? 'Chưa đăng nhập' : 'Đã đăng ký'}
-                      </Tag>
-                    </div>
-                    <div style={{ background: '#f8fafc', padding: '6px', borderRadius: '4px', border: '1px solid #f1f5f9', marginTop: '4px', overflowY: 'auto', flex: 1, maxHeight: '80px' }}>
-                      <div style={{ fontWeight: 600, color: '#64748b', fontSize: '9px', marginBottom: '2px' }}>GHI CHÚ / TRIỆU CHỨNG:</div>
-                      <div style={{ fontStyle: 'italic', wordBreak: 'break-word', color: '#475569' }}>
-                        {visit.appointment.notes || 'Không có ghi chú.'}
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div style={{ fontWeight: 700, fontSize: '12px', color: '#0284c7', borderBottom: '1px dashed #e2e8f0', paddingBottom: '4px', marginBottom: '2px', textTransform: 'uppercase' }}>
-                      Thông tin hành chính
-                    </div>
-                    <div>
-                      <span style={{ color: '#94a3b8', fontWeight: 500 }}>Họ và tên:</span> <strong style={{ color: '#0f172a' }}>{visit.patient?.fullName?.toUpperCase()}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#94a3b8', fontWeight: 500 }}>Ngày sinh:</span> <strong>{visit.patient?.dob && visit.patient.dob !== '1900-01-01' ? dayjs(visit.patient.dob).format('DD/MM/YYYY') : 'Chưa cập nhật'}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#94a3b8', fontWeight: 500 }}>Giới tính:</span> <strong>{visit.patient?.gender === 'MALE' ? 'Nam' : visit.patient?.gender === 'FEMALE' ? 'Nữ' : 'Khác'}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#94a3b8', fontWeight: 500 }}>Điện thoại:</span> <strong>{visit.patient?.phone || 'N/A'}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#94a3b8', fontWeight: 500 }}>Địa chỉ:</span> <strong>{visit.patient?.address || 'N/A'}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: '#94a3b8', fontWeight: 500 }}>CCCD/Hộ chiếu:</span> <strong>{visit.patient?.cccd || 'N/A'}</strong>
-                    </div>
-                    <div style={{ background: '#f8fafc', padding: '6px', borderRadius: '4px', border: '1px solid #f1f5f9', marginTop: '4px', overflowY: 'auto', flex: 1, maxHeight: '80px' }}>
-                      <div style={{ fontWeight: 600, color: '#64748b', fontSize: '9px', marginBottom: '2px' }}>LÝ DO ĐÓN TIẾP:</div>
-                      <div style={{ fontStyle: 'italic', wordBreak: 'break-word', color: '#475569' }}>
-                        {visit.reason || 'Khám sức khỏe tổng quát.'}
-                      </div>
-                    </div>
-                  </>
-                )}
+          {/* Service progress */}
+          {totalCount > 0 && (
+            <div style={{ marginBottom: '6px', background: '#f0f9ff', padding: '4px 6px', borderRadius: '4px', border: '1px solid #e0f2fe' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', fontWeight: '600', color: '#0284c7', marginBottom: '2px' }}>
+                <span>Tien do CLS: {completedCount}/{totalCount} DV</span>
+                <span>{progressPercent}%</span>
               </div>
-            </>
+              <Progress percent={progressPercent} size="small" showInfo={false} strokeColor="#0284c7" trailColor="#e0f2fe" strokeWidth={4} style={{ margin: 0 }} />
+            </div>
+          )}
+
+          {/* Vital signs */}
+          {(visit.pulse || visit.bloodPressure || visit.temperature) ? (
+            <div style={{ marginBottom: '6px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+              {visit.pulse && (
+                <span style={{ fontSize: '9px', fontWeight: '500', background: '#fef2f2', color: '#dc2626', padding: '1px 4px', borderRadius: '3px', border: '1px solid #fee2e2' }}>
+                  ❤️ {visit.pulse}
+                </span>
+              )}
+              {visit.bloodPressure && (
+                <span style={{ fontSize: '9px', fontWeight: '500', background: '#f0f9ff', color: '#0284c7', padding: '1px 4px', borderRadius: '3px', border: '1px solid #e0f2fe' }}>
+                  🩸 {visit.bloodPressure}
+                </span>
+              )}
+              {visit.temperature && (
+                <span style={{ fontSize: '9px', fontWeight: '500', background: '#fffbeb', color: '#d97706', padding: '1px 4px', borderRadius: '3px', border: '1px solid #fef3c7' }}>
+                  🌡️ {visit.temperature}°
+                </span>
+              )}
+            </div>
+          ) : null}
+
+          {/* Action buttons */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', paddingTop: '6px', borderTop: '1px solid #f1f5f9' }}>
+            {visit.status === 'ALL_SERVICES_DONE' ? (
+              <Button
+                type="primary"
+                size="small"
+                icon={<CheckCircleOutlined />}
+                onClick={() => handleConfirmResultsWait(visit.id)}
+                style={{ backgroundColor: '#10b981', borderColor: '#10b981', fontSize: '10px', borderRadius: '4px', padding: '0 6px', height: '22px' }}
+              >
+                Cho KQ
+              </Button>
+            ) : <div />}
+            <div style={{ display: 'flex', gap: '4px' }}>
+              {hasBranchPermission('canCheckIn') && (
+                <>
+                  <Button
+                    size="small"
+                    icon={<HeartOutlined />}
+                    onClick={(e) => { e.stopPropagation(); handleOpenVitals(visit); }}
+                    style={{ color: '#ef4444', borderColor: '#fca5a5', fontSize: '10px', borderRadius: '4px', padding: '0 6px', height: '22px' }}
+                  >
+                    Sinh hiệu
+                  </Button>
+                  <Button
+                    size="small"
+                    type="primary"
+                    ghost
+                    icon={<ArrowRightOutlined />}
+                    onClick={(e) => { e.stopPropagation(); handleOpenTransfer(visit); }}
+                    style={{ color: '#059669', borderColor: '#a7f3d0', fontSize: '10px', borderRadius: '4px', padding: '0 6px', height: '22px' }}
+                  >
+                    Điều phối
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Expanded details below */}
+          {isExpanded && (
+            <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0', display: 'flex', flexDirection: 'column', fontSize: '11px', color: '#334155', gap: '4px' }}>
+              {visit.appointment ? (
+                <>
+                  <div style={{ fontWeight: 700, fontSize: '11px', color: '#0284c7', marginBottom: '2px', textTransform: 'uppercase' }}>
+                    Thông tin đặt lịch gốc
+                  </div>
+                  <div>
+                    <span style={{ color: '#94a3b8' }}>Thời gian:</span> <strong>{visit.appointment.startTime}</strong> ngày <strong>{dayjs(visit.appointment.appointmentDate).format('DD/MM/YYYY')}</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: '#94a3b8' }}>Dịch vụ:</span> <strong>{visit.appointment.service?.name || 'Khám tổng quát'}</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: '#94a3b8' }}>Bác sĩ:</span> <strong>{visit.appointment.doctor?.fullName || 'Bác sĩ bất kỳ'}</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: '#94a3b8' }}>Liên hệ:</span> <strong>{visit.appointment.phone || visit.patient?.phone || 'N/A'}</strong>
+                  </div>
+                  <div style={{ background: '#f8fafc', padding: '4px 6px', borderRadius: '4px', border: '1px solid #f1f5f9', marginTop: '2px' }}>
+                    <div style={{ fontWeight: 600, color: '#64748b', fontSize: '9px' }}>GHI CHÚ / TRIỆU CHỨNG:</div>
+                    <div style={{ fontStyle: 'italic', color: '#475569' }}>{visit.appointment.notes || 'Không có ghi chú.'}</div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div style={{ fontWeight: 700, fontSize: '11px', color: '#0284c7', marginBottom: '2px', textTransform: 'uppercase' }}>
+                    Thông tin hành chính
+                  </div>
+                  <div>
+                    <span style={{ color: '#94a3b8' }}>Ngày sinh:</span> <strong>{visit.patient?.dob && visit.patient.dob !== '1900-01-01' ? dayjs(visit.patient.dob).format('DD/MM/YYYY') : 'Chưa cập nhật'}</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: '#94a3b8' }}>Giới tính:</span> <strong>{visit.patient?.gender === 'MALE' ? 'Nam' : visit.patient?.gender === 'FEMALE' ? 'Nữ' : 'Khác'}</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: '#94a3b8' }}>Điện thoại:</span> <strong>{visit.patient?.phone || 'N/A'}</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: '#94a3b8' }}>Địa chỉ:</span> <strong>{visit.patient?.address || 'N/A'}</strong>
+                  </div>
+                  {visit.patient?.cccd && (
+                    <div>
+                      <span style={{ color: '#94a3b8' }}>CCCD/HC:</span> <strong>{visit.patient.cccd}</strong>
+                    </div>
+                  )}
+                  <div style={{ background: '#f8fafc', padding: '4px 6px', borderRadius: '4px', border: '1px solid #f1f5f9', marginTop: '2px' }}>
+                    <div style={{ fontWeight: 600, color: '#64748b', fontSize: '9px' }}>LÝ DO ĐÓN TIẾP:</div>
+                    <div style={{ fontStyle: 'italic', color: '#475569' }}>{visit.reason || 'Khám sức khỏe tổng quát.'}</div>
+                  </div>
+                </>
+              )}
+            </div>
           )}
         </div>
       </Card>
@@ -794,9 +764,9 @@ export default function QueueDashboardPage() {
       </div>
 
       {/* Kanban Layout - 5 Columns */}
-      <div style={{ display: 'flex', gap: '12px', width: '100%', overflowX: 'auto', paddingBottom: '16px', alignItems: 'stretch' }}>
+      <div style={{ display: 'flex', gap: '10px', width: '100%', maxWidth: '100%', margin: '0 auto', alignItems: 'stretch' }}>
         {/* Column 1: Reception & Vitals */}
-        <div style={{ display: 'flex', flexDirection: 'column', flex: '0 0 280px', minWidth: '280px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0px', minWidth: 0 }}>
           <div style={{ background: '#f8fafc', borderRadius: '12px', padding: '10px', display: 'flex', flexDirection: 'column', flex: 1, boxShadow: '0 4px 20px rgba(0,0,0,0.02)', border: '1px solid #e2e8f0', borderTop: '4px solid #64748b', minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px' }}>
               <Text strong style={{ fontSize: '11px', color: '#475569', letterSpacing: '0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>1. DON TIEP & SINH HIEU</Text>
@@ -813,7 +783,7 @@ export default function QueueDashboardPage() {
         </div>
 
         {/* Column 2: Clinical Consultation */}
-        <div style={{ display: 'flex', flexDirection: 'column', flex: '0 0 280px', minWidth: '280px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0px', minWidth: 0 }}>
           <div style={{ background: '#f0f9ff', borderRadius: '12px', padding: '10px', display: 'flex', flexDirection: 'column', flex: 1, boxShadow: '0 4px 20px rgba(0,0,0,0.02)', border: '1px solid #e0f2fe', borderTop: '4px solid #0284c7', minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', borderBottom: '1px solid #e0f2fe', paddingBottom: '6px' }}>
               <Text strong style={{ fontSize: '11px', color: '#0369a1', letterSpacing: '0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>2. KHAM LAM SANG</Text>
@@ -830,7 +800,7 @@ export default function QueueDashboardPage() {
         </div>
 
         {/* Column 3: Billing & Payment */}
-        <div style={{ display: 'flex', flexDirection: 'column', flex: '0 0 280px', minWidth: '280px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0px', minWidth: 0 }}>
           <div style={{ background: '#fffbeb', borderRadius: '12px', padding: '10px', display: 'flex', flexDirection: 'column', flex: 1, boxShadow: '0 4px 20px rgba(0,0,0,0.02)', border: '1px solid #fef3c7', borderTop: '4px solid #d97706', minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', borderBottom: '1px solid #fef3c7', paddingBottom: '6px' }}>
               <Text strong style={{ fontSize: '11px', color: '#b45309', letterSpacing: '0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>3. THU NGAN & THANH TOAN</Text>
@@ -847,7 +817,7 @@ export default function QueueDashboardPage() {
         </div>
 
         {/* Column 4: Lab Services */}
-        <div style={{ display: 'flex', flexDirection: 'column', flex: '0 0 280px', minWidth: '280px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0px', minWidth: 0 }}>
           <div style={{ background: '#fdf2f8', borderRadius: '12px', padding: '10px', display: 'flex', flexDirection: 'column', flex: 1, boxShadow: '0 4px 20px rgba(0,0,0,0.02)', border: '1px solid #fbcfe8', borderTop: '4px solid #db2777', minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', borderBottom: '1px solid #fbcfe8', paddingBottom: '6px' }}>
               <Text strong style={{ fontSize: '11px', color: '#be185d', letterSpacing: '0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>4. THUC HIEN CAN LAM SANG</Text>
@@ -864,7 +834,7 @@ export default function QueueDashboardPage() {
         </div>
 
         {/* Column 5: Results Wait & Conclusion */}
-        <div style={{ display: 'flex', flexDirection: 'column', flex: '0 0 280px', minWidth: '280px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0px', minWidth: 0 }}>
           <div style={{ background: '#f0fdf4', borderRadius: '12px', padding: '10px', display: 'flex', flexDirection: 'column', flex: 1, boxShadow: '0 4px 20px rgba(0,0,0,0.02)', border: '1px solid #bbf7d0', borderTop: '4px solid #16a34a', minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', borderBottom: '1px solid #bbf7d0', paddingBottom: '6px' }}>
               <Text strong style={{ fontSize: '11px', color: '#15803d', letterSpacing: '0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>5. KET QUA & KET LUAN</Text>
