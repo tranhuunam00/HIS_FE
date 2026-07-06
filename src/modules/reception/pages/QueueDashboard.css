@@ -1,0 +1,102 @@
+/* ==========================================================================
+   Queue Dashboard & Vitals Modal Custom Styles
+   ========================================================================== */
+
+/* Custom Modal Container */
+.queue-modal .ant-modal-content {
+  border-radius: 16px !important;
+  padding: 0 !important;
+  overflow: hidden;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid #e2e8f0;
+}
+
+.queue-modal .ant-modal-header {
+  padding: 20px 24px !important;
+  margin: 0 !important;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.queue-modal .ant-modal-title {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+}
+
+.queue-modal .ant-modal-body {
+  padding: 24px !important;
+}
+
+.queue-modal .ant-modal-footer {
+  padding: 16px 24px !important;
+  background-color: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  margin: 0 !important;
+}
+
+/* Form Styling */
+.queue-modal .ant-form-item-label > label {
+  font-weight: 600 !important;
+  color: #334155 !important;
+  font-size: 13px !important;
+}
+
+.queue-modal .ant-input,
+.queue-modal .ant-input-number,
+.queue-modal .ant-select-selector {
+  border-radius: 8px !important;
+  border-color: #cbd5e1 !important;
+  padding: 6px 12px !important;
+  height: auto !important;
+  transition: all 0.2s ease !important;
+  font-size: 13px !important;
+}
+
+.queue-modal .ant-select-selector {
+  padding: 2px 8px !important;
+}
+
+.queue-modal .ant-input:focus,
+.queue-modal .ant-input-focused,
+.queue-modal .ant-input-number-focused,
+.queue-modal .ant-select-focused .ant-select-selector {
+  border-color: #059669 !important;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15) !important;
+}
+
+/* Patient info banners */
+.vitals-patient-banner {
+  background-color: #fef2f2 !important;
+  border-left: 4px solid #ef4444 !important;
+  padding: 14px 16px !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  color: #991b1b !important;
+  margin-bottom: 20px !important;
+  box-shadow: 0 1px 2px rgba(239, 68, 68, 0.05) !important;
+}
+
+.transfer-patient-banner {
+  background-color: #f0fdf4 !important;
+  border-left: 4px solid #059669 !important;
+  padding: 14px 16px !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  color: #065f46 !important;
+  margin-bottom: 20px !important;
+  box-shadow: 0 1px 2px rgba(5, 150, 105, 0.05) !important;
+}
+
+/* Button override */
+.btn-save-vitals {
+  background-color: #059669 !important;
+  border-color: #059669 !important;
+  font-weight: 500 !important;
+  border-radius: 6px !important;
+}
+
+.btn-save-vitals:hover {
+  background-color: #047857 !important;
+  border-color: #047857 !important;
+}

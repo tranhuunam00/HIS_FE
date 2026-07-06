@@ -9,6 +9,7 @@ import { attendanceService } from '../../../services/attendanceService';
 import { authAdminService } from '../../../services/authAdminService';
 import { medicalService } from '../../../services/medicalService';
 import dayjs from 'dayjs';
+import './QueueDashboard.css';
 
 const { Title, Paragraph, Text } = Typography;
 const { Option } = Select;
@@ -781,22 +782,19 @@ export default function QueueDashboardPage() {
 
       {/* Transfer Room Modal */}
       <Modal
-        title={
-          <Title level={4} style={{ margin: 0, paddingBottom: 8, borderBottom: '1px solid #f0f0f0' }}>
-            Điều phối Phân phòng & Bác sĩ thực hiện
-          </Title>
-        }
+        title="Điều phối Phân phòng & Bác sĩ thực hiện"
         open={transferVisible}
         onCancel={() => setTransferVisible(false)}
         onOk={handleSaveTransfer}
         confirmLoading={saving}
         okText="Xác nhận điều phối"
         cancelText="Đóng"
-        width={450}
+        width={520}
+        className="queue-modal"
       >
         {selectedVisit && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-            <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', fontSize: '13px', borderLeft: '3px solid #52c41a', margin: 0 }}>
+            <div className="transfer-patient-banner">
               Bệnh nhân: <strong>{selectedVisit.patient?.fullName?.toUpperCase()}</strong> (Mã LK: {selectedVisit.visitCode})
             </div>
             
@@ -989,21 +987,19 @@ export default function QueueDashboardPage() {
 
       {/* Vital Signs Modal */}
       <Modal
-        title={
-          <Title level={4} style={{ margin: 0, paddingBottom: 8, borderBottom: '1px solid #f0f0f0' }}>
-            Cập nhật chỉ số sinh hiệu (Vitals)
-          </Title>
-        }
+        title="Cập nhật chỉ số sinh hiệu (Vitals)"
         open={vitalsVisible}
         onCancel={() => setVitalsVisible(false)}
         onOk={handleSaveVitals}
         confirmLoading={saving}
+        okButtonProps={{ className: 'btn-save-vitals' }}
         okText="Lưu sinh hiệu"
         cancelText="Đóng"
-        width={480}
+        width={580}
+        className="queue-modal"
       >
         {selectedVisit && (
-          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', marginBottom: '16px', fontSize: '13px', borderLeft: '3px solid #ef4444' }}>
+          <div className="vitals-patient-banner">
             Bệnh nhân: <strong>{selectedVisit.patient?.fullName?.toUpperCase()}</strong> (Mã LK: {selectedVisit.visitCode})
           </div>
         )}
