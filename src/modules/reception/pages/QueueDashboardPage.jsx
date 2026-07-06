@@ -506,7 +506,7 @@ export default function QueueDashboardPage() {
         }
       }
     }
-    return "Nội khoa";
+    return null;
   };
 
   const renderVisitCard = (visit) => {
