@@ -9,6 +9,7 @@ import { medicalService } from '../../../services/medicalService';
 import { authAdminService } from '../../../services/authAdminService';
 import CheckInModal from '../components/CheckInModal';
 import dayjs from 'dayjs';
+import './AppointmentManagement.css';
 
 const { Title, Paragraph } = Typography;
 const { Option } = Select;
@@ -23,7 +24,11 @@ const STATUS_MAP = {
 export default function AppointmentManagementPage() {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState([]);
+  
+  // Date filter mode & values
+  const [filterMode, setFilterMode] = useState('day'); // 'day' | 'week' | 'month' | 'range'
   const [filterDate, setFilterDate] = useState(dayjs());
+  const [filterRange, setFilterRange] = useState([dayjs(), dayjs()]);
   const [filterStatus, setFilterStatus] = useState(undefined);
 
   // Modal form states
@@ -41,17 +46,33 @@ export default function AppointmentManagementPage() {
   const [rooms, setRooms] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [services, setServices] = useState([]);
+  const [specialties, setSpecialties] = useState([]);
 
-  const [isExistingPatient, setIsExistingPatient] = useState(null);
+  // Form selections for dynamic filtering
+  const [patientRegStatus, setPatientRegStatus] = useState(null); // 'registered' | 'guest' | 'new' | null
   const [foundPatientId, setFoundPatientId] = useState(null);
+  const [formSpecialtyId, setFormSpecialtyId] = useState(undefined);
 
   const [currentUser, setCurrentUser] = useState(null);
   const activeBranchId = localStorage.getItem('activeBranchId');
 
+  // Load static configurations once or on branch change
   useEffect(() => {
-    fetchAppointments();
     fetchUser();
-  }, [filterDate, filterStatus]);
+  }, []);
+
+  useEffect(() => {
+    if (activeBranchId) {
+      loadMetadata();
+    }
+  }, [activeBranchId]);
+
+  // Reload appointments when date query parameters or status change
+  useEffect(() => {
+    if (activeBranchId) {
+      fetchAppointments();
+    }
+  }, [filterDate, filterRange, filterMode, filterStatus, activeBranchId]);
 
   const fetchUser = async () => {
     try {
@@ -70,22 +91,34 @@ export default function AppointmentManagementPage() {
     return branchPerm ? !!branchPerm[permissionField] : false;
   };
 
-  useEffect(() => {
-    if (editorVisible) {
-      loadMetadata();
-    }
-  }, [editorVisible]);
-
   const fetchAppointments = async () => {
     try {
       setLoading(true);
       const params = {
         branchId: activeBranchId,
-        date: filterDate.format('YYYY-MM-DD'),
       };
       if (filterStatus) {
         params.status = filterStatus;
       }
+
+      // Format date ranges based on filtering mode
+      if (filterMode === 'day') {
+        params.date = filterDate.format('YYYY-MM-DD');
+      } else if (filterMode === 'week') {
+        params.startDate = filterDate.startOf('week').format('YYYY-MM-DD');
+        params.endDate = filterDate.endOf('week').format('YYYY-MM-DD');
+      } else if (filterMode === 'month') {
+        params.startDate = filterDate.startOf('month').format('YYYY-MM-DD');
+        params.endDate = filterDate.endOf('month').format('YYYY-MM-DD');
+      } else if (filterMode === 'range') {
+        if (filterRange && filterRange[0] && filterRange[1]) {
+          params.startDate = filterRange[0].format('YYYY-MM-DD');
+          params.endDate = filterRange[1].format('YYYY-MM-DD');
+        } else {
+          params.date = dayjs().format('YYYY-MM-DD');
+        }
+      }
+
       const list = await appointmentService.getAppointments(params);
       setData(list);
     } catch (err) {
@@ -98,17 +131,19 @@ export default function AppointmentManagementPage() {
 
   const loadMetadata = async () => {
     try {
-      const [patientList, roomList, staffList, serviceList] = await Promise.all([
+      const [patientList, roomList, staffList, serviceList, specialtyList] = await Promise.all([
         patientService.getPatients(),
         roomService.getRooms(activeBranchId),
         staffService.getStaffList({ branchId: activeBranchId, title: 'DOCTOR' }),
         medicalService.getServices(),
+        medicalService.getSpecialties(),
       ]);
 
       setPatients(patientList);
       setRooms(roomList.filter((r) => r.type === 'CLINIC' && r.isActive));
       setDoctors(staffList.filter((s) => s.isActive));
       setServices(serviceList);
+      setSpecialties(specialtyList);
     } catch (err) {
       console.error(err);
       message.error('Không thể tải dữ liệu cấu hình đặt lịch');
@@ -122,32 +157,39 @@ export default function AppointmentManagementPage() {
       appointmentDate: dayjs(),
       startTime: '09:00',
     });
-    setIsExistingPatient(null);
+    setPatientRegStatus(null);
     setFoundPatientId(null);
+    setFormSpecialtyId(undefined);
     setEditorVisible(true);
   };
 
   const handleEdit = (record) => {
-    // VTTech constraint: Chi cho phep sua nhung lich hen chua den
     if (record.status !== 'BOOKED' && record.status !== 'CONFIRMED') {
-      message.error('Chi duoc chinh sua lich hen o trang thai Cho xac nhan hoac Da xac nhan');
+      message.error('Chỉ được chỉnh sửa lịch hẹn ở trạng thái Chờ xác nhận hoặc Đã xác nhận');
       return;
     }
 
     setSelectedAppointment(record);
     form.resetFields();
+
+    const phoneVal = record.phone || record.patient?.phone || '';
+    const isGuest = record.isGuest;
+    setPatientRegStatus(isGuest ? 'guest' : 'registered');
+    setFoundPatientId(record.patientId);
+
+    const specId = record.service?.specialtyId || undefined;
+    setFormSpecialtyId(specId);
+
     form.setFieldsValue({
-      patientPhone: record.patient?.phone || '',
+      patientPhone: phoneVal,
       patientFullName: record.patient?.fullName || '',
       doctorId: record.doctorId || undefined,
-      roomId: record.roomId || undefined,
+      specialtyId: specId,
       serviceId: record.serviceId || undefined,
       appointmentDate: dayjs(record.appointmentDate),
       startTime: record.startTime,
       notes: record.notes || '',
     });
-    setIsExistingPatient(true);
-    setFoundPatientId(record.patientId);
     setEditorVisible(true);
   };
 
@@ -158,20 +200,22 @@ export default function AppointmentManagementPage() {
         return;
       }
       Modal.confirm({
-        title: 'Hủy lịch hẹn khám',
-        content: `Bạn chắc chắn muốn hủy lịch hẹn của bệnh nhân ${record.patient?.fullName || ''}?`,
-        okText: 'Hủy lịch',
+        title: 'Hủy lịch hẹn',
+        content: `Bạn có chắc chắn muốn hủy lịch hẹn mã ${record.appointmentCode} không?`,
+        okText: 'Đồng ý hủy',
         okType: 'danger',
-        cancelText: 'Quay lại',
+        cancelText: 'Bỏ qua',
         onOk: async () => {
-          await appointmentService.updateAppointment(record.id, { status: 'CANCELLED' });
+          await appointmentService.updateAppointment(record.id, {
+            status: 'CANCELLED',
+          });
           message.success('Đã hủy lịch hẹn thành công');
           fetchAppointments();
         },
       });
     } catch (err) {
       console.error(err);
-      message.error('Hủy lịch hẹn thất bại');
+      message.error('Không thể hủy lịch hẹn');
     }
   };
 
@@ -187,15 +231,15 @@ export default function AppointmentManagementPage() {
     if (value.length === 10) {
       const existing = patients.find((p) => p.phone === value);
       if (existing) {
-        setIsExistingPatient(true);
+        setPatientRegStatus(existing.username ? 'registered' : 'guest');
         setFoundPatientId(existing.id);
         form.setFieldsValue({ patientFullName: existing.fullName });
       } else {
-        setIsExistingPatient(false);
+        setPatientRegStatus('new');
         setFoundPatientId(null);
       }
     } else {
-      setIsExistingPatient(null);
+      setPatientRegStatus(null);
       setFoundPatientId(null);
     }
   };
@@ -227,7 +271,7 @@ export default function AppointmentManagementPage() {
         const newPatient = await patientService.createPatient({
           fullName: values.patientFullName,
           phone: values.patientPhone,
-          dob: '1990-01-01',
+          dob: null,
           gender: 'OTHER',
         });
         patientId = newPatient.id;
@@ -238,48 +282,55 @@ export default function AppointmentManagementPage() {
 
       const payload = {
         branchId: activeBranchId,
-        patientId: patientId,
-        doctorId: values.doctorId,
-        roomId: values.roomId,
+        patientId,
+        doctorId: values.doctorId || undefined,
         serviceId: values.serviceId,
         appointmentDate: values.appointmentDate.format('YYYY-MM-DD'),
         startTime: values.startTime,
         endTime: calculatedEndTime,
-        notes: values.notes,
+        notes: values.notes || undefined,
+        phone: values.patientPhone,
       };
 
       if (selectedAppointment) {
         await appointmentService.updateAppointment(selectedAppointment.id, payload);
-        message.success('Cap nhat lich hen thanh cong!');
+        message.success('Cập nhật lịch hẹn khám thành công');
       } else {
         await appointmentService.createAppointment(payload);
-        message.success('Tao lich hen kham thanh cong!');
+        message.success('Đặt lịch hẹn khám thành công');
       }
+
       setEditorVisible(false);
       fetchAppointments();
     } catch (err) {
       console.error(err);
-      message.error(err.response?.data?.message || 'Luu thong tin lich hen that bai');
+      message.error(err.response?.data?.message || 'Không thể lưu lịch hẹn khám');
     } finally {
       setSaving(false);
     }
   };
 
+  // Filter services dynamically by selected specialty in the form
+  const filteredServices = services.filter(
+    (s) => !formSpecialtyId || s.specialtyId === formSpecialtyId
+  );
+
+  // Filter doctors dynamically by selected specialty in the form
+  const filteredDoctors = doctors.filter(
+    (d) => !formSpecialtyId || d.assignments?.some(a => a.specialtyId === formSpecialtyId)
+  );
+
   const columns = [
     {
       title: 'Giờ hẹn',
       key: 'time',
-      render: (_, record) => (
-        <span style={{ fontWeight: 600, color: '#262626' }}>
-          {record.startTime} - {record.endTime}
-        </span>
-      ),
+      render: (record) => `${record.startTime} - ${record.endTime}`,
     },
     {
       title: 'Mã lịch hẹn',
       dataIndex: 'appointmentCode',
       key: 'appointmentCode',
-      render: (code) => <Tag color="cyan">{code}</Tag>,
+      render: (code) => <Tag color="cyan" className="status-tag-custom">{code}</Tag>,
     },
     {
       title: 'Bệnh nhân',
@@ -287,19 +338,25 @@ export default function AppointmentManagementPage() {
       key: 'patientName',
       render: (text, record) => {
         const fullName = text || record.patient?.fullName || 'N/A';
-        const phone = record.patient?.phone || 'N/A';
+        const phone = record.phone || record.patient?.phone || 'N/A';
         const dob = record.patient?.dob;
         let ageText = '';
-        if (dob) {
+        if (dob && dob !== '1900-01-01') {
           const birthYear = new Date(dob).getFullYear();
           const currentYear = new Date().getFullYear();
           const age = currentYear - birthYear;
           ageText = ` (${age} tuổi)`;
         }
+        const isGuest = record.isGuest;
         return (
           <div>
-            <div style={{ fontWeight: 600, textTransform: 'uppercase' }}>
-              {fullName}{ageText}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 600, textTransform: 'uppercase' }}>
+                {fullName}{ageText}
+              </span>
+              <Tag color={isGuest ? 'warning' : 'success'} className="status-tag-custom" style={{ margin: 0 }}>
+                {isGuest ? 'Chưa đăng nhập' : 'Đã đăng ký'}
+              </Tag>
             </div>
             <small style={{ color: '#8c8c8c' }}>SĐT: {phone}</small>
           </div>
@@ -313,12 +370,6 @@ export default function AppointmentManagementPage() {
       render: (text) => text || <span style={{ color: '#bfbfbf' }}>Khám tổng quát</span>,
     },
     {
-      title: 'Phòng khám',
-      dataIndex: ['room', 'name'],
-      key: 'roomName',
-      render: (text) => text || <span style={{ color: '#bfbfbf' }}>Chưa gán</span>,
-    },
-    {
       title: 'Bác sĩ chỉ định',
       dataIndex: ['doctor', 'fullName'],
       key: 'doctorName',
@@ -329,14 +380,14 @@ export default function AppointmentManagementPage() {
       dataIndex: 'status',
       key: 'status',
       render: (status) => {
-        const item = STATUS_MAP[status] || { color: 'default', label: status };
-        return <Tag color={item.color}>{item.label}</Tag>;
+        const map = STATUS_MAP[status] || { color: 'default', label: status };
+        return <Tag color={map.color} className="status-tag-custom">{map.label}</Tag>;
       },
     },
     {
       title: 'Thao tác',
       key: 'actions',
-      render: (_, record) => {
+      render: (record) => {
         const isEditable = record.status === 'BOOKED' || record.status === 'CONFIRMED';
         return (
           <Space size="small">
@@ -386,11 +437,11 @@ export default function AppointmentManagementPage() {
   ];
 
   return (
-    <div style={{ padding: '16px', background: '#f5f5f5', minHeight: 'calc(100vh - 48px)' }}>
-      <div style={{ marginBottom: '16px', maxWidth: 1200, margin: '0 auto 16px auto', display: 'flex', justifycontent: 'space-between', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+    <div className="appointment-page-container">
+      <div className="appointment-page-header">
         <div>
-          <Title level={4} style={{ margin: 0 }}>Quản lý Lịch hẹn Khám</Title>
-          <Paragraph style={{ margin: 0, color: '#8c8c8c', fontSize: '12px' }}>
+          <Title level={4} className="appointment-page-title">Quản lý Lịch hẹn Khám</Title>
+          <Paragraph className="appointment-page-subtitle">
             Đặt lịch hẹn khám trước cho khách hàng, theo dõi danh sách lịch hẹn trong ngày và thực hiện tiếp đón.
           </Paragraph>
         </div>
@@ -400,24 +451,69 @@ export default function AppointmentManagementPage() {
             icon={<PlusOutlined />}
             onClick={handleAdd}
             size="small"
-            style={{ backgroundColor: '#059669', borderColor: '#059669' }}
+            className="btn-brand-primary"
           >
             Đặt lịch hẹn
           </Button>
         )}
       </div>
 
-      <Card size="small" style={{ maxWidth: 1200, margin: '0 auto', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-        <Space style={{ marginBottom: 16 }} size="small">
-          <span>Ngày hẹn:</span>
-          <DatePicker
-            value={filterDate}
-            onChange={(date) => date && setFilterDate(date)}
-            format="DD/MM/YYYY"
+      <Card size="small" className="appointment-main-card">
+        <div className="filter-bar">
+          <span className="filter-label">Xem theo:</span>
+          <Select
+            value={filterMode}
+            onChange={(mode) => setFilterMode(mode)}
             size="small"
-            allowClear={false}
-          />
-          <span>Trạng thái:</span>
+            style={{ width: 120 }}
+          >
+            <Option value="day">Ngày</Option>
+            <Option value="week">Tuần</Option>
+            <Option value="month">Tháng</Option>
+            <Option value="range">Khoảng ngày</Option>
+          </Select>
+
+          <span className="filter-label">Chọn thời gian:</span>
+          {filterMode === 'day' && (
+            <DatePicker
+              value={filterDate}
+              onChange={(date) => date && setFilterDate(date)}
+              format="DD/MM/YYYY"
+              size="small"
+              allowClear={false}
+            />
+          )}
+          {filterMode === 'week' && (
+            <DatePicker
+              picker="week"
+              value={filterDate}
+              onChange={(date) => date && setFilterDate(date)}
+              format="[Tuần] w - YYYY"
+              size="small"
+              allowClear={false}
+            />
+          )}
+          {filterMode === 'month' && (
+            <DatePicker
+              picker="month"
+              value={filterDate}
+              onChange={(date) => date && setFilterDate(date)}
+              format="MM/YYYY"
+              size="small"
+              allowClear={false}
+            />
+          )}
+          {filterMode === 'range' && (
+            <DatePicker.RangePicker
+              value={filterRange}
+              onChange={(dates) => dates && setFilterRange(dates)}
+              format="DD/MM/YYYY"
+              size="small"
+              allowClear={false}
+            />
+          )}
+
+          <span className="filter-label" style={{ marginLeft: 'auto' }}>Trạng thái:</span>
           <Select
             placeholder="Tất cả trạng thái"
             style={{ width: 180 }}
@@ -431,7 +527,7 @@ export default function AppointmentManagementPage() {
             <Option value="CHECKED_IN">Đã đón tiếp (Checked-in)</Option>
             <Option value="CANCELLED">Đã hủy lịch (Cancelled)</Option>
           </Select>
-        </Space>
+        </div>
 
         <Table
           dataSource={data}
@@ -450,10 +546,11 @@ export default function AppointmentManagementPage() {
         onCancel={() => setEditorVisible(false)}
         onOk={handleSave}
         confirmLoading={saving}
-        width={550}
+        width={680}
         okText="Lưu lịch hẹn"
         cancelText="Đóng"
         size="small"
+        className="appointment-form-modal"
       >
         <Form form={form} layout="vertical" size="small">
           <Row gutter={12}>
@@ -462,28 +559,29 @@ export default function AppointmentManagementPage() {
                 name="patientPhone"
                 label={
                   <Space>
-                    <span>So dien thoai</span>
-                    {isExistingPatient === true && <Tag color="green">Benh nhan cu</Tag>}
-                    {isExistingPatient === false && <Tag color="blue">Benh nhan moi</Tag>}
+                    <span>Số điện thoại</span>
+                    {patientRegStatus === 'registered' && <Tag color="success" className="status-tag-custom">Đã đăng ký tài khoản</Tag>}
+                    {patientRegStatus === 'guest' && <Tag color="warning" className="status-tag-custom">Chưa đăng ký (Vãng lai)</Tag>}
+                    {patientRegStatus === 'new' && <Tag color="processing" className="status-tag-custom">Bệnh nhân mới</Tag>}
                   </Space>
                 }
                 rules={[
-                  { required: true, message: 'Vui long nhap so dien thoai' },
-                  { pattern: /^[0-9]{10}$/, message: 'SDT phai co 10 chu so' }
+                  { required: true, message: 'Vui lòng nhập số điện thoại' },
+                  { pattern: /^[0-9]{10}$/, message: 'SĐT phải có 10 chữ số' }
                 ]}
               >
-                <Input placeholder="Vi du: 0912345678" onChange={handlePhoneChange} maxLength={10} />
+                <Input placeholder="Ví dụ: 0912345678" onChange={handlePhoneChange} maxLength={10} />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item
                 name="patientFullName"
-                label="Ho va ten benh nhan"
-                rules={[{ required: true, message: 'Vui long nhap ho ten' }]}
+                label="Họ và tên bệnh nhân"
+                rules={[{ required: true, message: 'Vui lòng nhập họ tên' }]}
               >
                 <Input 
-                  placeholder="Ho ten viet hoa" 
-                  disabled={isExistingPatient === true} 
+                  placeholder="Nhập họ và tên bệnh nhân..." 
+                  disabled={patientRegStatus === 'registered' || patientRegStatus === 'guest'} 
                 />
               </Form.Item>
             </Col>
@@ -492,12 +590,18 @@ export default function AppointmentManagementPage() {
           <Row gutter={12}>
             <Col span={12}>
               <Form.Item
-                name="serviceId"
-                label="Dịch vụ quan tâm"
-                rules={[{ required: true, message: 'Vui lòng chọn dịch vụ khám' }]}
+                name="specialtyId"
+                label="Chuyên khoa khám"
               >
-                <Select placeholder="Chọn dịch vụ khám">
-                  {services.map((s) => (
+                <Select 
+                  placeholder="Tất cả chuyên khoa" 
+                  allowClear
+                  onChange={(val) => {
+                    setFormSpecialtyId(val);
+                    form.setFieldsValue({ serviceId: undefined });
+                  }}
+                >
+                  {specialties.map((s) => (
                     <Option key={s.id} value={s.id}>{s.name}</Option>
                   ))}
                 </Select>
@@ -505,12 +609,13 @@ export default function AppointmentManagementPage() {
             </Col>
             <Col span={12}>
               <Form.Item
-                name="roomId"
-                label="Phòng khám trước (Pre-book)"
+                name="serviceId"
+                label="Dịch vụ quan tâm"
+                rules={[{ required: true, message: 'Vui lòng chọn dịch vụ khám' }]}
               >
-                <Select placeholder="Không bắt buộc" allowClear>
-                  {rooms.map((r) => (
-                    <Option key={r.id} value={r.id}>{r.name}</Option>
+                <Select placeholder="Chọn dịch vụ khám">
+                  {filteredServices.map((s) => (
+                    <Option key={s.id} value={s.id}>{s.name}</Option>
                   ))}
                 </Select>
               </Form.Item>
@@ -522,7 +627,7 @@ export default function AppointmentManagementPage() {
             label="Bác sĩ khám chỉ định"
           >
             <Select placeholder="Bác sĩ điều trị (Không bắt buộc)" allowClear>
-              {doctors.map((d) => (
+              {filteredDoctors.map((d) => (
                 <Option key={d.id} value={d.id}>{d.fullName} ({d.nickname || 'Không có biệt danh'})</Option>
               ))}
             </Select>
@@ -532,8 +637,8 @@ export default function AppointmentManagementPage() {
             <Col span={12}>
               <Form.Item
                 name="appointmentDate"
-                label="Ngay hen"
-                rules={[{ required: true, message: 'Vui long chon ngay hen' }]}
+                label="Ngày hẹn"
+                rules={[{ required: true, message: 'Vui lòng chọn ngày hẹn' }]}
               >
                 <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
               </Form.Item>
@@ -541,10 +646,10 @@ export default function AppointmentManagementPage() {
             <Col span={12}>
               <Form.Item
                 name="startTime"
-                label="Gio bat dau"
+                label="Giờ bắt đầu"
                 rules={[
-                  { required: true, message: 'Nhap gio bat dau' },
-                  { pattern: /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/, message: 'Dinh dang HH:MM' }
+                  { required: true, message: 'Nhập giờ bắt đầu' },
+                  { pattern: /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/, message: 'Định dạng HH:MM' }
                 ]}
               >
                 <Input placeholder="09:00" />
