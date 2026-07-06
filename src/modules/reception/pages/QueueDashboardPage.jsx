@@ -478,12 +478,64 @@ export default function QueueDashboardPage() {
   const serviceVisits = visits.filter(v => getDetailedStatus(v).stage === 'SERVICES');
   const conclusionVisits = visits.filter(v => getDetailedStatus(v).stage === 'CONCLUSION');
 
+  const getSpecialtyName = (v) => {
+    if (!v) return null;
+    if (v.currentRoomId) {
+      const room = rooms.find(r => r.id === v.currentRoomId);
+      if (room && room.specialtyId) {
+        const specialty = specialties.find(s => s.id === room.specialtyId);
+        if (specialty) return specialty.name;
+      }
+    }
+    if (v.appointment?.serviceId) {
+      const svc = allServices.find(s => s.id === v.appointment.serviceId);
+      if (svc && svc.specialtyId) {
+        const specialty = specialties.find(s => s.id === svc.specialtyId);
+        if (specialty) return specialty.name;
+      }
+    }
+    if (v.appointment?.service?.specialtyId) {
+      const specialty = specialties.find(s => s.id === v.appointment.service.specialtyId);
+      if (specialty) return specialty.name;
+    }
+    if (v.order?.items?.length > 0) {
+      for (const item of v.order.items) {
+        if (item.service?.specialtyId) {
+          const specialty = specialties.find(s => s.id === item.service.specialtyId);
+          if (specialty) return specialty.name;
+        }
+      }
+    }
+    return null;
+  };
+
   const renderVisitCard = (visit) => {
     const detailed = getDetailedStatus(visit);
     const orderItems = visit.order?.items || [];
     const totalCount = orderItems.length;
     const completedCount = orderItems.filter(i => i.status === 'COMPLETED').length;
     const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+    const getPriorityStyle = (level) => {
+      if (level === 'EMERGENCY') {
+        return { color: '#ef4444', label: 'Cap cuu', bg: '#fef2f2', border: '#fca5a5' };
+      } else if (level === 'PRIORITY') {
+        return { color: '#f59e0b', label: 'Uu tien', bg: '#fffbeb', border: '#fcd34d' };
+      }
+      return { color: '#10b981', label: 'Thuong', bg: '#f0fdf4', border: '#bbf7d0' };
+    };
+    const prio = getPriorityStyle(visit.priorityLevel);
+    const isExpanded = expandedVisitId === visit.id;
+    const specialtyName = getSpecialtyName(visit);
+
+    const getFormattedTime = (dateStr) => {
+      if (!dateStr) return '';
+      let date = dayjs(dateStr);
+      if (typeof dateStr === 'string' && !dateStr.endsWith('Z') && !dateStr.includes('+')) {
+        date = dayjs(dateStr + 'Z');
+      }
+      return date.format('HH:mm');
+    };
+    const checkInTime = getFormattedTime(visit.createdAt);
 
     const borderColors = {
       blue: '#3b82f6',
@@ -497,58 +549,6 @@ export default function QueueDashboardPage() {
       gold: '#d97706',
     };
     const cardBorderColor = borderColors[detailed.color] || '#9ca3af';
-
-    const getPriorityStyle = (level) => {
-      if (level === 'EMERGENCY') {
-        return { color: '#ef4444', label: 'Cap cuu', bg: '#fef2f2', border: '#fca5a5' };
-      } else if (level === 'PRIORITY') {
-        return { color: '#f59e0b', label: 'Uu tien', bg: '#fffbeb', border: '#fcd34d' };
-      }
-      return { color: '#10b981', label: 'Thuong', bg: '#f0fdf4', border: '#bbf7d0' };
-    };
-    const prio = getPriorityStyle(visit.priorityLevel);
-    const isExpanded = expandedVisitId === visit.id;
-
-    const getSpecialtyName = () => {
-      if (visit.currentRoomId) {
-        const room = rooms.find(r => r.id === visit.currentRoomId);
-        if (room && room.specialtyId) {
-          const specialty = specialties.find(s => s.id === room.specialtyId);
-          if (specialty) return specialty.name;
-        }
-      }
-      if (visit.appointment?.serviceId) {
-        const svc = allServices.find(s => s.id === visit.appointment.serviceId);
-        if (svc && svc.specialtyId) {
-          const specialty = specialties.find(s => s.id === svc.specialtyId);
-          if (specialty) return specialty.name;
-        }
-      }
-      if (visit.appointment?.service?.specialtyId) {
-        const specialty = specialties.find(s => s.id === visit.appointment.service.specialtyId);
-        if (specialty) return specialty.name;
-      }
-      if (visit.order?.items?.length > 0) {
-        for (const item of visit.order.items) {
-          if (item.service?.specialtyId) {
-            const specialty = specialties.find(s => s.id === item.service.specialtyId);
-            if (specialty) return specialty.name;
-          }
-        }
-      }
-      return null;
-    };
-    const specialtyName = getSpecialtyName();
-
-    const getFormattedTime = (dateStr) => {
-      if (!dateStr) return '';
-      let date = dayjs(dateStr);
-      if (typeof dateStr === 'string' && !dateStr.endsWith('Z') && !dateStr.includes('+')) {
-        date = dayjs(dateStr + 'Z');
-      }
-      return date.format('HH:mm');
-    };
-    const checkInTime = getFormattedTime(visit.createdAt);
 
     return (
       <Card
@@ -930,51 +930,56 @@ export default function QueueDashboardPage() {
             </div>
 
             {/* Collapsible Details Panel */}
-            {modalDetailsVisible && (
-              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '14px 16px', fontSize: '12px', color: '#334155' }}>
-                {selectedVisit.appointment ? (
-                  <Row gutter={16}>
-                    <Col span={12}>
-                      <div style={{ fontWeight: 700, color: '#0284c7', marginBottom: '6px', textTransform: 'uppercase', fontSize: '11px' }}>Thông tin đặt lịch gốc</div>
-                      <div style={{ marginBottom: '4px' }}>• <strong>Thời gian đặt:</strong> {selectedVisit.appointment.startTime} ngày {dayjs(selectedVisit.appointment.appointmentDate).format('DD/MM/YYYY')}</div>
-                      <div style={{ marginBottom: '4px' }}>• <strong>Dịch vụ khám:</strong> {selectedVisit.appointment.service?.name || 'Khám tổng quát'}</div>
-                    </Col>
-                    <Col span={12}>
-                      <div style={{ fontWeight: 700, color: '#64748b', marginBottom: '6px', textTransform: 'uppercase', fontSize: '11px' }}>Liên hệ & Chỉ định</div>
-                      <div style={{ marginBottom: '4px' }}>• <strong>Bác sĩ yêu cầu:</strong> {selectedVisit.appointment.doctor?.fullName || 'Bác sĩ bất kỳ'}</div>
-                      <div style={{ marginBottom: '4px' }}>• <strong>Điện thoại:</strong> {selectedVisit.appointment.phone || selectedVisit.patient?.phone || 'N/A'}</div>
-                    </Col>
-                    {selectedVisit.appointment.notes && (
-                      <Col span={24} style={{ marginTop: '8px' }}>
-                        <div style={{ background: '#fff', padding: '6px 10px', borderRadius: '4px', border: '1px solid #f1f5f9', fontStyle: 'italic' }}>
-                          <strong>Triệu chứng/Ghi chú:</strong> {selectedVisit.appointment.notes}
-                        </div>
+            {modalDetailsVisible && (() => {
+              const modalSpecialtyName = getSpecialtyName(selectedVisit);
+              return (
+                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '14px 16px', fontSize: '12px', color: '#334155' }}>
+                  {selectedVisit.appointment ? (
+                    <Row gutter={16}>
+                      <Col span={12}>
+                        <div style={{ fontWeight: 700, color: '#0284c7', marginBottom: '6px', textTransform: 'uppercase', fontSize: '11px' }}>Thông tin đặt lịch gốc</div>
+                        <div style={{ marginBottom: '4px' }}>• <strong>Thời gian đặt:</strong> {selectedVisit.appointment.startTime} ngày {dayjs(selectedVisit.appointment.appointmentDate).format('DD/MM/YYYY')}</div>
+                        <div style={{ marginBottom: '4px' }}>• <strong>Dịch vụ khám:</strong> {selectedVisit.appointment.service?.name || 'Khám tổng quát'}</div>
+                        {modalSpecialtyName && <div style={{ marginBottom: '4px' }}>• <strong>Chuyên khoa:</strong> <span style={{ color: '#0369a1', fontWeight: 600 }}>{modalSpecialtyName}</span></div>}
                       </Col>
-                    )}
-                  </Row>
-                ) : (
-                  <Row gutter={16}>
-                    <Col span={12}>
-                      <div style={{ fontWeight: 700, color: '#0284c7', marginBottom: '6px', textTransform: 'uppercase', fontSize: '11px' }}>Thông tin hành chính</div>
-                      <div style={{ marginBottom: '4px' }}>• <strong>Ngày sinh:</strong> {selectedVisit.patient?.dob && selectedVisit.patient.dob !== '1900-01-01' ? dayjs(selectedVisit.patient.dob).format('DD/MM/YYYY') : 'Chưa cập nhật'}</div>
-                      <div style={{ marginBottom: '4px' }}>• <strong>Giới tính:</strong> {selectedVisit.patient?.gender === 'MALE' ? 'Nam' : selectedVisit.patient?.gender === 'FEMALE' ? 'Nữ' : 'Khác'}</div>
-                    </Col>
-                    <Col span={12}>
-                      <div style={{ fontWeight: 700, color: '#64748b', marginBottom: '6px', textTransform: 'uppercase', fontSize: '11px' }}>Thông tin tiếp nhận</div>
-                      <div style={{ marginBottom: '4px' }}>• <strong>Điện thoại:</strong> {selectedVisit.patient?.phone || 'N/A'}</div>
-                      <div style={{ marginBottom: '4px' }}>• <strong>Địa chỉ:</strong> {selectedVisit.patient?.address || 'N/A'}</div>
-                    </Col>
-                    {selectedVisit.reason && (
-                      <Col span={24} style={{ marginTop: '8px' }}>
-                        <div style={{ background: '#fff', padding: '6px 10px', borderRadius: '4px', border: '1px solid #f1f5f9', fontStyle: 'italic' }}>
-                          <strong>Lý lý tiếp nhận:</strong> {selectedVisit.reason}
-                        </div>
+                      <Col span={12}>
+                        <div style={{ fontWeight: 700, color: '#64748b', marginBottom: '6px', textTransform: 'uppercase', fontSize: '11px' }}>Liên hệ & Chỉ định</div>
+                        <div style={{ marginBottom: '4px' }}>• <strong>Bác sĩ yêu cầu:</strong> {selectedVisit.appointment.doctor?.fullName || 'Bác sĩ bất kỳ'}</div>
+                        <div style={{ marginBottom: '4px' }}>• <strong>Điện thoại:</strong> {selectedVisit.appointment.phone || selectedVisit.patient?.phone || 'N/A'}</div>
                       </Col>
-                    )}
-                  </Row>
-                )}
-              </div>
-            )}
+                      {selectedVisit.appointment.notes && (
+                        <Col span={24} style={{ marginTop: '8px' }}>
+                          <div style={{ background: '#fff', padding: '6px 10px', borderRadius: '4px', border: '1px solid #f1f5f9', fontStyle: 'italic' }}>
+                            <strong>Triệu chứng/Ghi chú:</strong> {selectedVisit.appointment.notes}
+                          </div>
+                        </Col>
+                      )}
+                    </Row>
+                  ) : (
+                    <Row gutter={16}>
+                      <Col span={12}>
+                        <div style={{ fontWeight: 700, color: '#0284c7', marginBottom: '6px', textTransform: 'uppercase', fontSize: '11px' }}>Thông tin hành chính</div>
+                        <div style={{ marginBottom: '4px' }}>• <strong>Ngày sinh:</strong> {selectedVisit.patient?.dob && selectedVisit.patient.dob !== '1900-01-01' ? dayjs(selectedVisit.patient.dob).format('DD/MM/YYYY') : 'Chưa cập nhật'}</div>
+                        <div style={{ marginBottom: '4px' }}>• <strong>Giới tính:</strong> {selectedVisit.patient?.gender === 'MALE' ? 'Nam' : selectedVisit.patient?.gender === 'FEMALE' ? 'Nữ' : 'Khác'}</div>
+                        {modalSpecialtyName && <div style={{ marginBottom: '4px' }}>• <strong>Chuyên khoa khám:</strong> <span style={{ color: '#0369a1', fontWeight: 600 }}>{modalSpecialtyName}</span></div>}
+                      </Col>
+                      <Col span={12}>
+                        <div style={{ fontWeight: 700, color: '#64748b', marginBottom: '6px', textTransform: 'uppercase', fontSize: '11px' }}>Thông tin tiếp nhận</div>
+                        <div style={{ marginBottom: '4px' }}>• <strong>Điện thoại:</strong> {selectedVisit.patient?.phone || 'N/A'}</div>
+                        <div style={{ marginBottom: '4px' }}>• <strong>Địa chỉ:</strong> {selectedVisit.patient?.address || 'N/A'}</div>
+                      </Col>
+                      {selectedVisit.reason && (
+                        <Col span={24} style={{ marginTop: '8px' }}>
+                          <div style={{ background: '#fff', padding: '6px 10px', borderRadius: '4px', border: '1px solid #f1f5f9', fontStyle: 'italic' }}>
+                            <strong>Lý lý tiếp nhận:</strong> {selectedVisit.reason}
+                          </div>
+                        </Col>
+                      )}
+                    </Row>
+                  )}
+                </div>
+              );
+            })()}
 
             <div style={{ background: '#fff', border: '1px solid #edf2f7', padding: '16px', borderRadius: '8px', fontSize: '13px', marginBottom: '4px' }}>
               <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '14px' }}>
