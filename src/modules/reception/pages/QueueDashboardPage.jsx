@@ -507,6 +507,47 @@ export default function QueueDashboardPage() {
     const prio = getPriorityStyle(visit.priorityLevel);
     const isExpanded = expandedVisitId === visit.id;
 
+    const getSpecialtyName = () => {
+      if (visit.currentRoomId) {
+        const room = rooms.find(r => r.id === visit.currentRoomId);
+        if (room && room.specialtyId) {
+          const specialty = specialties.find(s => s.id === room.specialtyId);
+          if (specialty) return specialty.name;
+        }
+      }
+      if (visit.appointment?.serviceId) {
+        const svc = allServices.find(s => s.id === visit.appointment.serviceId);
+        if (svc && svc.specialtyId) {
+          const specialty = specialties.find(s => s.id === svc.specialtyId);
+          if (specialty) return specialty.name;
+        }
+      }
+      if (visit.appointment?.service?.specialtyId) {
+        const specialty = specialties.find(s => s.id === visit.appointment.service.specialtyId);
+        if (specialty) return specialty.name;
+      }
+      if (visit.order?.items?.length > 0) {
+        for (const item of visit.order.items) {
+          if (item.service?.specialtyId) {
+            const specialty = specialties.find(s => s.id === item.service.specialtyId);
+            if (specialty) return specialty.name;
+          }
+        }
+      }
+      return null;
+    };
+    const specialtyName = getSpecialtyName();
+
+    const getFormattedTime = (dateStr) => {
+      if (!dateStr) return '';
+      let date = dayjs(dateStr);
+      if (typeof dateStr === 'string' && !dateStr.endsWith('Z') && !dateStr.includes('+')) {
+        date = dayjs(dateStr + 'Z');
+      }
+      return date.format('HH:mm');
+    };
+    const checkInTime = getFormattedTime(visit.createdAt);
+
     return (
       <Card
         key={visit.id}
@@ -575,14 +616,21 @@ export default function QueueDashboardPage() {
               </span>
             </div>
             <span style={{ fontSize: '10px', color: '#64748b', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-              <ClockCircleOutlined style={{ fontSize: '9px' }} /> {dayjs(visit.createdAt).format('HH:mm')}
+              <ClockCircleOutlined style={{ fontSize: '9px' }} /> {checkInTime}
             </span>
           </div>
 
-          {/* Reason, Room and Doctor */}
+          {/* Reason, Specialty, Room and Doctor */}
           <div style={{ fontSize: '11px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '2px', marginBottom: '6px' }}>
-            <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              <span style={{ color: '#94a3b8' }}>Ly do:</span> {visit.reason || 'Kham tong quan'}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1 }}>
+                <span style={{ color: '#94a3b8' }}>Ly do:</span> {visit.reason || 'Kham tong quan'}
+              </span>
+              {specialtyName && (
+                <span style={{ fontSize: '9px', color: '#0369a1', fontWeight: 600, background: '#e0f2fe', padding: '0px 4px', borderRadius: '3px', border: '1px solid #bae6fd', whiteSpace: 'nowrap' }}>
+                  {specialtyName}
+                </span>
+              )}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
