@@ -28,7 +28,8 @@ jobs:
 
       - name: Build production bundle
         env:
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          # Mặc định gọi API cùng origin, Nginx proxy /api sang BE (xem deploy/nginx/his-fe.conf)
+          VITE_API_URL: ${{ secrets.VITE_API_URL || '/api/v1' }}
         run: npm run build
 
       - name: Install sshpass if needed
@@ -40,15 +41,35 @@ jobs:
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           VPS_USER: ${{ secrets.VPS_USER }}
           SSHPASS: ${{ secrets.VPS_PASSWORD }}
-          VPS_FE_DIR: ${{ secrets.VPS_FE_DIR }}
+          VPS_FE_DIR: ${{ secrets.VPS_FE_DIR || '/var/www/his-fe' }}
         run: |
+          set -e
+          # Bỏ khoảng trắng/xuống dòng thừa ở cuối secret (tránh tạo thư mục "abc ")
+          VPS_FE_DIR="$(printf '%s' "$VPS_FE_DIR" | tr -d '\r\n' | sed 's/[[:space:]]*$//')"
+
           mkdir -p ~/.ssh
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
           sshpass -e ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "mkdir -p '$VPS_FE_DIR'"
           sshpass -e rsync -az --delete -e "ssh -p $VPS_PORT" dist/ "$VPS_USER@$VPS_HOST:$VPS_FE_DIR/"
-          sshpass -e ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "
-            if command -v nginx >/dev/null 2>&1; then
-              sudo -n nginx -t >/dev/null 2>&1 && sudo -n systemctl reload nginx || true
+
+          # Cấu hình Nginx: thay __FE_DIR__ rồi copy lên VPS
+          sed "s#__FE_DIR__#$VPS_FE_DIR#g" deploy/nginx/his-fe.conf > his-fe.conf
+          sshpass -e scp -P "$VPS_PORT" his-fe.conf "$VPS_USER@$VPS_HOST:/tmp/his-fe.conf"
+
+          sshpass -e ssh -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" '
+            set -e
+            SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo -n"
+            CONF=/etc/nginx/conf.d/his-fe.conf
+            # Nginx (www-data) cần đọc được thư mục web
+            $SUDO chmod -R a+rX "'"$VPS_FE_DIR"'"
+            [ -f "$CONF" ] && $SUDO cp "$CONF" /tmp/his-fe.conf.bak || rm -f /tmp/his-fe.conf.bak
+            $SUDO mv /tmp/his-fe.conf "$CONF"
+            if $SUDO nginx -t; then
+              $SUDO systemctl reload nginx
+            else
+              echo "nginx -t lỗi, khôi phục cấu hình cũ" >&2
+              if [ -f /tmp/his-fe.conf.bak ]; then $SUDO mv /tmp/his-fe.conf.bak "$CONF"; else $SUDO rm -f "$CONF"; fi
+              exit 1
             fi
-          "
+          '
