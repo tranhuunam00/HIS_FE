@@ -90,7 +90,19 @@ export const medicalService = {
     return res.data;
   },
 
+  /** Nhập hàng loạt ICD-10: items = [{ code, name, nameEn? }] */
+  importIcd10: async (items) => {
+    const res = await api.post('/icd10/import', { items });
+    return res.data;
+  },
+
   // === MEDICATIONS ===
+  /** Nhập hàng loạt thuốc: items = [{ code, name, activeIngredient, concentration, unit, routeOfAdministration?, ... }] */
+  importMedications: async (items) => {
+    const res = await api.post('/medications/import', { items });
+    return res.data;
+  },
+
   getMedications: async (search) => {
     const params = search ? { search } : {};
     const res = await api.get('/medications', { params });

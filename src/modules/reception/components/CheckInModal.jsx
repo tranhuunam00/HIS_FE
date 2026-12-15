@@ -42,9 +42,23 @@ const printTicket = (visit, patientName) => {
   w.document.close();
 };
 
+/** Đối tượng được ưu tiên theo tuổi (Luật KBCB 2023): trẻ em dưới 6 tuổi, người từ 75 tuổi trở lên. */
+function agePriorityHint(dob, now = new Date()) {
+  if (!dob) return null;
+  const d = new Date(dob);
+  if (Number.isNaN(d.getTime())) return null;
+  let age = now.getFullYear() - d.getFullYear();
+  const m = now.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age -= 1;
+  if (age < 6) return `Trẻ em ${age} tuổi (dưới 6 tuổi) thuộc diện ưu tiên`;
+  if (age >= 75) return `Người cao tuổi ${age} tuổi (từ 75 tuổi) thuộc diện ưu tiên`;
+  return null;
+}
+
 export default function CheckInModal({ visible, onCancel, onSuccess, appointment, patient, branchId }) {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
+  const ageHint = agePriorityHint((appointment?.patient || patient)?.dob);
 
   useEffect(() => {
     if (!visible) return;
@@ -52,7 +66,7 @@ export default function CheckInModal({ visible, onCancel, onSuccess, appointment
     if (appointment) {
       form.setFieldsValue({ patientId: appointment.patientId, reason: appointment.notes || '', priorityLevel: 'PRIORITY' });
     } else if (patient) {
-      form.setFieldsValue({ patientId: patient.id, priorityLevel: 'REGULAR' });
+      form.setFieldsValue({ patientId: patient.id, priorityLevel: agePriorityHint(patient.dob) ? 'PRIORITY' : 'REGULAR' });
     }
   }, [visible, appointment, patient, form]);
 
@@ -126,7 +140,7 @@ export default function CheckInModal({ visible, onCancel, onSuccess, appointment
           <Input />
         </Form.Item>
 
-        <Form.Item name="priorityLevel" label="Mức ưu tiên" rules={[{ required: true, message: 'Chọn mức ưu tiên' }]}>
+        <Form.Item name="priorityLevel" label="Mức ưu tiên" rules={[{ required: true, message: 'Chọn mức ưu tiên' }]} extra={ageHint}>
           <Radio.Group buttonStyle="solid" optionType="button" style={{ display: 'flex' }}>
             {['REGULAR', 'PRIORITY', 'EMERGENCY'].map((key) => (
               <Radio.Button key={key} value={key} style={{ flex: 1, textAlign: 'center' }}>

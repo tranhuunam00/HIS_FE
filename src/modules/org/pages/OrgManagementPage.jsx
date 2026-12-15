@@ -13,7 +13,8 @@ const TABS = [
   { key: 'branches', icon: <BuildOutlined />, label: 'Chi nhánh', render: () => <BranchListTable /> },
   { key: 'rooms', icon: <HomeOutlined />, label: 'Phòng', render: () => <RoomListTable /> },
   { key: 'staff', icon: <TeamOutlined />, label: 'Nhân sự', render: () => <StaffListTable /> },
-  { key: 'accounts', icon: <KeyOutlined />, label: 'Phân quyền', render: () => <UserManagementPage isSubComponent permissionsOnly /> },
+  // Tài khoản (khóa/mở, reset mật khẩu, phạm vi chi nhánh) + phân quyền theo chi nhánh
+  { key: 'accounts', icon: <KeyOutlined />, label: 'Tài khoản & phân quyền', render: () => <UserManagementPage isSubComponent /> },
 ];
 
 export default function OrgManagementPage() {

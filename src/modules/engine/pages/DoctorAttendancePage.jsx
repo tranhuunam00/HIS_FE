@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Typography, Button, Modal, Radio, Input, Form, Tag, Alert, Spin, message, Switch } from 'antd';
 import { PageContainer, PageHeader, SectionCard, EmptyState } from '../../../components/Page/Page';
 import './DoctorAttendancePage.css';
@@ -36,10 +36,16 @@ export default function DoctorAttendancePage() {
     return () => clearInterval(timer);
   }, []);
 
+  // Lượt tải mới nhất: bỏ kết quả của lượt cũ (vd lượt chạy trước khi app chọn xong chi nhánh mặc định)
+  const fetchSeq = useRef(0);
+
   const fetchData = async () => {
+    const seq = ++fetchSeq.current;
+    const isStale = () => seq !== fetchSeq.current;
     try {
       setLoading(true);
       const user = await authAdminService.getCurrentUser();
+      if (isStale()) return;
       setCurrentUser(user);
 
       if (!user.staff) {
@@ -56,6 +62,7 @@ export default function DoctorAttendancePage() {
         startDate: start,
         endDate: end,
       });
+      if (isStale()) return;
 
       // Flatten and filter shifts for the active branch
       const allShifts = [];
@@ -107,12 +114,13 @@ export default function DoctorAttendancePage() {
         const attendanceResults = await Promise.all(attendancePromises);
         allAttendances = attendanceResults.flat();
       }
+      if (isStale()) return;
       setAttendances(allAttendances);
     } catch (err) {
       console.error(err);
-      message.error('Không thể tải thông tin điểm danh ca trực');
+      if (!isStale()) message.error('Không thể tải thông tin điểm danh ca trực');
     } finally {
-      setLoading(false);
+      if (!isStale()) setLoading(false);
     }
   };
 

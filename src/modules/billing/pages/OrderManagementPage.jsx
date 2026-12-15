@@ -88,8 +88,18 @@ function AddOrderItemForm({
   addingItem,
   onSpecialtyFilter,
   onAddItem,
+  performableServiceIds,
 }) {
   const [form] = Form.useForm();
+  // Dịch vụ không phòng nào của cơ sở thực hiện được → khóa lại để bệnh nhân không bị kẹt sau khi thu tiền
+  const canPerform = (sv) => !performableServiceIds || performableServiceIds.has(sv.id);
+  const serviceOptions = [...services]
+    .sort((a, b) => Number(canPerform(b)) - Number(canPerform(a)))
+    .map((sv) => ({
+      value: sv.id,
+      label: canPerform(sv) ? sv.name : `${sv.name} · chưa có phòng thực hiện tại cơ sở`,
+      disabled: !canPerform(sv),
+    }));
 
   const handleSpecialtyChange = (specialtyId) => {
     form.setFieldsValue({ serviceId: undefined, price: 0 });
@@ -138,7 +148,7 @@ function AddOrderItemForm({
               loading={loadingServices}
               showSearch
               optionFilterProp="label"
-              options={services.map((sv) => ({ value: sv.id, label: sv.name }))}
+              options={serviceOptions}
             />
           </Form.Item>
         </Col>
@@ -569,18 +579,37 @@ export default function OrderManagementPage() {
       (r) => r.id !== currentRoom.id && r.type !== 'CLINIC' && (r.serviceIds || []).some((id) => pendingIds.includes(id)),
     );
     if (nextServiceRoom) return { roomId: nextServiceRoom.id, doctorId: undefined, status: 'WAITING' };
-    const clinicRoom =
-      rooms.find((r) => r.type === 'CLINIC' && (r.serviceIds || []).some((id) => activeItems.some((i) => i.serviceId === id))) ||
-      rooms.find((r) => r.type === 'CLINIC');
+    // Mọi phòng khám có dịch vụ khám của lượt này (nhiều phòng có thể cùng dịch vụ, vd Nội 1 & Nội 2)
+    const candidates = rooms.filter(
+      (r) => r.type === 'CLINIC' && (r.serviceIds || []).some((id) => activeItems.some((i) => i.serviceId === id)),
+    );
+    const clinicRoom = candidates[0] || rooms.find((r) => r.type === 'CLINIC');
     if (!clinicRoom) return null;
-    const examItem = activeItems.find((i) => (clinicRoom.serviceIds || []).includes(i.serviceId));
-    return { roomId: clinicRoom.id, doctorId: examItem?.performedById || undefined, status: 'CONCLUSION' };
+    const examItem = activeItems.find((i) => (clinicRoom.serviceIds || []).includes(i.serviceId) && i.performedById)
+      || activeItems.find((i) => (clinicRoom.serviceIds || []).includes(i.serviceId));
+    return {
+      roomId: clinicRoom.id,
+      candidateRoomIds: candidates.map((r) => r.id),
+      doctorId: examItem?.performedById || undefined,
+      status: 'CONCLUSION',
+    };
   };
 
-  const handleOpenTransfer = (visit, items = order?.items) => {
+  /** Trả về đúng phòng khám của bác sĩ đã khám (theo phân công phòng của bác sĩ đó tại cơ sở). */
+  const resolveExamDoctorRoom = async (suggestion) => {
+    if (!suggestion?.doctorId || (suggestion.candidateRoomIds || []).length < 2) return suggestion;
+    const doctor = await staffService.getStaff(suggestion.doctorId).catch(() => null);
+    const roomId = (doctor?.assignments || [])
+      .filter((a) => a.branchId === activeBranchId && a.roomId)
+      .map((a) => a.roomId)
+      .find((id) => suggestion.candidateRoomIds.includes(id));
+    return roomId ? { ...suggestion, roomId } : suggestion;
+  };
+
+  const handleOpenTransfer = async (visit, items = order?.items) => {
     formTransfer.resetFields();
 
-    const suggestion = suggestNextStep(visit, items);
+    const suggestion = await resolveExamDoctorRoom(suggestNextStep(visit, items));
     const initialRoomId = suggestion?.roomId || visit.currentRoomId || undefined;
     setSelectedRoomId(initialRoomId);
 
@@ -753,6 +782,8 @@ export default function OrderManagementPage() {
   const currentRoom = rooms.find((r) => r.id === selectedVisit?.currentRoomId);
   const isServiceRoom = !!currentRoom && currentRoom.type !== 'CLINIC';
   const roomItems = getRoomScopedOrderItems();
+  // Chưa tải được phòng thì không khóa gì (tránh khóa nhầm toàn bộ danh mục)
+  const performableServiceIds = rooms.length ? new Set(rooms.flatMap((r) => r.serviceIds || [])) : null;
   const roomTotal = roomItems.reduce((s, i) => s + Number(i.price) * i.quantity, 0);
 
   const renderItemActions = (record) => {
@@ -1067,6 +1098,7 @@ export default function OrderManagementPage() {
                 addingItem={addingItem}
                 onSpecialtyFilter={handleSpecialtyFilter}
                 onAddItem={handleAddItem}
+                performableServiceIds={performableServiceIds}
               />
             ) : (
               ['COMPLETED', 'CANCELLED'].includes(selectedVisit?.status) && (
@@ -1154,6 +1186,13 @@ export default function OrderManagementPage() {
                   disabled={!selectedRoomId}
                   loading={loadingRoomDoctors}
                   options={roomDoctors.map((d) => ({ value: d.id, label: d.nickname ? `${d.fullName} (${d.nickname})` : d.fullName }))}
+                  // Bác sĩ gợi ý chưa có trong danh sách (đang tải / chưa điểm danh ở phòng này): không hiện mã UUID
+                  labelRender={({ label, value }) =>
+                    label ??
+                    (loadingRoomDoctors
+                      ? 'Đang tải bác sĩ…'
+                      : `${(order?.items || []).find((i) => i.performedById === value)?.performedBy?.fullName || 'Bác sĩ đã khám'} · chưa điểm danh tại phòng này`)
+                  }
                 />
               </Form.Item>
             </Col>

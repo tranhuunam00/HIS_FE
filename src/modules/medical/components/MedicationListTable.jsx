@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Table, Button, Tag, Switch, Card, Input, message } from 'antd';
-import { PlusOutlined, EditOutlined, SearchOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, SearchOutlined, UploadOutlined } from '@ant-design/icons';
+import CatalogImportModal from './CatalogImportModal';
 import { medicalService } from '../../../services/medicalService';
 import MedicationFormModal from './MedicationFormModal';
 
@@ -14,6 +15,7 @@ const ROUTE_TAGS = {
 
 export default function MedicationListTable() {
   const [loading, setLoading] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [data, setData] = useState([]);
   const [searchText, setSearchText] = useState('');
 
@@ -25,23 +27,29 @@ export default function MedicationListTable() {
     fetchMedications();
   }, []);
 
+  const fetchSeq = useRef(0);
+  const searchTimer = useRef(null);
   const fetchMedications = async (search = '') => {
+    const seq = ++fetchSeq.current;
     try {
       setLoading(true);
       const list = await medicalService.getMedications(search);
+      if (seq !== fetchSeq.current) return; // response cũ về muộn
       setData(list);
     } catch (err) {
+      if (seq !== fetchSeq.current) return;
       console.error(err);
       message.error('Không thể tải danh sách thuốc');
     } finally {
-      setLoading(false);
+      if (seq === fetchSeq.current) setLoading(false);
     }
   };
 
   const handleSearch = (e) => {
     const val = e.target.value;
     setSearchText(val);
-    fetchMedications(val);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => fetchMedications(val), 300);
   };
 
   const handleToggleStatus = async (checked, record) => {
@@ -168,7 +176,9 @@ export default function MedicationListTable() {
         </div>
       }
       extra={
-        <Button
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button size="small" icon={<UploadOutlined />} onClick={() => setImportOpen(true)}>Nhập từ file</Button>
+          <Button
           type="primary"
           icon={<PlusOutlined />}
           onClick={handleAdd}
@@ -176,6 +186,7 @@ export default function MedicationListTable() {
         >
           Thêm thuốc mới
         </Button>
+        </div>
       }
       styles={{ body: { padding: '0px' } }}
     >
@@ -193,6 +204,7 @@ export default function MedicationListTable() {
         onClose={() => setModalVisible(false)}
         onRefresh={() => fetchMedications(searchText)}
       />
+      <CatalogImportModal open={importOpen} kind="medication" onClose={() => setImportOpen(false)} onDone={() => fetchMedications(searchText)} />
     </Card>
   );
 }

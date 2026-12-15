@@ -17,6 +17,19 @@ import {
 } from '../constants';
 import './MedicalRecordDrawer.css';
 
+
+/** Xếp gợi ý thuốc: tên bắt đầu bằng từ khóa → hoạt chất bắt đầu bằng từ khóa → một từ bắt đầu bằng từ khóa → chỉ chứa từ khóa.
+ *  (vd gõ "Omeprazol" thì Omeprazole lên trước Esomeprazole) */
+const medicationRank = (option, searchValue) => {
+  const q = (searchValue || '').trim().toLowerCase();
+  if (!q) return 0;
+  const name = (option.name || '').toLowerCase();
+  const ingredient = (option.ingredient || '').toLowerCase();
+  if (name.startsWith(q)) return 0;
+  if (ingredient.startsWith(q)) return 1;
+  if (`${name} ${ingredient}`.split(/[\s,()+/-]+/).some((w) => w.startsWith(q))) return 2;
+  return 3;
+};
 const { Text } = Typography;
 const ICD_SEARCH_DEBOUNCE_MS = 300;
 const ICD_SEARCH_LIMIT = 20;
@@ -71,6 +84,7 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
   const [overrideReasons, setOverrideReasons] = useState({});
   const [activeTab, setActiveTab] = useState('exam');
   const icdTimer = useRef(null);
+  const icdSeq = useRef(0);
 
   const patientId = visit?.patientId || visit?.patient?.id;
   const editable = !!canEdit && !!record?.editable;
@@ -113,13 +127,20 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
   // ───────── Chẩn đoán ─────────
   const searchIcd = (keyword) => {
     clearTimeout(icdTimer.current);
+    // Xóa ngay gợi ý của từ khóa cũ: đang tải thì chỉ hiện vòng quay, tránh bác sĩ bấm nhầm mã chưa lọc
+    setIcdOptions([]);
+    setIcdLoading(true);
     icdTimer.current = setTimeout(async () => {
+      // Chỉ nhận kết quả của lần tìm mới nhất (request cũ về muộn không được ghi đè danh sách đã lọc)
+      const seq = ++icdSeq.current;
       try {
         setIcdLoading(true);
         const res = await medicalService.getIcd10List({ search: keyword || undefined, page: 1, limit: ICD_SEARCH_LIMIT });
+        if (seq !== icdSeq.current) return;
         setIcdOptions((res.data || []).filter((i) => i.isActive !== false));
         setIcdError('');
       } catch (err) {
+        if (seq !== icdSeq.current) return;
         console.error(err);
         setIcdOptions([]);
         // Không nuốt lỗi thành "không tìm thấy": 403 nghĩa là tài khoản chưa có quyền xem danh mục ICD-10
@@ -129,7 +150,7 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
             : 'Không tải được danh mục ICD-10, thử lại sau.',
         );
       } finally {
-        setIcdLoading(false);
+        if (seq === icdSeq.current) setIcdLoading(false);
       }
     }, ICD_SEARCH_DEBOUNCE_MS);
   };
@@ -190,6 +211,16 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
   const addMedication = (medicationId) => {
     const med = medications.find((m) => m.id === medicationId);
     if (!med) return;
+    // Cùng một thuốc kê 2 dòng dễ gây quá liều → không thêm trùng, sửa số lượng/cách dùng ở dòng đã có
+    if (items.some((i) => i.medicationId === med.id)) {
+      message.warning(`${med.name} đã có trong đơn — sửa số lượng hoặc cách dùng ở dòng hiện có`);
+      return;
+    }
+    // Trùng hoạt chất (khác biệt dược/hàm lượng) → vẫn cho kê nhưng nhắc bác sĩ
+    const sameIngredient = med.activeIngredient && items.find(
+      (i) => i.activeIngredient && i.activeIngredient.toLowerCase() === med.activeIngredient.toLowerCase(),
+    );
+    if (sameIngredient) message.warning(`Đơn đã có ${sameIngredient.medicationName} cùng hoạt chất ${med.activeIngredient}`);
     setItems((prev) => [
       ...prev,
       {
@@ -568,10 +599,13 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
             value={null}
             placeholder="Thêm thuốc trong danh mục (tên hoặc hoạt chất)"
             optionFilterProp="label"
+            filterSort={(a, b, { searchValue }) => medicationRank(a, searchValue) - medicationRank(b, searchValue) || a.label.localeCompare(b.label, 'vi')}
             onChange={addMedication}
             options={medications.map((m) => ({
               value: m.id,
               label: `${m.name}${m.concentration ? ` ${m.concentration}` : ''} · ${m.activeIngredient || ''}`,
+              name: m.name,
+              ingredient: m.activeIngredient || '',
             }))}
             notFoundContent={medError || 'Không có thuốc phù hợp trong danh mục'}
             status={medError ? 'warning' : undefined}

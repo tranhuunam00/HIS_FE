@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Table, Button, Tag, Card, Input, message } from 'antd';
-import { PlusOutlined, EditOutlined, SearchOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, SearchOutlined, UploadOutlined } from '@ant-design/icons';
+import CatalogImportModal from './CatalogImportModal';
 import { medicalService } from '../../../services/medicalService';
 import Icd10FormModal from './Icd10FormModal';
 
 export default function Icd10ListTable() {
   const [loading, setLoading] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [data, setData] = useState([]);
   const [specialties, setSpecialties] = useState([]);
 
@@ -34,7 +36,11 @@ export default function Icd10ListTable() {
     }
   };
 
+  // Gõ nhanh → nhiều request; chỉ nhận kết quả của request mới nhất (response cũ về muộn không ghi đè)
+  const fetchSeq = useRef(0);
+  const searchTimer = useRef(null);
   const fetchIcd10List = async (page = 1, limit = 10, search = '') => {
+    const seq = ++fetchSeq.current;
     try {
       setLoading(true);
       const params = {
@@ -45,15 +51,17 @@ export default function Icd10ListTable() {
         params.search = search;
       }
       const response = await medicalService.getIcd10List(params);
+      if (seq !== fetchSeq.current) return;
       setData(response.data || []);
       setTotal(response.total || 0);
       setCurrentPage(response.page || page);
       setPageSize(response.limit || limit);
     } catch (err) {
+      if (seq !== fetchSeq.current) return;
       console.error(err);
       message.error('Không thể tải danh sách ICD-10');
     } finally {
-      setLoading(false);
+      if (seq === fetchSeq.current) setLoading(false);
     }
   };
 
@@ -64,8 +72,8 @@ export default function Icd10ListTable() {
   const handleSearch = (e) => {
     const val = e.target.value;
     setSearchText(val);
-    // Fetch immediately for search with page resets to 1
-    fetchIcd10List(1, pageSize, val);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => fetchIcd10List(1, pageSize, val), 300);
   };
 
   const handleEdit = (icd) => {
@@ -145,7 +153,9 @@ export default function Icd10ListTable() {
         </div>
       }
       extra={
-        <Button
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button size="small" icon={<UploadOutlined />} onClick={() => setImportOpen(true)}>Nhập từ file</Button>
+          <Button
           type="primary"
           icon={<PlusOutlined />}
           onClick={handleAdd}
@@ -153,6 +163,7 @@ export default function Icd10ListTable() {
         >
           Thêm mã bệnh
         </Button>
+        </div>
       }
       styles={{ body: { padding: '0px' } }}
     >
@@ -179,6 +190,7 @@ export default function Icd10ListTable() {
         onClose={() => setModalVisible(false)}
         onRefresh={() => fetchIcd10List(currentPage, pageSize, searchText)}
       />
+      <CatalogImportModal open={importOpen} kind="icd10" onClose={() => setImportOpen(false)} onDone={() => fetchIcd10List(1, pageSize, searchText)} />
     </Card>
   );
 }

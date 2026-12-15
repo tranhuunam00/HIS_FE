@@ -233,14 +233,28 @@ table{width:100%;border-collapse:collapse;margin:6px 0}th{text-align:left;border
     }
   };
 
-  const openTransfer = (visit, orderItems = items) => {
+  // Danh sách phòng tải song song khi vào trang; nếu thu tiền trước khi tải xong thì tải lại ngay,
+  // tránh gợi ý nhầm về phòng khám (bỏ qua phòng xét nghiệm/CĐHA đã thu tiền).
+  const ensureRooms = async () => {
+    if (rooms.length || !branchId) return rooms;
+    try {
+      const list = (await roomService.getRooms(branchId)).filter((r) => r.isActive);
+      setRooms(list);
+      return list;
+    } catch {
+      return rooms;
+    }
+  };
+
+  const openTransfer = async (visit, orderItems = items) => {
     if (!visit) return;
+    const roomList = await ensureRooms();
     formTransfer.resetFields();
     // Gợi ý phòng thực hiện dịch vụ đã thu nhưng chưa làm (vd: xét nghiệm) thay vì phòng khám hiện tại
     const pendingServiceIds = (orderItems || [])
       .filter((i) => i.status !== 'CANCELLED' && i.status !== 'COMPLETED')
       .map((i) => i.serviceId);
-    const serviceRoom = rooms.find(
+    const serviceRoom = roomList.find(
       (r) => r.type !== 'CLINIC' && (r.serviceIds || []).some((id) => pendingServiceIds.includes(id)),
     );
     const roomId = serviceRoom?.id || visit.currentRoomId || undefined;
@@ -539,6 +553,7 @@ table{width:100%;border-collapse:collapse;margin:6px 0}th{text-align:left;border
                   disabled={!selectedRoomId}
                   loading={loadingRoomDoctors}
                   options={roomDoctors.map((d) => ({ value: d.id, label: d.nickname ? `${d.fullName} (${d.nickname})` : d.fullName }))}
+                  labelRender={({ label }) => label ?? (loadingRoomDoctors ? 'Đang tải bác sĩ…' : 'Bác sĩ chưa điểm danh tại phòng này')}
                 />
               </Form.Item>
             </Col>
