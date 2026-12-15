@@ -73,7 +73,12 @@ export default function CashierPage() {
     setLoadingOrders(true);
     try {
       if (status === 'PENDING') {
-        setOrders(await billingService.getOrders({ status: 'PENDING' }));
+        const list = await billingService.getOrders({ status: 'PENDING' });
+        setOrders(
+          (list || []).filter(
+            (o) => Number(o.totalAmount) > 0 || (o.items || []).some((i) => i.status !== 'CANCELLED' && !i.isPaid),
+          ),
+        );
       } else {
         const data = await billingService.getOrders();
         setOrders(data.filter((o) => o.status === 'PAID' || o.status === 'CANCELLED'));
@@ -474,7 +479,7 @@ table{width:100%;border-collapse:collapse;margin:6px 0}th{text-align:left;border
         okText="Xác nhận điều phối"
         cancelText="Để sau"
         width={520}
-        destroyOnHidden
+        forceRender
       >
         <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>
           Chuyển bệnh nhân tới phòng thực hiện dịch vụ vừa thanh toán.
@@ -503,7 +508,7 @@ table{width:100%;border-collapse:collapse;margin:6px 0}th{text-align:left;border
               <Form.Item
                 name="doctorId"
                 label="Bác sĩ nhận"
-                extra={selectedRoomId && !loadingRoomDoctors && roomDoctors.length === 0 ? 'Phòng này chưa có bác sĩ điểm danh trực.' : undefined}
+                extra={selectedRoomId && rooms.find((r) => r.id === selectedRoomId)?.type === 'CLINIC' && !loadingRoomDoctors && roomDoctors.length === 0 ? 'Phòng này chưa có bác sĩ điểm danh trực.' : undefined}
               >
                 <Select
                   placeholder={selectedRoomId ? 'Không bắt buộc' : 'Chọn phòng trước'}

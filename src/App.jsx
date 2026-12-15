@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Layout, Menu, Dropdown, Avatar, Space, Button, Select, ConfigProvider, Modal, Form, Input, Divider, Typography, message } from 'antd';
+import { Layout, Menu, Dropdown, Avatar, Space, Button, Select, ConfigProvider, Modal, Form, Input, Divider, Typography, message, App as AntdApp } from 'antd';
 import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -324,13 +324,14 @@ function AdminLayout() {
         footer={null}
         width={400}
         size="small"
+        forceRender
       >
-        {currentUser && (
-          <Form
+        <Form
             form={profileForm}
             layout="vertical"
             size="small"
             onFinish={async (values) => {
+              if (!currentUser) return;
               if (values.newPassword !== values.confirmPassword) {
                 message.error('Mật khẩu xác nhận không khớp');
                 return;
@@ -350,16 +351,16 @@ function AdminLayout() {
             }}
           >
             <Form.Item label="Tên nhân sự">
-              <Input value={currentUser.staffName || 'N/A'} disabled />
+              <Input value={currentUser?.staffName || 'N/A'} disabled />
             </Form.Item>
             <Form.Item label="Tài khoản (Username)">
-              <Input value={currentUser.username} disabled />
+              <Input value={currentUser?.username || ''} disabled />
             </Form.Item>
             <Form.Item label="Email">
-              <Input value={currentUser.email} disabled />
+              <Input value={currentUser?.email || ''} disabled />
             </Form.Item>
             <Form.Item label="Vai trò">
-              <Input value={currentUser.roleName || 'N/A'} disabled />
+              <Input value={currentUser?.roleName || 'N/A'} disabled />
             </Form.Item>
 
             <Divider style={{ margin: '12px 0' }} />
@@ -402,7 +403,6 @@ function AdminLayout() {
               </Space>
             </Form.Item>
           </Form>
-        )}
       </Modal>
     </Layout>
   );
@@ -420,20 +420,22 @@ function ProtectedRoute({ children }) {
 export default function App() {
   return (
     <ConfigProvider theme={appTheme} componentSize="small" locale={viVN}>
-      <Router>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route
-            path="/admin/*"
-            element={
-              <ProtectedRoute>
-                <AdminLayout />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="*" element={<Navigate to="/admin/org" replace />} />
-        </Routes>
-      </Router>
+      <AntdApp>
+        <Router>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              path="/admin/*"
+              element={
+                <ProtectedRoute>
+                  <AdminLayout />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<Navigate to="/admin/org" replace />} />
+          </Routes>
+        </Router>
+      </AntdApp>
     </ConfigProvider>
   );
 }

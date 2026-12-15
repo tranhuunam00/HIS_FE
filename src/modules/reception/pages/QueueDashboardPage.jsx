@@ -146,7 +146,9 @@ export default function QueueDashboardPage() {
   const handleQuickSpecialtyChange = (val) => {
     setQuickSpecialtyId(val);
     setQuickServiceId(undefined);
-    setFilteredServices(allServices.filter(s => s.specialtyId === val && s.isActive));
+    setFilteredServices(
+      allServices.filter((s) => s.isActive && (!val || s.specialtyId === val)),
+    );
   };
 
   const handleQuickAddService = async () => {
@@ -488,7 +490,7 @@ export default function QueueDashboardPage() {
               Chờ kết quả
             </Button>
           )}
-          {canCoordinate && (
+          {canCoordinate && !['COMPLETED', 'CANCELLED'].includes(visit.status) && (
             <>
               <Tooltip title="Cập nhật sinh hiệu">
                 <Button icon={<HeartOutlined />} onClick={() => handleOpenVitals(visit)} aria-label="Sinh hiệu" />
@@ -504,7 +506,7 @@ export default function QueueDashboardPage() {
   };
 
   const orderItems = selectedVisit?.order?.items || [];
-  const unpaidCount = orderItems.filter((i) => !i.isPaid).length;
+  const unpaidCount = orderItems.filter((i) => i.status !== 'CANCELLED' && !i.isPaid).length;
   const selectedRoom = rooms.find((r) => r.id === selectedRoomId);
 
   return (
@@ -550,7 +552,7 @@ export default function QueueDashboardPage() {
         okText="Xác nhận điều phối"
         cancelText="Đóng"
         width={620}
-        destroyOnHidden
+        forceRender
       >
         {selectedVisit && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
@@ -590,7 +592,8 @@ export default function QueueDashboardPage() {
               showAddServiceForm ? (
                 <Space.Compact style={{ width: '100%' }}>
                   <Select
-                    placeholder="Chuyên khoa"
+                    placeholder="Tất cả chuyên khoa"
+                    allowClear
                     value={quickSpecialtyId}
                     onChange={handleQuickSpecialtyChange}
                     style={{ width: '38%' }}
@@ -602,11 +605,10 @@ export default function QueueDashboardPage() {
                     placeholder="Dịch vụ"
                     value={quickServiceId}
                     onChange={setQuickServiceId}
-                    disabled={!quickSpecialtyId}
                     style={{ flex: 1 }}
                     showSearch
                     optionFilterProp="label"
-                    options={filteredServices.map((sv) => ({ value: sv.id, label: sv.name }))}
+                    options={(quickSpecialtyId ? filteredServices : allServices.filter((s) => s.isActive)).map((sv) => ({ value: sv.id, label: sv.name }))}
                   />
                   <Button type="primary" loading={addingService} onClick={handleQuickAddService}>Thêm</Button>
                   <Button
@@ -652,7 +654,7 @@ export default function QueueDashboardPage() {
               <Form.Item
                 name="doctorId"
                 label="Bác sĩ nhận"
-                extra={selectedRoomId && !loadingRoomDoctors && roomDoctors.length === 0 ? 'Phòng này chưa có bác sĩ điểm danh trực.' : undefined}
+                extra={selectedRoom?.type === 'CLINIC' && !loadingRoomDoctors && roomDoctors.length === 0 ? 'Phòng này chưa có bác sĩ điểm danh trực.' : undefined}
               >
                 <Select
                   placeholder={selectedRoomId ? 'Không bắt buộc' : 'Chọn phòng trước'}
@@ -683,7 +685,7 @@ export default function QueueDashboardPage() {
         okText="Lưu sinh hiệu"
         cancelText="Đóng"
         width={480}
-        destroyOnHidden
+        forceRender
       >
         <Form form={formVitals} layout="vertical">
           <Row gutter={8}>

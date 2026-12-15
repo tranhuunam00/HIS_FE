@@ -228,7 +228,7 @@ export default function ScheduleUpdateModal({
               name="effectiveDate"
               rules={[{ required: true, message: 'Chọn ngày áp dụng' }]}
             >
-              <DatePicker format="YYYY-MM-DD" style={{ width: '100%' }} placeholder="Chọn ngày có hiệu lực" />
+              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn ngày có hiệu lực" />
             </Form.Item>
           </Col>
         </Row>

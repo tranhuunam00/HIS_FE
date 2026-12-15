@@ -12,6 +12,7 @@ import { visitService } from '../../../services/visitService';
 import { medicalService } from '../../../services/medicalService';
 import { billingService } from '../../../services/billingService';
 import { attendanceService } from '../../../services/attendanceService';
+import { scheduleService } from '../../../services/scheduleService';
 import { roomService } from '../../../services/roomService';
 import { staffService } from '../../../services/staffService';
 import { PageContainer, PageHeader, SectionCard, EmptyState, StatusTag } from '../../../components/Page/Page';
@@ -78,6 +79,88 @@ const TRANSFER_STATES = [
   { value: 'CONCLUSION', label: 'Chờ kết luận' },
 ];
 
+function AddOrderItemForm({
+  orderCreatedAt,
+  specialties,
+  services,
+  loadingServices,
+  addingItem,
+  onSpecialtyFilter,
+  onAddItem,
+}) {
+  const [form] = Form.useForm();
+
+  const handleSpecialtyChange = (specialtyId) => {
+    form.setFieldsValue({ serviceId: undefined, price: 0 });
+    onSpecialtyFilter(specialtyId);
+  };
+
+  const handleServiceChange = (serviceId) => {
+    const selectedSvc = services.find((s) => s.id === serviceId);
+    if (selectedSvc) {
+      const targetDate = orderCreatedAt || new Date();
+      const activePrice = getActivePriceObjectAtDate(selectedSvc.prices, targetDate);
+      const amount = activePrice ? Number(activePrice.amount) : 0;
+      form.setFieldsValue({ price: amount });
+    }
+  };
+
+  const handleFinish = async (values) => {
+    const ok = await onAddItem(values);
+    if (ok) {
+      form.resetFields(['specialtyId', 'serviceId', 'price']);
+      form.setFieldsValue({ quantity: 1 });
+    }
+  };
+
+  return (
+    <Form form={form} layout="vertical" onFinish={handleFinish} className="order-add-form" initialValues={{ quantity: 1 }}>
+      <Row gutter={8} align="bottom">
+        <Col xs={24} md={7}>
+          <Form.Item name="specialtyId" label="Chuyên khoa">
+            <Select
+              placeholder="Tất cả chuyên khoa"
+              allowClear
+              onChange={handleSpecialtyChange}
+              showSearch
+              optionFilterProp="label"
+              options={specialties.map((sp) => ({ value: sp.id, label: sp.name }))}
+            />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={9}>
+          <Form.Item name="serviceId" label="Dịch vụ" rules={[{ required: true, message: 'Chọn dịch vụ' }]}>
+            <Select
+              placeholder="Chọn dịch vụ"
+              onChange={handleServiceChange}
+              disabled={loadingServices || services.length === 0}
+              loading={loadingServices}
+              showSearch
+              optionFilterProp="label"
+              options={services.map((sv) => ({ value: sv.id, label: sv.name }))}
+            />
+          </Form.Item>
+        </Col>
+        <Col xs={12} md={4}>
+          <Form.Item name="price" label="Đơn giá">
+            <InputNumber disabled style={{ width: '100%' }} formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')} />
+          </Form.Item>
+        </Col>
+        <Col xs={6} md={2}>
+          <Form.Item name="quantity" label="SL">
+            <InputNumber min={1} style={{ width: '100%' }} />
+          </Form.Item>
+        </Col>
+        <Col xs={6} md={2}>
+          <Form.Item label=" ">
+            <Button type="primary" htmlType="submit" icon={<PlusOutlined />} loading={addingItem} block aria-label="Thêm chỉ định" />
+          </Form.Item>
+        </Col>
+      </Row>
+    </Form>
+  );
+}
+
 export default function OrderManagementPage() {
   const [visits, setVisits] = useState([]);
   const [statsVisits, setStatsVisits] = useState([]);
@@ -97,11 +180,11 @@ export default function OrderManagementPage() {
   const [allServices, setAllServices] = useState([]);
   const [loadingServices, setLoadingServices] = useState(false);
 
-  const [form] = Form.useForm();
   const [addingItem, setAddingItem] = useState(false);
   
   const { currentUser, can } = usePermissions();
   const [activeAttendances, setActiveAttendances] = useState([]);
+  const [myRoomIds, setMyRoomIds] = useState([]);
   
   const [rooms, setRooms] = useState([]);
   const [roomDoctors, setRoomDoctors] = useState([]);
@@ -150,13 +233,28 @@ export default function OrderManagementPage() {
     }
   };
 
-  // Bác sĩ/kỹ thuật viên phải điểm danh ca trực mới được tiếp nhận
+  // Bác sĩ/kỹ thuật viên phải điểm danh ca trực mới được tiếp nhận; đồng bộ phòng trực từ lịch/phân công
   useEffect(() => {
     if (!currentUser?.staff) return;
-    attendanceService
-      .getTodayStatus(currentUser.staff.id, getTodayStr())
-      .then((list) => setActiveAttendances(list.filter((a) => a.status === 'CHECKED_IN')))
-      .catch(() => setActiveAttendances([]));
+    const staffId = currentUser.staff.id;
+    const today = getTodayStr();
+    Promise.all([
+      attendanceService.getTodayStatus(staffId, today).catch(() => []),
+      scheduleService.getSchedules({ staffIds: [staffId], startDate: today, endDate: today }).catch(() => []),
+      staffService.getStaff(staffId).catch(() => null),
+    ]).then(([attList, schedList, staffDetail]) => {
+      const checkedIn = attList.filter((a) => a.status === 'CHECKED_IN' && !a.checkOutTime);
+      setActiveAttendances(checkedIn);
+
+      const branchShifts = (schedList[0]?.shifts || []).filter((s) => s.branchId === activeBranchId);
+      const shiftRoomIds = checkedIn
+        .map((a) => branchShifts.find((s) => s.shiftId === a.shiftId)?.roomId)
+        .filter(Boolean);
+      const assignedRoomIds = (staffDetail?.assignments || [])
+        .filter((a) => a.branchId === activeBranchId && a.roomId)
+        .map((a) => a.roomId);
+      setMyRoomIds(Array.from(new Set([...shiftRoomIds, ...assignedRoomIds])));
+    });
   }, [currentUser, activeBranchId]);
 
   const fetchStatsVisits = async () => {
@@ -203,9 +301,6 @@ export default function OrderManagementPage() {
         params.date = customDate;
       }
 
-      if (['DOCTOR', 'NURSE', 'TECHNICIAN'].includes(currentUser.roleName) && currentUser.staff?.id) {
-        params.doctorId = currentUser.staff.id;
-      }
       if (serviceFilterId) {
         params.serviceId = serviceFilterId;
       }
@@ -236,16 +331,19 @@ export default function OrderManagementPage() {
   const loadServiceFilterOptions = async () => {
     try {
       const list = await medicalService.getServices();
-      setAllServices(list.filter(s => s.isActive));
+      const active = list.filter((s) => s.isActive);
+      setAllServices(active);
+      setServices((prev) => (prev.length === 0 ? active : prev));
     } catch (err) {
       console.error(err);
     }
   };
 
-  const handleSpecialtyChange = async (specialtyId) => {
-    form.setFieldsValue({ serviceId: undefined, price: 0 });
-    setServices([]);
-    if (!specialtyId) return;
+  const handleSpecialtyFilter = async (specialtyId) => {
+    if (!specialtyId) {
+      setServices(allServices);
+      return;
+    }
 
     try {
       setLoadingServices(true);
@@ -255,16 +353,6 @@ export default function OrderManagementPage() {
       console.error(err);
     } finally {
       setLoadingServices(false);
-    }
-  };
-
-  const handleServiceChange = (serviceId) => {
-    const selectedSvc = services.find(s => s.id === serviceId);
-    if (selectedSvc) {
-      const targetDate = order?.createdAt || new Date();
-      const activePrice = getActivePriceObjectAtDate(selectedSvc.prices, targetDate);
-      const amount = activePrice ? Number(activePrice.amount) : 0;
-      form.setFieldsValue({ price: amount });
     }
   };
 
@@ -287,7 +375,7 @@ export default function OrderManagementPage() {
   };
 
   const handleAddItem = async (values) => {
-    if (!order) return;
+    if (!order) return false;
     try {
       setAddingItem(true);
       const updatedOrder = await billingService.addOrderItem(order.id, {
@@ -297,12 +385,12 @@ export default function OrderManagementPage() {
       });
       setOrder(updatedOrder);
       message.success('Đã thêm chỉ định');
-      form.resetFields(['specialtyId', 'serviceId', 'price']);
-      form.setFieldsValue({ quantity: 1 });
-      setServices([]);
+      setServices(allServices);
+      return true;
     } catch (err) {
       console.error(err);
       message.error(err.response?.data?.message || 'Không thể thêm dịch vụ');
+      return false;
     } finally {
       setAddingItem(false);
     }
@@ -341,8 +429,9 @@ export default function OrderManagementPage() {
       setSelectedVisit(updatedVisit);
       message.success('Đã hoàn thành lượt khám');
       fetchVisits();
-      // Automatically open the Transfer modal for the doctor to choose manually
-      handleOpenTransfer(updatedVisit);
+      if (updatedVisit?.status && updatedVisit.status !== 'COMPLETED') {
+        handleOpenTransfer(updatedVisit);
+      }
     } catch (err) {
       console.error(err);
       message.error(err.response?.data?.message || 'Không thể hoàn thành lượt khám');
@@ -522,7 +611,7 @@ export default function OrderManagementPage() {
     if (!currentRoom) return 'WAITING';
     
     if (currentRoom.type === 'CLINIC') {
-      if (['WAITING_CLINICAL_EXAM', 'WAITING_CONCLUSION'].includes(v.status)) {
+      if (['WAITING_CLINICAL_EXAM', 'WAITING_CONCLUSION', 'ALL_SERVICES_DONE'].includes(v.status)) {
         return 'WAITING';
       }
       if (['IN_CLINICAL_EXAM', 'IN_CONCLUSION'].includes(v.status)) {
@@ -563,8 +652,7 @@ export default function OrderManagementPage() {
   const baseVisits = visits.filter(v => {
     if (currentUser?.staff?.id) {
       const doctorId = currentUser.staff.id;
-      const checkedInRoomIds = activeAttendances.map(a => a.roomId);
-      const isAssignedToMe = v.currentDoctorId === doctorId || (v.currentRoomId && checkedInRoomIds.includes(v.currentRoomId));
+      const isAssignedToMe = v.currentDoctorId === doctorId || (v.currentRoomId && myRoomIds.includes(v.currentRoomId));
       if (!isAssignedToMe) return false;
     }
     
@@ -587,7 +675,7 @@ export default function OrderManagementPage() {
     const roomId = selectedVisit?.currentRoomId;
     const currentRoom = roomId ? rooms.find((room) => room.id === roomId) : null;
     const serviceIds = currentRoom?.serviceIds || [];
-    if (!currentRoom || serviceIds.length === 0) {
+    if (!currentRoom || currentRoom.type === 'CLINIC' || serviceIds.length === 0) {
       return items;
     }
     return items.filter((item) => serviceIds.includes(item.serviceId));
@@ -611,15 +699,17 @@ export default function OrderManagementPage() {
         return (
           <Space size={4}>
             <Text type="secondary" style={{ fontSize: 12 }}>Chờ thu tiền</Text>
-            <Tooltip title="Xóa chỉ định chưa thu">
-              <Button type="text" danger icon={<DeleteOutlined />} aria-label="Xóa" onClick={() => Modal.confirm({
-                title: `Xóa chỉ định ${record.service?.name}?`,
-                okText: 'Xóa',
-                okButtonProps: { danger: true },
-                cancelText: 'Giữ lại',
-                onOk: () => handleDeleteItem(record.id),
-              })} />
-            </Tooltip>
+            {can('canOrderServices') && (
+              <Tooltip title="Xóa chỉ định chưa thu">
+                <Button type="text" danger icon={<DeleteOutlined />} aria-label="Xóa" onClick={() => Modal.confirm({
+                  title: `Xóa chỉ định ${record.service?.name}?`,
+                  okText: 'Xóa',
+                  okButtonProps: { danger: true },
+                  cancelText: 'Giữ lại',
+                  onOk: () => handleDeleteItem(record.id),
+                })} />
+              </Tooltip>
+            )}
           </Space>
         );
       }
@@ -714,9 +804,12 @@ export default function OrderManagementPage() {
     { title: '', key: 'actions', align: 'right', width: 170, fixed: 'right', render: (_, r) => renderItemActions(r) },
   ];
 
-  const canAccept = selectedVisit && ['WAITING_CLINICAL_EXAM', 'WAITING_CONCLUSION', 'WAITING_SERVICE'].includes(selectedVisit.status) && can('canPerformExam');
+  const canAccept = selectedVisit && (
+    ['WAITING_CLINICAL_EXAM', 'WAITING_CONCLUSION', 'WAITING_SERVICE'].includes(selectedVisit.status) ||
+    (!isServiceRoom && selectedVisit.status === 'ALL_SERVICES_DONE')
+  ) && can('canPerformExam');
   const canComplete = selectedVisit && ['IN_CLINICAL_EXAM', 'IN_CONCLUSION'].includes(selectedVisit.status) && can('canConcludeExam');
-  const canAddService = order && order.status !== 'PAID' && can('canOrderServices');
+  const canAddService = order && selectedVisit && !['COMPLETED', 'CANCELLED'].includes(selectedVisit.status) && can('canOrderServices');
 
   const countBy = (list) => ROOM_STATUS_KEYS.reduce((acc, k) => ({ ...acc, [k]: list.filter((v) => getVisitRoomStatus(v) === k).length }), {});
   const scopeCounts = countBy(baseVisits);
@@ -864,53 +957,19 @@ export default function OrderManagementPage() {
             />
 
             {canAddService ? (
-              <Form form={form} layout="vertical" onFinish={handleAddItem} className="order-add-form" initialValues={{ quantity: 1 }}>
-                <Row gutter={8} align="bottom">
-                  <Col xs={24} md={7}>
-                    <Form.Item name="specialtyId" label="Chuyên khoa">
-                      <Select
-                        placeholder="Chọn chuyên khoa"
-                        onChange={handleSpecialtyChange}
-                        showSearch
-                        optionFilterProp="label"
-                        options={specialties.map((sp) => ({ value: sp.id, label: sp.name }))}
-                      />
-                    </Form.Item>
-                  </Col>
-                  <Col xs={24} md={9}>
-                    <Form.Item name="serviceId" label="Dịch vụ" rules={[{ required: true, message: 'Chọn dịch vụ' }]}>
-                      <Select
-                        placeholder="Chọn dịch vụ"
-                        onChange={handleServiceChange}
-                        disabled={loadingServices || services.length === 0}
-                        loading={loadingServices}
-                        showSearch
-                        optionFilterProp="label"
-                        options={services.map((sv) => ({ value: sv.id, label: sv.name }))}
-                      />
-                    </Form.Item>
-                  </Col>
-                  <Col xs={12} md={4}>
-                    <Form.Item name="price" label="Đơn giá">
-                      <InputNumber disabled style={{ width: '100%' }} formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')} />
-                    </Form.Item>
-                  </Col>
-                  <Col xs={6} md={2}>
-                    <Form.Item name="quantity" label="SL">
-                      <InputNumber min={1} style={{ width: '100%' }} />
-                    </Form.Item>
-                  </Col>
-                  <Col xs={6} md={2}>
-                    <Form.Item label=" ">
-                      <Button type="primary" htmlType="submit" icon={<PlusOutlined />} loading={addingItem} block aria-label="Thêm chỉ định" />
-                    </Form.Item>
-                  </Col>
-                </Row>
-              </Form>
+              <AddOrderItemForm
+                orderCreatedAt={order?.createdAt}
+                specialties={specialties}
+                services={services}
+                loadingServices={loadingServices}
+                addingItem={addingItem}
+                onSpecialtyFilter={handleSpecialtyFilter}
+                onAddItem={handleAddItem}
+              />
             ) : (
-              order?.status === 'PAID' && (
+              ['COMPLETED', 'CANCELLED'].includes(selectedVisit?.status) && (
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                  Phiếu đã thanh toán đủ nên không thêm hay xóa chỉ định được nữa.
+                  Lượt khám đã kết thúc hoặc đã hủy nên không thêm chỉ định được nữa.
                 </Text>
               )
             )}
@@ -943,7 +1002,7 @@ export default function OrderManagementPage() {
         okText="Xác nhận điều phối"
         cancelText="Đóng"
         width={560}
-        destroyOnHidden
+        forceRender
       >
         {order?.status === 'PENDING' && (
           <Alert
@@ -977,7 +1036,7 @@ export default function OrderManagementPage() {
               <Form.Item
                 name="doctorId"
                 label="Bác sĩ nhận"
-                extra={selectedRoomId && !loadingRoomDoctors && roomDoctors.length === 0 ? 'Phòng này chưa có bác sĩ điểm danh trực.' : undefined}
+                extra={selectedRoomId && rooms.find((r) => r.id === selectedRoomId)?.type === 'CLINIC' && !loadingRoomDoctors && roomDoctors.length === 0 ? 'Phòng này chưa có bác sĩ điểm danh trực.' : undefined}
               >
                 <Select
                   placeholder={selectedRoomId ? 'Không bắt buộc' : 'Chọn phòng trước'}

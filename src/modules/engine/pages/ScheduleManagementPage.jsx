@@ -231,17 +231,26 @@ export default function ScheduleManagementPage() {
   const weekDays = getWeekDays();
 
   // Columns for resolved schedules table grid
+  const TITLE_LABELS = {
+    DOCTOR: 'Bác sĩ',
+    RECEPTIONIST: 'Lễ tân',
+    TECHNICIAN: 'Kỹ thuật viên',
+    NURSE: 'Điều dưỡng',
+    ACCOUNTANT: 'Kế toán',
+    ADMINISTRATOR: 'Quản trị',
+  };
+
   const scheduleColumns = [
     {
       title: 'Nhân sự',
       key: 'staff',
-      width: '180px',
+      width: 170,
       fixed: 'left',
       render: (_, record) => (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
           <span style={{ fontWeight: 600, fontSize: 13, color: '#30456c' }}>{record.fullName}</span>
           <span style={{ fontSize: 11, color: '#8c8c8c' }}>
-            {record.staffCode} | {record.title}
+            {record.staffCode} | {TITLE_LABELS[record.title] || record.title}
           </span>
           {record.nickname && (
             <Tag size="small" color="blue" style={{ width: 'fit-content', fontSize: 10, margin: 0, padding: '0 4px' }}>
@@ -310,8 +319,20 @@ export default function ScheduleManagementPage() {
 
               return (
                 <Tooltip key={sIdx} title={`${s.shiftName}: ${s.startTime} - ${s.endTime} @ ${s.branchName}${s.roomName ? ` (${s.roomName})` : ''}`}>
-                  <Tag color={color} style={{ margin: 0, fontSize: 10, width: '100%', textOverflow: 'ellipsis', overflow: 'hidden' }}>
-                    {s.shiftName} ({s.branchName.replace('Chi nhánh ', '')}{s.roomName ? ` - ${s.roomName}` : ''})
+                  <Tag
+                    color={color}
+                    style={{
+                      margin: 0,
+                      fontSize: 10,
+                      width: '100%',
+                      whiteSpace: 'normal',
+                      lineHeight: 1.25,
+                      padding: '2px 5px',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {s.shiftName}
+                    {s.roomName ? ` · ${s.roomName}` : ''}
                   </Tag>
                 </Tooltip>
               );

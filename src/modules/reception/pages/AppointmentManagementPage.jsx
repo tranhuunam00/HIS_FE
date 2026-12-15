@@ -5,7 +5,7 @@ import {
 } from 'antd';
 import {
   PlusOutlined, EditOutlined, CloseCircleOutlined, LoginOutlined, MoreOutlined,
-  CalendarOutlined, LeftOutlined, RightOutlined,
+  CalendarOutlined, LeftOutlined, RightOutlined, CheckCircleOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { appointmentService } from '../../../services/appointmentService';
@@ -162,6 +162,16 @@ export default function AppointmentManagementPage() {
       notes: record.notes || '',
     });
     setEditorVisible(true);
+  };
+
+  const handleConfirmAppointment = async (record) => {
+    try {
+      await appointmentService.updateAppointment(record.id, { status: 'CONFIRMED' });
+      message.success('Đã xác nhận lịch hẹn');
+      fetchAppointments();
+    } catch (err) {
+      message.error(err.response?.data?.message || 'Không xác nhận được lịch hẹn');
+    }
   };
 
   const handleCancelAppointment = (record) => {
@@ -340,6 +350,9 @@ export default function AppointmentManagementPage() {
         if (!EDITABLE_STATUSES.includes(r.status)) return null;
         const moreItems = canManage
           ? [
+              ...(r.status === 'BOOKED'
+                ? [{ key: 'confirm', icon: <CheckCircleOutlined />, label: 'Xác nhận lịch hẹn', onClick: () => handleConfirmAppointment(r) }]
+                : []),
               { key: 'edit', icon: <EditOutlined />, label: 'Sửa lịch hẹn', onClick: () => handleEdit(r) },
               { type: 'divider' },
               { key: 'cancel', icon: <CloseCircleOutlined />, label: 'Hủy lịch hẹn', danger: true, onClick: () => handleCancelAppointment(r) },
