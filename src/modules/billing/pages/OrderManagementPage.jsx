@@ -417,6 +417,8 @@ export default function OrderManagementPage() {
       const updatedVisit = await visitService.acceptPatient(selectedVisit.id, doctorId);
       setSelectedVisit(updatedVisit);
       message.success('Đã tiếp nhận bệnh nhân');
+      // Bệnh nhân chuyển sang "Đang thực hiện": đổi bộ lọc theo để không "biến mất" khỏi danh sách
+      setWorklistScope('IN_PROGRESS');
       fetchVisits();
     } catch (err) {
       console.error(err);
@@ -427,11 +429,44 @@ export default function OrderManagementPage() {
   const handleCompletePatient = async () => {
     if (!selectedVisit) return;
     try {
+      // Khám lâm sàng xong → đóng mục dịch vụ khám của phòng khám (nếu không, bước kết luận bị chặn vì "còn dịch vụ chưa xong")
+      const clinicRoom = rooms.find((r) => r.id === selectedVisit.currentRoomId && r.type === 'CLINIC');
+      const examItems = (order?.items || []).filter(
+        (i) =>
+          clinicRoom &&
+          (clinicRoom.serviceIds || []).includes(i.serviceId) &&
+          // Dịch vụ chưa thu tiền: để backend tự đóng khi hoàn thành khám (API cập nhật dòng chặn dịch vụ chưa thanh toán)
+          i.isPaid &&
+          !['COMPLETED', 'CANCELLED'].includes(i.status),
+      );
+      for (const item of examItems) {
+        await billingService.updateOrderItem(order.id, item.id, {
+          status: 'COMPLETED',
+          resultStatus: 'COMPLETED',
+          resultNotes: item.resultNotes || 'Đã khám lâm sàng',
+          performedById: currentUser?.staff?.id,
+        });
+      }
       const updatedVisit = await visitService.completePatient(selectedVisit.id);
       setSelectedVisit(updatedVisit);
-      message.success('Đã hoàn thành lượt khám');
+      message.success(updatedVisit?.status === 'COMPLETED' ? 'Đã kết thúc lượt khám' : 'Đã hoàn thành khám lâm sàng');
       fetchVisits();
-      if (updatedVisit?.status && updatedVisit.status !== 'COMPLETED') {
+      if (examItems.length) fetchOrder(selectedVisit.id);
+      const unpaid = (order?.items || []).filter((i) => i.status !== 'CANCELLED' && !i.isPaid);
+      if (unpaid.length) {
+        // Quy trình phòng khám: còn tiền chưa thu → bệnh nhân ra quầy thu ngân, thu ngân thu rồi điều phối sang CLS.
+        // Không bật hộp điều phối ở đây (chưa thu tiền thì chưa vào được phòng CLS).
+        const due = unpaid.reduce((sum, i) => sum + Number(i.price || 0) * (i.quantity || 1), 0);
+        const clinicServiceIds = clinicRoom?.serviceIds || [];
+        const needsServices = unpaid.some((i) => !clinicServiceIds.includes(i.serviceId));
+        Modal.info({
+          title: 'Mời bệnh nhân ra quầy thu ngân',
+          content: needsServices
+            ? `Còn ${unpaid.length} dịch vụ chưa thanh toán (${due.toLocaleString('vi-VN')}đ). Sau khi thu tiền, thu ngân điều phối bệnh nhân sang phòng thực hiện dịch vụ; có kết quả thì bệnh nhân quay lại phòng khám để kết luận.`
+            : `Bệnh nhân còn ${due.toLocaleString('vi-VN')}đ tiền khám chưa thanh toán. Thanh toán xong, thu ngân kết thúc lượt khám; bệnh án/đơn thuốc đã hoàn tất sẽ hiện trên ứng dụng của bệnh nhân.`,
+          okText: 'Đã hiểu',
+        });
+      } else if (updatedVisit?.status && updatedVisit.status !== 'COMPLETED') {
         handleOpenTransfer(updatedVisit);
       }
     } catch (err) {
@@ -450,7 +485,8 @@ export default function OrderManagementPage() {
     const roomItems = order.items?.filter(item => serviceIds.includes(item.serviceId) && item.status !== 'COMPLETED') || [];
     
     if (roomItems.length === 0) {
-      message.info('Tất cả dịch vụ của phòng này đã được hoàn thành');
+      // Phòng đã xong → chuyển thẳng sang điều phối bước tiếp theo
+      handleOpenTransfer(selectedVisit, order.items);
       return;
     }
     
@@ -469,6 +505,11 @@ export default function OrderManagementPage() {
       fetchVisits();
       const updatedVisit = await visitService.getVisitById(selectedVisit.id);
       setSelectedVisit(updatedVisit);
+      const doneIds = new Set(roomItems.map((i) => i.id));
+      handleOpenTransfer(
+        updatedVisit,
+        (order.items || []).map((i) => (doneIds.has(i.id) ? { ...i, status: 'COMPLETED' } : i)),
+      );
     } catch (err) {
       console.error(err);
       message.error(err.response?.data?.message || 'Không thể hoàn tất các dịch vụ');
@@ -506,6 +547,10 @@ export default function OrderManagementPage() {
         })
       );
       setRoomDoctors(checkedInDoctors);
+      // Chỉ có 1 bác sĩ đang trực ở phòng đến → chọn sẵn
+      if (checkedInDoctors.length === 1 && !formTransfer.getFieldValue('doctorId')) {
+        formTransfer.setFieldsValue({ doctorId: checkedInDoctors[0].id });
+      }
     } catch (err) {
       console.error(err);
       message.error('Không thể tải trạng thái điểm danh bác sĩ tại phòng này');
@@ -514,16 +559,35 @@ export default function OrderManagementPage() {
     }
   };
 
-  const handleOpenTransfer = (visit) => {
+  // Gợi ý bước tiếp theo khi rời phòng CLS: phòng CLS còn dịch vụ chưa làm → về phòng khám chờ kết luận
+  const suggestNextStep = (visit, items) => {
+    const currentRoom = rooms.find((r) => r.id === visit.currentRoomId);
+    if (!currentRoom || currentRoom.type === 'CLINIC') return null;
+    const activeItems = (items || []).filter((i) => i.status !== 'CANCELLED');
+    const pendingIds = activeItems.filter((i) => i.status !== 'COMPLETED').map((i) => i.serviceId);
+    const nextServiceRoom = rooms.find(
+      (r) => r.id !== currentRoom.id && r.type !== 'CLINIC' && (r.serviceIds || []).some((id) => pendingIds.includes(id)),
+    );
+    if (nextServiceRoom) return { roomId: nextServiceRoom.id, doctorId: undefined, status: 'WAITING' };
+    const clinicRoom =
+      rooms.find((r) => r.type === 'CLINIC' && (r.serviceIds || []).some((id) => activeItems.some((i) => i.serviceId === id))) ||
+      rooms.find((r) => r.type === 'CLINIC');
+    if (!clinicRoom) return null;
+    const examItem = activeItems.find((i) => (clinicRoom.serviceIds || []).includes(i.serviceId));
+    return { roomId: clinicRoom.id, doctorId: examItem?.performedById || undefined, status: 'CONCLUSION' };
+  };
+
+  const handleOpenTransfer = (visit, items = order?.items) => {
     formTransfer.resetFields();
-    
-    const initialRoomId = visit.currentRoomId || undefined;
+
+    const suggestion = suggestNextStep(visit, items);
+    const initialRoomId = suggestion?.roomId || visit.currentRoomId || undefined;
     setSelectedRoomId(initialRoomId);
-    
+
     formTransfer.setFieldsValue({
       roomId: initialRoomId,
-      doctorId: visit.currentDoctorId || undefined,
-      status: 'WAITING',
+      doctorId: suggestion ? suggestion.doctorId : visit.currentDoctorId || undefined,
+      status: suggestion?.status || 'WAITING',
     });
     
     if (initialRoomId) {
@@ -644,10 +708,11 @@ export default function OrderManagementPage() {
     }
     
     const anyActive = roomItems.some(item => item.status === 'IN_PROGRESS' || item.status === 'COMPLETED' || item.performedById);
-    if (anyActive) {
+    // Đã tiếp nhận vào phòng CLS (IN_SERVICE) thì tính là đang thực hiện dù chưa bắt đầu dịch vụ nào
+    if (anyActive || v.status === 'IN_SERVICE') {
       return 'IN_PROGRESS';
     }
-    
+
     return 'WAITING';
   };
 
@@ -921,13 +986,22 @@ export default function OrderManagementPage() {
               </Tooltip>
             )}
             {isServiceRoom && (
-              <Button icon={<CheckCircleOutlined />} onClick={() => Modal.confirm({
+              <Button icon={<CheckCircleOutlined />} onClick={() => {
+                const pendingInRoom = (order?.items || []).some(
+                  (i) => (currentRoom.serviceIds || []).includes(i.serviceId) && !['COMPLETED', 'CANCELLED'].includes(i.status),
+                );
+                if (!pendingInRoom) {
+                  handleCompleteRoomServices();
+                  return;
+                }
+                Modal.confirm({
                 title: `Hoàn tất mọi dịch vụ của ${currentRoom.name}?`,
                 content: 'Các dịch vụ chưa có kết quả sẽ được ghi "Đã thực hiện".',
                 okText: 'Hoàn tất',
                 cancelText: 'Quay lại',
                 onOk: handleCompleteRoomServices,
-              })}>
+                });
+              }}>
                 Hoàn tất phòng
               </Button>
             )}
@@ -947,6 +1021,20 @@ export default function OrderManagementPage() {
               <span>SĐT <b>{p?.phone || EMPTY_TEXT}</b></span>
               <span>Phòng <b>{currentRoom?.name || EMPTY_TEXT}</b></span>
               <span>Lý do <b>{selectedVisit.reason || 'Khám tổng quát'}</b></span>
+              {(selectedVisit.pulse || selectedVisit.bloodPressure || selectedVisit.temperature) && (
+                <span>
+                  Sinh hiệu{' '}
+                  <b>
+                    {[
+                      selectedVisit.pulse && `Mạch ${selectedVisit.pulse}`,
+                      selectedVisit.bloodPressure && `HA ${selectedVisit.bloodPressure}`,
+                      selectedVisit.temperature && `${selectedVisit.temperature}°C`,
+                      selectedVisit.weight && `${selectedVisit.weight}kg`,
+                      selectedVisit.height && `${selectedVisit.height}cm`,
+                    ].filter(Boolean).join(' · ')}
+                  </b>
+                </span>
+              )}
             </div>
 
             {notOnDuty && <Alert type="warning" showIcon title="Bạn chưa điểm danh ca trực hôm nay nên chưa tiếp nhận hay kết thúc khám được." />}

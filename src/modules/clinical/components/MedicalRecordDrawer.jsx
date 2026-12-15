@@ -49,6 +49,8 @@ const emptyToNull = (value) => (typeof value === 'string' && value.trim() === ''
  */
 export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onChanged }) {
   const [form] = Form.useForm();
+  // Có nội dung chưa lưu → không cho đóng ngang (Esc / bấm ra ngoài) để bác sĩ khỏi mất bệnh án đang gõ
+  const [dirty, setDirty] = useState(false);
   // Drawer gắn key theo lượt khám: mở lần đầu là đang tải
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -59,8 +61,10 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
   const [items, setItems] = useState([]);
   const [prescriptionNote, setPrescriptionNote] = useState('');
   const [medications, setMedications] = useState([]);
+  const [medError, setMedError] = useState('');
   const [icdOptions, setIcdOptions] = useState([]);
   const [icdLoading, setIcdLoading] = useState(false);
+  const [icdError, setIcdError] = useState('');
   const [freeDiagnosis, setFreeDiagnosis] = useState('');
   const [freeMedication, setFreeMedication] = useState('');
   const [conflicts, setConflicts] = useState(null);
@@ -114,8 +118,16 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
         setIcdLoading(true);
         const res = await medicalService.getIcd10List({ search: keyword || undefined, page: 1, limit: ICD_SEARCH_LIMIT });
         setIcdOptions((res.data || []).filter((i) => i.isActive !== false));
+        setIcdError('');
       } catch (err) {
         console.error(err);
+        setIcdOptions([]);
+        // Không nuốt lỗi thành "không tìm thấy": 403 nghĩa là tài khoản chưa có quyền xem danh mục ICD-10
+        setIcdError(
+          err.response?.status === 403
+            ? 'Tài khoản chưa có quyền tra danh mục ICD-10 — nhập "Chẩn đoán không có mã" hoặc báo quản trị.'
+            : 'Không tải được danh mục ICD-10, thử lại sau.',
+        );
       } finally {
         setIcdLoading(false);
       }
@@ -127,8 +139,18 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
     if (!open || !visit?.id) return;
     loadAll();
     medicalService.getMedications()
-      .then((list) => setMedications(list.filter((m) => m.isActive)))
-      .catch((err) => console.error(err));
+      .then((list) => {
+        setMedications(list.filter((m) => m.isActive));
+        setMedError('');
+      })
+      .catch((err) => {
+        console.error(err);
+        setMedError(
+          err.response?.status === 403
+            ? 'Tài khoản chưa có quyền xem danh mục thuốc — dùng ô "Thuốc ngoài danh mục" hoặc báo quản trị.'
+            : 'Không tải được danh mục thuốc, thử lại sau.',
+        );
+      });
     searchIcd('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, visit?.id]);
@@ -286,6 +308,7 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
       } else {
         message.success('Đã lưu bệnh án');
       }
+      setDirty(false);
       await reloadRecord();
     } catch (err) {
       if (err?.errorFields) return;
@@ -298,6 +321,31 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
   };
 
   const pendingFinalize = useRef(false);
+
+  const requestClose = () => {
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    Modal.confirm({
+      title: 'Bệnh án chưa được lưu',
+      content: 'Đóng lúc này sẽ mất nội dung vừa nhập. Bạn muốn lưu nháp trước không?',
+      okText: 'Lưu nháp rồi đóng',
+      cancelText: 'Bỏ thay đổi',
+      // Chỉ 2 lựa chọn rõ ràng; Esc / bấm ra ngoài không được tính là "bỏ thay đổi"
+      closable: false,
+      keyboard: false,
+      maskClosable: false,
+      onOk: async () => {
+        await runSave();
+        onClose();
+      },
+      onCancel: () => {
+        setDirty(false);
+        onClose();
+      },
+    });
+  };
 
   const handleFinalize = () => {
     if (!diagnoses.some((d) => d.isPrimary)) {
@@ -418,7 +466,7 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
           : null;
 
   const examTab = (
-    <Form form={form} layout="vertical" disabled={!editable} className="emr-form">
+    <Form form={form} layout="vertical" disabled={!editable} className="emr-form" onValuesChange={() => setDirty(true)}>
       <div className="emr-grid">
         <Form.Item name="subjective" label="Bệnh sử / triệu chứng (S)">
           <Input.TextArea autoSize={{ minRows: 3, maxRows: 8 }} placeholder="Lý do khám, triệu chứng, diễn biến…" />
@@ -445,7 +493,7 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
             onSearch={searchIcd}
             onChange={handleSelectIcd}
             loading={icdLoading}
-            notFoundContent={icdLoading ? <Spin size="small" /> : 'Không tìm thấy mã ICD-10'}
+            notFoundContent={icdLoading ? <Spin size="small" /> : icdError || 'Không tìm thấy mã ICD-10'}
             options={icdOptions.map((i) => ({ value: i.id, label: `${i.code} – ${i.name}` }))}
             style={{ flex: 2, minWidth: 240 }}
             data-testid="icd-search"
@@ -525,6 +573,8 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
               value: m.id,
               label: `${m.name}${m.concentration ? ` ${m.concentration}` : ''} · ${m.activeIngredient || ''}`,
             }))}
+            notFoundContent={medError || 'Không có thuốc phù hợp trong danh mục'}
+            status={medError ? 'warning' : undefined}
             style={{ flex: 2, minWidth: 260 }}
             data-testid="medication-search"
           />
@@ -604,7 +654,9 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      onClose={requestClose}
+      keyboard={!dirty}
+      maskClosable={!dirty}
       size={980}
       destroyOnHidden
       title={
@@ -615,7 +667,7 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
       }
       footer={
         <div className="emr-footer">
-          <Button onClick={onClose}>Đóng</Button>
+          <Button onClick={requestClose}>Đóng</Button>
           {editable && (
             <>
               <Button icon={<SaveOutlined />} loading={saving} onClick={() => runSave()}>Lưu nháp</Button>

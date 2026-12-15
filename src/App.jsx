@@ -36,11 +36,21 @@ import OrderManagementPage from './modules/billing/pages/OrderManagementPage';
 import CashierPage from './modules/billing/pages/CashierPage';
 import AuditLogsPage from './modules/auth/pages/AuditLogsPage';
 import { clearCurrentUserCache } from './hooks/usePermissions';
+import { staffService } from './services/staffService';
 import { orgService, BRANCHES_UPDATED_EVENT } from './services/orgService';
 import { authAdminService } from './services/authAdminService';
 import './App.css';
 
 const { Header, Sider, Content } = Layout;
+
+// Modal.confirm / message dạng static render ngoài cây React → cấp lại theme xanh + locale cho chúng
+ConfigProvider.config({
+  holderRender: (children) => (
+    <ConfigProvider theme={appTheme} componentSize="small" locale={viVN}>
+      {children}
+    </ConfigProvider>
+  ),
+});
 
 function AdminLayout() {
   const [collapsed, setCollapsed] = useState(false);
@@ -82,13 +92,21 @@ function AdminLayout() {
         if (list.length > 0) {
           const currentStored = localStorage.getItem('activeBranchId');
           const exists = list.some(b => b.id === currentStored);
-          if (!exists) {
-            localStorage.setItem('activeBranchId', list[0].id);
-            setActiveBranchId(list[0].id);
-            window.dispatchEvent(new Event('branchChanged'));
-          } else if (!currentStored) {
-            localStorage.setItem('activeBranchId', list[0].id);
-            setActiveBranchId(list[0].id);
+          if (!currentStored || !exists) {
+            // Ưu tiên: chi nhánh mặc định của tài khoản → nơi làm việc chính của nhân sự → chi nhánh đầu tiên
+            let preferredId = user?.defaultBranchId;
+            if (!preferredId && user?.staffId) {
+              try {
+                const staff = await staffService.getStaff(user.staffId);
+                const assigns = staff?.assignments || [];
+                preferredId = (assigns.find((a) => a.isPrimary) || assigns[0])?.branchId;
+              } catch {
+                /* không có quyền đọc hồ sơ nhân sự: dùng chi nhánh đầu tiên */
+              }
+            }
+            const nextId = list.some((b) => b.id === preferredId) ? preferredId : list[0].id;
+            localStorage.setItem('activeBranchId', nextId);
+            setActiveBranchId(nextId);
             window.dispatchEvent(new Event('branchChanged'));
           }
         }
@@ -148,10 +166,10 @@ function AdminLayout() {
     if (!currentUser) return false;
     if (currentUser.roleName === 'SUPER_ADMIN' || currentUser.username === 'admin' || currentUser.email === 'admin@hisdaocare.com') return true;
     
-    const activeBranchId = localStorage.getItem('activeBranchId');
-    if (!activeBranchId) return false;
-    
-    const branchPerm = currentUser.scopedPermissions?.find(p => p.branchId === activeBranchId);
+    const branchId = activeBranchId || localStorage.getItem('activeBranchId');
+    if (!branchId) return false;
+
+    const branchPerm = currentUser.scopedPermissions?.find(p => p.branchId === branchId);
     return branchPerm ? !!branchPerm[permissionField] : false;
   };
 
@@ -281,6 +299,9 @@ function AdminLayout() {
                 element={
                   hasBranchPermission('canConfigureSystem') ? (
                     <OrgManagementPage />
+                  ) : !activeBranchId && currentUser.scopedPermissions?.length ? (
+                    // Chi nhánh đang được chọn sau đăng nhập: chờ, kẻo điều hướng nhầm về trang điểm danh
+                    null
                   ) : (
                     <Navigate
                       to={
@@ -308,7 +329,7 @@ function AdminLayout() {
               <Route path="billing/orders" element={hasBranchPermission('canPerformExam') ? <OrderManagementPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="billing/cashier" element={hasBranchPermission('canCollectPayment') ? <CashierPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="audit-logs" element={hasBranchPermission('canConfigureSystem') ? <AuditLogsPage /> : <Navigate to="/admin/org" replace />} />
-              <Route path="*" element={<Navigate to="org" replace />} />
+              <Route path="*" element={<Navigate to="/admin/org" replace />} />
             </Routes>
           )}
         </Content>

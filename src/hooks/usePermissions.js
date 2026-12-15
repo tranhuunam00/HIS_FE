@@ -41,11 +41,20 @@ export default function usePermissions() {
 
   useEffect(() => {
     let alive = true;
-    loadCurrentUser()
-      .then((u) => alive && setCurrentUser(u))
-      .catch((err) => console.error(err));
+    let retryTimer;
+    // Mạng chập chờn / backend đang khởi động lại: thử lại vài lần thay vì ẩn hết nút thao tác
+    const load = (attempt = 0) => {
+      loadCurrentUser()
+        .then((u) => alive && setCurrentUser(u))
+        .catch((err) => {
+          console.error(err);
+          if (alive && attempt < 5) retryTimer = setTimeout(() => load(attempt + 1), 2000 * (attempt + 1));
+        });
+    };
+    load();
     return () => {
       alive = false;
+      clearTimeout(retryTimer);
     };
   }, []);
 

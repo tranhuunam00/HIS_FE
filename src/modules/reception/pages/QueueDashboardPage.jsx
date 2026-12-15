@@ -10,6 +10,7 @@ import { staffService } from '../../../services/staffService';
 import { billingService } from '../../../services/billingService';
 import { attendanceService } from '../../../services/attendanceService';
 import { medicalService } from '../../../services/medicalService';
+import { appointmentService } from '../../../services/appointmentService';
 import dayjs from 'dayjs';
 import { PageContainer, PageHeader, StatusTag } from '../../../components/Page/Page';
 import usePermissions, { getActiveBranchId } from '../../../hooks/usePermissions';
@@ -235,6 +236,10 @@ export default function QueueDashboardPage() {
         })
       );
       setRoomDoctors(checkedInDoctors);
+      // Chỉ có 1 bác sĩ đang trực ở phòng đến → chọn sẵn
+      if (checkedInDoctors.length === 1 && !formTransfer.getFieldValue('doctorId')) {
+        formTransfer.setFieldsValue({ doctorId: checkedInDoctors[0].id });
+      }
     } catch (err) {
       console.error(err);
       message.error('Không thể tải trạng thái điểm danh bác sĩ tại phòng này');
@@ -264,16 +269,50 @@ export default function QueueDashboardPage() {
 
     setTransferVisible(true);
 
-    // Fetch or create order if missing
-    if (!visit.order) {
+    // Lượt khám đến từ lịch hẹn: gợi ý đúng bác sĩ BN đã đặt và phòng bác sĩ đó trực tại chi nhánh
+    if (!initialRoomId && visit.appointmentId) {
       try {
-        const order = await billingService.getOrderByVisit(visit.id);
+        const appt = await appointmentService.getAppointmentById(visit.appointmentId);
+        if (appt?.doctorId) {
+          const doctor = await staffService.getStaff(appt.doctorId);
+          const assign = (doctor?.assignments || []).find((a) => a.branchId === activeBranchId && a.roomId);
+          if (assign) {
+            setSelectedRoomId(assign.roomId);
+            formTransfer.setFieldsValue({ roomId: assign.roomId, doctorId: appt.doctorId });
+            fetchDoctorsForRoom(assign.roomId);
+          }
+        }
+      } catch (err) {
+        console.warn('Không gợi ý được phòng theo lịch hẹn:', err);
+      }
+    }
+
+    // Fetch or create order if missing
+    let order = visit.order;
+    if (!order) {
+      try {
+        order = await billingService.getOrderByVisit(visit.id);
         const updatedVisit = { ...visit, order };
         setSelectedVisit(updatedVisit);
         // Sync with the visits list state
         setVisits(prev => prev.map(v => v.id === visit.id ? updatedVisit : v));
       } catch (err) {
         console.error("Error loading or creating order for transfer modal:", err);
+      }
+    }
+
+    // Chưa gợi ý được phòng (lịch hẹn không chọn bác sĩ): lấy phòng khám làm được dịch vụ khám trong phiếu
+    if (!formTransfer.getFieldValue('roomId')) {
+      const pendingIds = (order?.items || [])
+        .filter((i) => !['COMPLETED', 'CANCELLED'].includes(i.status))
+        .map((i) => i.serviceId);
+      const clinic = rooms.find(
+        (r) => r.isActive !== false && r.type === 'CLINIC' && (r.serviceIds || []).some((id) => pendingIds.includes(id)),
+      );
+      if (clinic) {
+        setSelectedRoomId(clinic.id);
+        formTransfer.setFieldsValue({ roomId: clinic.id });
+        fetchDoctorsForRoom(clinic.id);
       }
     }
   };

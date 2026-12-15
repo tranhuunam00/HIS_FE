@@ -72,16 +72,21 @@ export default function CashierPage() {
   const fetchOrders = useCallback(async (status) => {
     setLoadingOrders(true);
     try {
+      // API lọc theo branchId; lọc lại ở FE để phòng backend cũ chưa hỗ trợ
+      const activeBranch = getActiveBranchId();
+      const inBranch = (o) => !activeBranch || !o.visit?.branchId || o.visit.branchId === activeBranch;
       if (status === 'PENDING') {
-        const list = await billingService.getOrders({ status: 'PENDING' });
+        const list = await billingService.getOrders({ status: 'PENDING', ...(activeBranch ? { branchId: activeBranch } : {}) });
         setOrders(
           (list || []).filter(
-            (o) => Number(o.totalAmount) > 0 || (o.items || []).some((i) => i.status !== 'CANCELLED' && !i.isPaid),
+            (o) =>
+              inBranch(o) &&
+              (Number(o.totalAmount) > 0 || (o.items || []).some((i) => i.status !== 'CANCELLED' && !i.isPaid)),
           ),
         );
       } else {
-        const data = await billingService.getOrders();
-        setOrders(data.filter((o) => o.status === 'PAID' || o.status === 'CANCELLED'));
+        const data = await billingService.getOrders(activeBranch ? { branchId: activeBranch } : undefined);
+        setOrders(data.filter((o) => inBranch(o) && (o.status === 'PAID' || o.status === 'CANCELLED')));
       }
     } catch {
       message.error('Không tải được danh sách phiếu thu');
@@ -228,12 +233,23 @@ table{width:100%;border-collapse:collapse;margin:6px 0}th{text-align:left;border
     }
   };
 
-  const openTransfer = (visit) => {
+  const openTransfer = (visit, orderItems = items) => {
     if (!visit) return;
     formTransfer.resetFields();
-    const roomId = visit.currentRoomId || undefined;
+    // Gợi ý phòng thực hiện dịch vụ đã thu nhưng chưa làm (vd: xét nghiệm) thay vì phòng khám hiện tại
+    const pendingServiceIds = (orderItems || [])
+      .filter((i) => i.status !== 'CANCELLED' && i.status !== 'COMPLETED')
+      .map((i) => i.serviceId);
+    const serviceRoom = rooms.find(
+      (r) => r.type !== 'CLINIC' && (r.serviceIds || []).some((id) => pendingServiceIds.includes(id)),
+    );
+    const roomId = serviceRoom?.id || visit.currentRoomId || undefined;
     setSelectedRoomId(roomId);
-    formTransfer.setFieldsValue({ roomId, doctorId: visit.currentDoctorId || undefined, status: 'WAITING' });
+    formTransfer.setFieldsValue({
+      roomId,
+      doctorId: roomId === visit.currentRoomId ? visit.currentDoctorId || undefined : undefined,
+      status: 'WAITING',
+    });
     fetchDoctorsForRoom(roomId);
     setTransferVisit(visit);
   };
@@ -278,13 +294,20 @@ table{width:100%;border-collapse:collapse;margin:6px 0}th{text-align:left;border
       setSelectedOrder(paidSnapshot);
       setPayments((prev) => [...prev, payment]);
 
-      // Thu xong thì mở điều phối luôn để bệnh nhân đi làm dịch vụ
-      if (visit) {
-        try {
-          openTransfer(await visitService.getVisitById(visit.id));
-        } catch {
-          openTransfer(visit);
-        }
+      // Thu xong thì mở điều phối luôn để bệnh nhân đi làm dịch vụ.
+      // Nếu mọi dịch vụ đã làm xong (vd chỉ có tiền khám, bác sĩ đã khám + kê đơn) thì không gửi quay lại phòng khám.
+      const allDone = (paidSnapshot.items || [])
+        .filter((i) => i.status !== 'CANCELLED')
+        .every((i) => i.status === 'COMPLETED' && i.resultStatus !== 'PENDING');
+      const freshVisit = visit ? await visitService.getVisitById(visit.id).catch(() => visit) : null;
+      if (freshVisit && allDone && ['CLINICAL_EXAM_DONE', 'COMPLETED'].includes(freshVisit.status)) {
+        Modal.info({
+          title: 'Bệnh nhân đã khám xong',
+          content: 'Đã thu đủ và mọi dịch vụ đã thực hiện. Hướng dẫn bệnh nhân nhận đơn thuốc / ra về; không cần điều phối thêm.',
+          okText: 'Đã hiểu',
+        });
+      } else if (freshVisit) {
+        openTransfer(freshVisit);
       }
     } catch (err) {
       message.error(err.response?.data?.message || 'Thanh toán thất bại');

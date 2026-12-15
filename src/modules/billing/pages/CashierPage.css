@@ -1,6 +1,6 @@
 .cashier {
   display: grid;
-  grid-template-columns: minmax(260px, 320px) 1fr;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
   gap: 8px;
   align-items: start;
 }
@@ -93,7 +93,7 @@
 
 .cashier-pay {
   display: grid;
-  grid-template-columns: 1fr minmax(240px, 300px);
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
   gap: 12px;
   align-items: start;
 }
@@ -147,6 +147,13 @@
   height: 128px;
   flex-shrink: 0;
   border-radius: 4px;
+}
+
+/* Màn laptop: khung thanh toán xuống dưới để không bị tràn */
+@media (max-width: 1279px) {
+  .cashier-pay {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 991px) {

@@ -23,6 +23,14 @@ const { Text } = Typography;
 
 const APPOINTMENT_SLOT_MINUTES = 30;
 const DEFAULT_START_TIME = '09:00';
+
+/** Hôm nay: khung 30 phút kế tiếp; ngày khác: giờ mở cửa mặc định. */
+const suggestStartTime = (date) => {
+  const now = dayjs();
+  if (!date || !dayjs(date).isSame(now, 'day')) return dayjs(DEFAULT_START_TIME, 'HH:mm');
+  const next = now.add(30 - (now.minute() % 30), 'minute').second(0);
+  return dayjs(next.format('HH:mm'), 'HH:mm');
+};
 const TIME_FORMAT = 'HH:mm';
 const PHONE_PATTERN = /^[0-9]{10}$/;
 const EDITABLE_STATUSES = ['BOOKED', 'CONFIRMED'];
@@ -175,7 +183,7 @@ export default function AppointmentManagementPage() {
   const handleAdd = () => {
     setSelectedAppointment(null);
     form.resetFields();
-    form.setFieldsValue({ appointmentDate: filterDate, startTime: dayjs(DEFAULT_START_TIME, TIME_FORMAT) });
+    form.setFieldsValue({ appointmentDate: filterDate, startTime: suggestStartTime(filterDate) });
     resetPatientLookup();
     setFormSpecialtyId(undefined);
     setEditorVisible(true);
@@ -304,7 +312,13 @@ export default function AppointmentManagementPage() {
     }
   };
 
-  const filteredServices = services.filter((s) => !formSpecialtyId || !s.specialtyId || s.specialtyId === formSpecialtyId);
+  // Lịch hẹn chỉ đặt dịch vụ KHÁM; xét nghiệm/CĐHA do bác sĩ chỉ định trong lượt khám
+  const filteredServices = services.filter(
+    (s) =>
+      s.isActive !== false &&
+      (!s.category || s.category === 'EXAMINATION') &&
+      (!formSpecialtyId || !s.specialtyId || s.specialtyId === formSpecialtyId),
+  );
   const filteredDoctors = doctors.filter(
     (d) => !formSpecialtyId || d.assignments?.some((a) => a.specialtyId === formSpecialtyId),
   );
