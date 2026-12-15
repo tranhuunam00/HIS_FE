@@ -1,3 +1,5 @@
+import dayjs from 'dayjs';
+
 /**
  * Nhãn + màu của mọi trạng thái nghiệp vụ, khớp với backend
  * (HIS-BE-DAO-CARE/src/common/constants/workflow.constants.ts).
@@ -56,3 +58,17 @@ export const PRIORITY_META = {
   PRIORITY: { label: 'Ưu tiên', color: 'orange', hex: '#fa8c16' },
   REGULAR: { label: 'Thường', color: 'green', hex: '#52c41a' },
 };
+
+const PRIORITY_RANK = { EMERGENCY: 0, PRIORITY: 1, REGULAR: 2 };
+
+/**
+ * Thứ tự gọi khám: trong cùng một ngày Cấp cứu → Ưu tiên → Thường, cùng mức thì theo số thứ tự;
+ * khác ngày thì ngày trước đứng trước.
+ */
+export function compareVisitQueue(a, b) {
+  const dayA = a.createdAt ? dayjs(a.createdAt).format('YYYY-MM-DD') : '';
+  const dayB = b.createdAt ? dayjs(b.createdAt).format('YYYY-MM-DD') : '';
+  if (dayA !== dayB) return dayA < dayB ? -1 : 1;
+  const rank = (PRIORITY_RANK[a.priorityLevel] ?? PRIORITY_RANK.REGULAR) - (PRIORITY_RANK[b.priorityLevel] ?? PRIORITY_RANK.REGULAR);
+  return rank || (a.queueNumber || 0) - (b.queueNumber || 0);
+}

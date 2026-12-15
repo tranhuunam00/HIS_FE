@@ -1,0 +1,163 @@
+.emr-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .emr-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.emr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.emr-card {
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fff;
+}
+
+.emr-side__name {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.emr-side__meta {
+  font-size: 12px;
+  color: #595959;
+  margin-top: 2px;
+  line-height: 1.6;
+}
+
+.emr-side__vitals {
+  margin-top: 8px;
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #f6ffed;
+  color: #389e0d;
+}
+
+.emr-section-title {
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.emr-allergies {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.emr-allergy {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.emr-allergy-form {
+  border-top: 1px dashed #f0f0f0;
+  padding-top: 8px;
+}
+
+.emr-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+
+@media (max-width: 640px) {
+  .emr-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.emr-form .ant-form-item {
+  margin-bottom: 10px;
+}
+
+.emr-add-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.emr-empty {
+  display: block;
+  font-size: 12px;
+  padding: 6px 0;
+}
+
+.emr-rows {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.emr-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.emr-row:last-child,
+.emr-rx:last-child {
+  border-bottom: 0;
+}
+
+.emr-row__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.emr-rx {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) 70px 80px minmax(0, 2fr) 64px 32px;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.emr-rx--head {
+  background: #fafafa;
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+.emr-rx.is-conflict {
+  background: #fff1f0;
+}
+
+.emr-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.emr-history__item {
+  border-left: 3px solid #1677ff;
+  padding: 4px 10px;
+  background: #fafafa;
+  border-radius: 0 6px 6px 0;
+}
+
+.emr-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

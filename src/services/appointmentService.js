@@ -20,4 +20,10 @@ export const appointmentService = {
     const res = await api.put(`/appointments/${id}`, data);
     return res.data;
   },
+
+  /** Hủy lịch hẹn kèm lý do (bắt buộc với nhân viên). */
+  cancelAppointment: async (id, reason) => {
+    const res = await api.post(`/appointments/${id}/cancel`, { reason });
+    return res.data;
+  },
 };

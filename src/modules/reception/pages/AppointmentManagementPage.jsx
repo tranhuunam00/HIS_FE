@@ -41,6 +41,16 @@ const PATIENT_REG_TAG = {
   new: { color: 'blue', label: 'Bệnh nhân mới' },
 };
 
+// Cả gia đình có thể dùng chung 1 SĐT: chọn đúng người hoặc tạo hồ sơ mới cho người nhà
+const NEW_FAMILY_MEMBER = '__new__';
+
+const CANCEL_REASON_PRESETS = [
+  'Bệnh nhân báo bận',
+  'Bệnh nhân không liên lạc được',
+  'Bác sĩ nghỉ đột xuất',
+  'Đặt trùng lịch',
+];
+
 const buildDateParams = (mode, date, range) => {
   if (mode === 'week') return { startDate: date.startOf('week').format(API_DATE_FORMAT), endDate: date.endOf('week').format(API_DATE_FORMAT) };
   if (mode === 'month') return { startDate: date.startOf('month').format(API_DATE_FORMAT), endDate: date.endOf('month').format(API_DATE_FORMAT) };
@@ -72,6 +82,10 @@ export default function AppointmentManagementPage() {
 
   const [patientRegStatus, setPatientRegStatus] = useState(null);
   const [foundPatientId, setFoundPatientId] = useState(null);
+  const [familyMatches, setFamilyMatches] = useState([]);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
   const [formSpecialtyId, setFormSpecialtyId] = useState(undefined);
 
   const { can } = usePermissions();
@@ -143,6 +157,19 @@ export default function AppointmentManagementPage() {
   const resetPatientLookup = () => {
     setPatientRegStatus(null);
     setFoundPatientId(null);
+    setFamilyMatches([]);
+  };
+
+  const choosePatient = (patient) => {
+    if (!patient) {
+      setPatientRegStatus('new');
+      setFoundPatientId(null);
+      form.setFieldsValue({ patientFullName: '', familyMemberId: NEW_FAMILY_MEMBER });
+      return;
+    }
+    setPatientRegStatus(patient.username ? 'registered' : 'guest');
+    setFoundPatientId(patient.id);
+    form.setFieldsValue({ patientFullName: patient.fullName, familyMemberId: patient.id });
   };
 
   const handleAdd = () => {
@@ -185,22 +212,27 @@ export default function AppointmentManagementPage() {
   };
 
   const handleCancelAppointment = (record) => {
-    Modal.confirm({
-      title: `Hủy lịch hẹn ${record.appointmentCode}?`,
-      content: `${record.patient?.fullName || 'Bệnh nhân'} · ${formatTime(record.startTime)} ngày ${dayjs(record.appointmentDate).format(DATE_FORMAT)}`,
-      okText: 'Hủy lịch hẹn',
-      okType: 'danger',
-      cancelText: 'Giữ lại',
-      onOk: async () => {
-        try {
-          await appointmentService.updateAppointment(record.id, { status: 'CANCELLED' });
-          message.success('Đã hủy lịch hẹn');
-          fetchAppointments();
-        } catch (err) {
-          message.error(err.response?.data?.message || 'Không hủy được lịch hẹn');
-        }
-      },
-    });
+    setCancelReason('');
+    setCancelTarget(record);
+  };
+
+  const submitCancel = async () => {
+    const reason = cancelReason.trim();
+    if (!reason) {
+      message.warning('Nhập lý do hủy lịch');
+      return;
+    }
+    try {
+      setCancelling(true);
+      await appointmentService.cancelAppointment(cancelTarget.id, reason);
+      message.success('Đã hủy lịch hẹn');
+      setCancelTarget(null);
+      fetchAppointments();
+    } catch (err) {
+      message.error(err.response?.data?.message || 'Không hủy được lịch hẹn');
+    } finally {
+      setCancelling(false);
+    }
   };
 
   const handleCheckIn = (record) => {
@@ -216,15 +248,9 @@ export default function AppointmentManagementPage() {
       resetPatientLookup();
       return;
     }
-    const existing = patients.find((p) => p.phone === value);
-    if (existing) {
-      setPatientRegStatus(existing.username ? 'registered' : 'guest');
-      setFoundPatientId(existing.id);
-      form.setFieldsValue({ patientFullName: existing.fullName });
-    } else {
-      setPatientRegStatus('new');
-      setFoundPatientId(null);
-    }
+    const matches = patients.filter((p) => p.phone === value);
+    setFamilyMatches(matches);
+    choosePatient(matches[0] || null);
   };
 
   const handleSave = async () => {
@@ -337,7 +363,15 @@ export default function AppointmentManagementPage() {
       dataIndex: 'notes',
       key: 'notes',
       ellipsis: { showTitle: true },
-      render: (v) => v || <Text type="secondary">{EMPTY_TEXT}</Text>,
+      render: (v, r) =>
+        r.status === 'CANCELLED' && (r.cancelReason || r.cancelledByPatient) ? (
+          <Text type="danger" title={r.cancelReason || ''}>
+            {r.cancelledByPatient ? 'BN tự hủy trên app' : 'Đã hủy'}
+            {r.cancelReason ? `: ${r.cancelReason}` : ''}
+          </Text>
+        ) : (
+          v || <Text type="secondary">{EMPTY_TEXT}</Text>
+        ),
     },
     {
       title: 'Mã lịch hẹn',
@@ -513,6 +547,25 @@ export default function AppointmentManagementPage() {
             </Col>
           </Row>
 
+          {!selectedAppointment && familyMatches.length > 0 && (
+            <Form.Item
+              name="familyMemberId"
+              label={`SĐT này có ${familyMatches.length} hồ sơ — đặt lịch cho ai?`}
+              extra="Cả gia đình có thể dùng chung một số điện thoại"
+            >
+              <Select
+                options={[
+                  ...familyMatches.map((p) => ({
+                    value: p.id,
+                    label: `${p.fullName}${p.dob ? ` · ${dayjs(p.dob).format(DATE_FORMAT)}` : ''} · ${p.patientCode}`,
+                  })),
+                  { value: NEW_FAMILY_MEMBER, label: '+ Người nhà khác (tạo hồ sơ mới)' },
+                ]}
+                onChange={(val) => choosePatient(familyMatches.find((p) => p.id === val) || null)}
+              />
+            </Form.Item>
+          )}
+
           <Row gutter={8}>
             <Col xs={24} sm={10}>
               <Form.Item name="specialtyId" label="Chuyên khoa">
@@ -580,6 +633,42 @@ export default function AppointmentManagementPage() {
             <Input.TextArea placeholder="Triệu chứng hoặc yêu cầu đặc biệt của bệnh nhân" autoSize={{ minRows: 2, maxRows: 4 }} />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title={cancelTarget ? `Hủy lịch hẹn ${cancelTarget.appointmentCode}` : ''}
+        open={!!cancelTarget}
+        onCancel={() => setCancelTarget(null)}
+        onOk={submitCancel}
+        confirmLoading={cancelling}
+        okText="Hủy lịch hẹn"
+        okButtonProps={{ danger: true, disabled: !cancelReason.trim() }}
+        cancelText="Giữ lại"
+        destroyOnHidden
+      >
+        {cancelTarget && (
+          <Space direction="vertical" size={10} style={{ width: '100%' }}>
+            <Text>
+              {cancelTarget.patient?.fullName || 'Bệnh nhân'} · {formatTime(cancelTarget.startTime)} ngày{' '}
+              {dayjs(cancelTarget.appointmentDate).format(DATE_FORMAT)}
+            </Text>
+            <Space size={[6, 6]} wrap>
+              {CANCEL_REASON_PRESETS.map((r) => (
+                <Tag.CheckableTag key={r} checked={cancelReason === r} onChange={() => setCancelReason(r)}>
+                  {r}
+                </Tag.CheckableTag>
+              ))}
+            </Space>
+            <Input.TextArea
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="Lý do hủy (bắt buộc)"
+              maxLength={500}
+              autoSize={{ minRows: 2, maxRows: 4 }}
+              aria-label="Lý do hủy lịch hẹn"
+            />
+          </Space>
+        )}
       </Modal>
 
       <CheckInModal

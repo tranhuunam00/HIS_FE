@@ -11,6 +11,17 @@
   text-align: center;
 }
 
+/* Màu theo mức ưu tiên, khớp thẻ trên bảng điều phối */
+.order-queue-no.is-priority {
+  background: #fff7e6;
+  color: #d46b08;
+}
+
+.order-queue-no.is-emergency {
+  background: #ff4d4f;
+  color: #fff;
+}
+
 .order-result-note {
   margin-top: 4px;
   padding: 4px 8px;

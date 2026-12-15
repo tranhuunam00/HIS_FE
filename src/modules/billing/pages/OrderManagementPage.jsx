@@ -5,7 +5,7 @@ import {
 } from 'antd';
 import {
   MedicineBoxOutlined, CheckCircleOutlined, DeleteOutlined, PlusOutlined, PlayCircleOutlined, ArrowRightOutlined,
-  FileTextOutlined, EditOutlined, UndoOutlined, SyncOutlined, MoreOutlined, ClockCircleOutlined,
+  FileTextOutlined, EditOutlined, UndoOutlined, SyncOutlined, MoreOutlined, ClockCircleOutlined, SolutionOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { visitService } from '../../../services/visitService';
@@ -15,9 +15,10 @@ import { attendanceService } from '../../../services/attendanceService';
 import { scheduleService } from '../../../services/scheduleService';
 import { roomService } from '../../../services/roomService';
 import { staffService } from '../../../services/staffService';
+import MedicalRecordDrawer from '../../clinical/components/MedicalRecordDrawer';
 import { PageContainer, PageHeader, SectionCard, EmptyState, StatusTag } from '../../../components/Page/Page';
 import usePermissions, { getActiveBranchId } from '../../../hooks/usePermissions';
-import { VISIT_STATUS_META, ORDER_ITEM_STATUS_META } from '../../../constants/status';
+import { VISIT_STATUS_META, ORDER_ITEM_STATUS_META, PRIORITY_META, compareVisitQueue } from '../../../constants/status';
 import { formatCurrency, formatDate, GENDER_LABEL, EMPTY_TEXT, getAge, API_DATE_FORMAT } from '../../../utils/format';
 import './CashierPage.css';
 import './OrderManagementPage.css';
@@ -191,6 +192,7 @@ export default function OrderManagementPage() {
   const [loadingRoomDoctors, setLoadingRoomDoctors] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState(undefined);
   const [transferVisible, setTransferVisible] = useState(false);
+  const [emrOpen, setEmrOpen] = useState(false);
   const [formTransfer] = Form.useForm();
   const [savingTransfer, setSavingTransfer] = useState(false);
 
@@ -306,7 +308,7 @@ export default function OrderManagementPage() {
       }
 
       const list = await visitService.getVisits(params);
-      setVisits(list);
+      setVisits([...list].sort(compareVisitQueue));
       if (selectedVisit && !list.some((item) => item.id === selectedVisit.id)) {
         setSelectedVisit(null);
         setOrder(null);
@@ -809,6 +811,9 @@ export default function OrderManagementPage() {
     (!isServiceRoom && selectedVisit.status === 'ALL_SERVICES_DONE')
   ) && can('canPerformExam');
   const canComplete = selectedVisit && ['IN_CLINICAL_EXAM', 'IN_CONCLUSION'].includes(selectedVisit.status) && can('canConcludeExam');
+  // Bệnh án ghi tại phòng khám lâm sàng; phòng CLS chỉ nhập kết quả dịch vụ
+  const canViewEmr = !!selectedVisit && !isServiceRoom && (can('canPerformExam') || can('canConcludeExam'));
+  const canEditEmr = can('canPerformExam') || can('canConcludeExam');
   const canAddService = order && selectedVisit && !['COMPLETED', 'CANCELLED'].includes(selectedVisit.status) && can('canOrderServices');
 
   const countBy = (list) => ROOM_STATUS_KEYS.reduce((acc, k) => ({ ...acc, [k]: list.filter((v) => getVisitRoomStatus(v) === k).length }), {});
@@ -865,7 +870,13 @@ export default function OrderManagementPage() {
             >
               <div className="cashier-order__row">
                 <span className="cashier-order__name">
-                  <span className="order-queue-no">{v.queueCode || v.queueNumber}</span> {v.patient?.fullName}
+                  <span
+                    className={`order-queue-no${v.priorityLevel === 'EMERGENCY' ? ' is-emergency' : v.priorityLevel === 'PRIORITY' ? ' is-priority' : ''}`}
+                    title={PRIORITY_META[v.priorityLevel]?.label}
+                  >
+                    {v.queueCode || v.queueNumber}
+                  </span>{' '}
+                  {v.patient?.fullName}
                 </span>
                 <StatusTag status={getVisitRoomStatus(v)} meta={ROOM_STATUS_META} />
               </div>
@@ -919,6 +930,9 @@ export default function OrderManagementPage() {
               })}>
                 Hoàn tất phòng
               </Button>
+            )}
+            {canViewEmr && (
+              <Button icon={<SolutionOutlined />} onClick={() => setEmrOpen(true)}>Bệnh án & đơn thuốc</Button>
             )}
             <Button icon={<ArrowRightOutlined />} onClick={() => handleOpenTransfer(selectedVisit)}>Điều phối</Button>
           </Space>
@@ -992,6 +1006,14 @@ export default function OrderManagementPage() {
         {renderVisitList()}
         {renderDetail()}
       </div>
+
+      <MedicalRecordDrawer
+        key={selectedVisit?.id || 'none'}
+        open={emrOpen && !!selectedVisit}
+        visit={selectedVisit}
+        canEdit={canEditEmr}
+        onClose={() => setEmrOpen(false)}
+      />
 
       <Modal
         title={selectedVisit ? `Điều phối · ${selectedVisit.patient?.fullName}` : 'Điều phối'}

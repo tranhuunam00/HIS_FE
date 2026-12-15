@@ -13,7 +13,7 @@ import { medicalService } from '../../../services/medicalService';
 import dayjs from 'dayjs';
 import { PageContainer, PageHeader, StatusTag } from '../../../components/Page/Page';
 import usePermissions, { getActiveBranchId } from '../../../hooks/usePermissions';
-import { PRIORITY_META, ORDER_ITEM_STATUS_META, VISIT_STATUS_META } from '../../../constants/status';
+import { PRIORITY_META, ORDER_ITEM_STATUS_META, VISIT_STATUS_META, compareVisitQueue } from '../../../constants/status';
 import { formatDate, formatCurrency, GENDER_LABEL, EMPTY_TEXT, getAge, API_DATE_FORMAT } from '../../../utils/format';
 import './QueueDashboard.css';
 
@@ -117,7 +117,7 @@ export default function QueueDashboardPage() {
         return { ...v, order };
       });
 
-      setVisits(enrichedVisits);
+      setVisits(enrichedVisits.sort(compareVisitQueue));
       setLastUpdated(dayjs());
     } catch (err) {
       console.error(err);
@@ -285,6 +285,7 @@ export default function QueueDashboardPage() {
       pulse: visit.pulse || undefined,
       bloodPressure: visit.bloodPressure || '',
       temperature: visit.temperature || undefined,
+      spo2: visit.spo2 || undefined,
       weight: visit.weight || undefined,
       height: visit.height || undefined,
     });
@@ -420,6 +421,7 @@ export default function QueueDashboardPage() {
       visit.pulse && `Mạch ${visit.pulse}`,
       visit.bloodPressure && `HA ${visit.bloodPressure}`,
       visit.temperature && `${visit.temperature}°C`,
+      visit.spo2 && `SpO₂ ${visit.spo2}%`,
     ].filter(Boolean);
     const age = getAge(visit.patient?.dob);
 
@@ -715,12 +717,17 @@ export default function QueueDashboardPage() {
                 <InputNumber style={{ width: '100%' }} placeholder="36.5" min={34} max={43} step={0.1} />
               </Form.Item>
             </Col>
-            <Col span={12}>
+            <Col span={8}>
+              <Form.Item name="spo2" label="SpO₂ (%)">
+                <InputNumber style={{ width: '100%' }} placeholder="98" min={0} max={100} precision={0} />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
               <Form.Item name="weight" label="Cân nặng (kg)">
                 <InputNumber style={{ width: '100%' }} placeholder="62.5" min={1} max={300} step={0.1} />
               </Form.Item>
             </Col>
-            <Col span={12}>
+            <Col span={8}>
               <Form.Item name="height" label="Chiều cao (cm)">
                 <InputNumber style={{ width: '100%' }} placeholder="165" min={30} max={250} step={0.5} />
               </Form.Item>
