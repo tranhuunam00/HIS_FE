@@ -62,7 +62,7 @@ export default function PatientUserFormModal({
       title="Thông tin tài khoản bệnh nhân"
       open={visible}
       onCancel={onClose}
-      destroyOnClose
+      destroyOnHidden
       width={400}
       footer={[
         <Button key="cancel" size="small" onClick={onClose}>

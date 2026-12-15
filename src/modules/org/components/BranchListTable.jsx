@@ -75,7 +75,7 @@ export default function BranchListTable() {
           <small style={{ color: '#8c8c8c' }}>
             <EnvironmentOutlined />{' '}
             {record.googleMapUrl ? (
-              <a href={record.googleMapUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#1890ff', textDecoration: 'underline' }}>
+              <a href={record.googleMapUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#389e0d', textDecoration: 'underline' }}>
                 {record.addressDetail ? `${record.addressDetail}, ` : ''}{record.district ? `${record.district}, ` : ''}{record.province || ''}
               </a>
             ) : (
@@ -173,7 +173,7 @@ export default function BranchListTable() {
       }
       styles={{ body: { padding: '0px' } }}
     >
-      <Table
+      <Table scroll={{ x: "max-content" }}
         dataSource={data}
         columns={columns}
         rowKey="id"

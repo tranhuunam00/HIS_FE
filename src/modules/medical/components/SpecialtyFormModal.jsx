@@ -73,7 +73,7 @@ export default function SpecialtyFormModal({ visible, specialty, onClose, onRefr
       onOk={handleSubmit}
       onCancel={onClose}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={500}
       size="small"
     >

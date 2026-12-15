@@ -65,7 +65,7 @@ export default function ShiftFormModal({ visible, shift, onClose, onRefresh }) {
       onCancel={onClose}
       onOk={handleSubmit}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={400}
       okText="Lưu"
       cancelText="Hủy"

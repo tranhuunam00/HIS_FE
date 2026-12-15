@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Form, Select, Input, Checkbox, Row, Col, message, Divider, Space, Button } from 'antd';
+import { FEATURE_FLAGS } from '../../../constants/app';
 import { authAdminService } from '../../../services/authAdminService';
 
 const { Option } = Select;
@@ -241,7 +242,7 @@ export default function ScopedPermissionFormModal({
       onCancel={onClose}
       onOk={handleSubmit}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={600}
       size="small"
       okText="Lưu cấu hình"
@@ -366,7 +367,9 @@ export default function ScopedPermissionFormModal({
           <Col span={6}><Form.Item name="canExecuteLaboratory" valuePropName="checked" style={{ margin: 0 }}><Checkbox>Thực hiện CLS</Checkbox></Form.Item></Col>
           <Col span={6}><Form.Item name="canApproveResult" valuePropName="checked" style={{ margin: 0 }}><Checkbox>Duyệt kết quả</Checkbox></Form.Item></Col>
           <Col span={6}><Form.Item name="canCollectPayment" valuePropName="checked" style={{ margin: 0 }}><Checkbox>Thu tiền</Checkbox></Form.Item></Col>
-          <Col span={6}><Form.Item name="canRefundPayment" valuePropName="checked" style={{ margin: 0 }}><Checkbox>Hoàn tiền</Checkbox></Form.Item></Col>
+          {FEATURE_FLAGS.REFUND_ENABLED && (
+            <Col span={6}><Form.Item name="canRefundPayment" valuePropName="checked" style={{ margin: 0 }}><Checkbox>Hoàn tiền</Checkbox></Form.Item></Col>
+          )}
           <Col span={6}><Form.Item name="canViewFinancialReports" valuePropName="checked" style={{ margin: 0 }}><Checkbox>BC Doanh thu</Checkbox></Form.Item></Col>
           <Col span={6}><Form.Item name="canViewClinicalReports" valuePropName="checked" style={{ margin: 0 }}><Checkbox>BC Chuyên môn</Checkbox></Form.Item></Col>
           <Col span={6}><Form.Item name="canManagePharmacyStock" valuePropName="checked" style={{ margin: 0 }}><Checkbox>Tồn kho</Checkbox></Form.Item></Col>

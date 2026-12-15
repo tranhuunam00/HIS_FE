@@ -183,7 +183,7 @@ export default function StaffAssignmentModal({ visible, staff, branches, onClose
           Đóng
         </Button>
       ]}
-      destroyOnClose
+      destroyOnHidden
       width={650}
       size="small"
     >
@@ -214,7 +214,7 @@ export default function StaffAssignmentModal({ visible, staff, branches, onClose
               label="Chuyên khoa công tác"
               name="specialtyId"
             >
-              <Select placeholder="Chọn chuyên khoa (nếu có)" allowClear>
+              <Select showSearch optionFilterProp="children" placeholder="Chọn chuyên khoa (nếu có)" allowClear>
                 {specialties.map((s) => (
                   <Option key={s.id} value={s.id}>
                     {s.name}
@@ -231,7 +231,7 @@ export default function StaffAssignmentModal({ visible, staff, branches, onClose
               label="Phòng khám / Phòng làm việc"
               name="roomId"
             >
-              <Select placeholder="Chọn phòng (lọc theo chi nhánh)" allowClear>
+              <Select showSearch optionFilterProp="children" placeholder="Chọn phòng (lọc theo chi nhánh)" allowClear>
                 {filteredRooms.map((r) => (
                   <Option key={r.id} value={r.id}>
                     {r.name} ({r.code})

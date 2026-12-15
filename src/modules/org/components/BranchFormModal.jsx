@@ -80,7 +80,7 @@ export default function BranchFormModal({ visible, branch, onClose, onRefresh })
       onOk={handleSubmit}
       onCancel={onClose}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={700}
       size="small"
     >
@@ -171,7 +171,7 @@ export default function BranchFormModal({ visible, branch, onClose, onRefresh })
         <Row gutter={12}>
           <Col span={8}>
             <Form.Item label="Ngân hàng nhận" name="bankName">
-              <Select placeholder="Chọn ngân hàng">
+              <Select showSearch optionFilterProp="children" placeholder="Chọn ngân hàng">
                 <Option value="Vietcombank">Vietcombank</Option>
                 <Option value="Techcombank">Techcombank</Option>
                 <Option value="BIDV">BIDV</Option>

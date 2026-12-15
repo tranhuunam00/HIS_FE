@@ -7,7 +7,20 @@ export const billingService = {
   },
 
   getOrderByVisit: async (visitId) => {
-    const res = await api.get(`/orders/by-visit/${visitId}`);
+    try {
+      const res = await api.get(`/orders/by-visit/${visitId}`);
+      return res.data;
+    } catch (err) {
+      if (err?.response?.status === 404) {
+        const created = await api.post(`/orders/by-visit/${visitId}`);
+        return created.data;
+      }
+      throw err;
+    }
+  },
+
+  ensureOrderByVisit: async (visitId) => {
+    const res = await api.post(`/orders/by-visit/${visitId}`);
     return res.data;
   },
 

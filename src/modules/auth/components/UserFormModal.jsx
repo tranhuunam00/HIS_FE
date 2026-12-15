@@ -129,7 +129,7 @@ export default function UserFormModal({
       title="Thông tin user"
       open={visible}
       onCancel={onClose}
-      destroyOnClose
+      destroyOnHidden
       width={1160}
       footer={[
         <Button key="cancel" size="small" onClick={onClose}>

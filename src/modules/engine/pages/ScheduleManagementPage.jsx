@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Tabs,
   Table,
@@ -9,10 +9,10 @@ import {
   Select,
   DatePicker,
   Space,
-  Typography,
   Tooltip,
   message,
 } from 'antd';
+import { PageContainer, PageHeader, SectionCard } from '../../../components/Page/Page';
 import {
   PlusOutlined,
   EditOutlined,
@@ -29,7 +29,6 @@ import ScheduleUpdateModal from '../components/ScheduleUpdateModal';
 import ScheduleOverrideModal from '../components/ScheduleOverrideModal';
 
 const { Option } = Select;
-const { Title, Paragraph } = Typography;
 
 const DAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const DAY_FULL_LABELS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
@@ -393,7 +392,7 @@ export default function ScheduleManagementPage() {
     {
       key: 'schedules',
       label: (
-        <span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
           <CalendarOutlined />
           Lịch làm việc nhân sự
         </span>
@@ -448,7 +447,7 @@ export default function ScheduleManagementPage() {
     {
       key: 'shifts',
       label: (
-        <span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
           <BuildOutlined />
           Danh mục ca trực
         </span>
@@ -483,17 +482,15 @@ export default function ScheduleManagementPage() {
   ];
 
   return (
-    <div style={{ padding: '16px', background: '#f5f5f5', minHeight: '100vh' }}>
-      <div style={{ marginBottom: '16px', maxWidth: 1200, margin: '0 auto 16px auto' }}>
-        <Title level={4} style={{ margin: 0 }}>Xếp lịch làm việc & Ca trực</Title>
-        <Paragraph style={{ margin: 0, color: '#8c8c8c', fontSize: '12px' }}>
-          Quản lý ca làm việc mặc định và xếp lịch tuần cho nhân sự, hỗ trợ điều chỉnh lịch nghỉ phép/đổi ca trực trực tiếp theo ngày.
-        </Paragraph>
-      </div>
-
-      <Card size="small" style={{ maxWidth: 1200, margin: '0 auto', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-        <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} size="small" />
-      </Card>
+    <PageContainer>
+      <PageHeader
+        icon={<CalendarOutlined />}
+        title="Lịch làm việc & ca trực"
+        description="Khai báo ca mặc định, xếp lịch tuần cho nhân sự và đổi ca, nghỉ phép theo từng ngày."
+      />
+      <SectionCard>
+        <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
+      </SectionCard>
 
       {/* Shift Form Modal */}
       <ShiftFormModal
@@ -528,6 +525,6 @@ export default function ScheduleManagementPage() {
         onClose={() => setOverrideVisible(false)}
         onRefresh={fetchSchedules}
       />
-    </div>
+    </PageContainer>
   );
 }

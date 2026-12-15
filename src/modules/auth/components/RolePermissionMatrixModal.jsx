@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Select, Table, Checkbox, Button, Space, Popconfirm, message, Tooltip } from 'antd';
+import { FEATURE_FLAGS } from '../../../constants/app';
 import { PlusOutlined, DeleteOutlined, GroupOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { authAdminService } from '../../../services/authAdminService';
 import ScopedPermissionFormModal from './ScopedPermissionFormModal';
@@ -214,13 +215,13 @@ export default function RolePermissionMatrixModal({
       width: 100,
       render: (val, record) => <Checkbox checked={val} onChange={(e) => handleCheckboxChange(record, 'canCollectPayment', e.target.checked)} />,
     },
-    {
+    ...(FEATURE_FLAGS.REFUND_ENABLED ? [{
       title: 'Hoàn tiền',
       dataIndex: 'canRefundPayment',
       key: 'canRefundPayment',
       width: 100,
       render: (val, record) => <Checkbox checked={val} onChange={(e) => handleCheckboxChange(record, 'canRefundPayment', e.target.checked)} />,
-    },
+    }] : []),
     {
       title: 'BC Doanh thu',
       dataIndex: 'canViewFinancialReports',
@@ -308,7 +309,7 @@ export default function RolePermissionMatrixModal({
     <Modal
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <GroupOutlined style={{ color: '#1890ff' }} />
+          <GroupOutlined style={{ color: '#389e0d' }} />
           <span>Cấu hình Phân quyền theo Nhóm (Role matrix)</span>
         </div>
       }
@@ -319,7 +320,7 @@ export default function RolePermissionMatrixModal({
           Đóng lại
         </Button>,
       ]}
-      destroyOnClose
+      destroyOnHidden
       width={1200}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, background: '#fafafa', padding: '12px 16px', borderRadius: 8, border: '1px solid #f0f0f0' }}>

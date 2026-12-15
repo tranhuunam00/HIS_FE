@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { Table, Card, Input, Select, DatePicker, Button, Space, Typography, Tag, Row, Col, message } from 'antd';
+import { useState, useEffect } from 'react';
+import { PageContainer, PageHeader, SectionCard, FilterBar, FilterField } from '../../../components/Page/Page';
+import { Table, Input, Select, DatePicker, Button, Space, Typography, Tag, message } from 'antd';
 import { HistoryOutlined, SearchOutlined, SyncOutlined } from '@ant-design/icons';
 import { auditLogService } from '../../../services/auditLogService';
 import dayjs from 'dayjs';
 
-const { Title, Text } = Typography;
-const { Option } = Select;
+const { Text } = Typography;
 const { RangePicker } = DatePicker;
 
 export default function AuditLogsPage() {
@@ -87,7 +87,7 @@ export default function AuditLogsPage() {
       key: 'user',
       width: 180,
       render: (_, record) => (
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <Text strong>{record.userName || 'N/A'}</Text>
           <Text type="secondary" style={{ fontSize: 11 }}>ID: {record.userId?.slice(-8) || 'System'}</Text>
         </Space>
@@ -172,7 +172,8 @@ export default function AuditLogsPage() {
       title: 'Mô tả hoạt động',
       dataIndex: 'description',
       key: 'description',
-      render: (text) => <Text style={{ fontSize: 13 }}>{text}</Text>,
+      width: 360,
+      ellipsis: { showTitle: true },
     },
     {
       title: 'Địa chỉ IP',
@@ -184,109 +185,90 @@ export default function AuditLogsPage() {
   ];
 
   return (
-    <div style={{ padding: '16px 20px', background: '#f8fafc', minHeight: 'calc(100vh - 48px)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <div>
-          <Title level={3} style={{ margin: 0, fontWeight: 'bold', color: '#0f172a' }}>
-            <HistoryOutlined style={{ marginRight: 8, color: '#3b82f6' }} />
-            Nhật ký hệ thống (Audit Trail)
-          </Title>
-          <Text type="secondary" style={{ fontSize: 13 }}>
-            Lịch sử toàn bộ các thao tác thêm, sửa, xóa dữ liệu khám, điều phối và chỉ định dịch vụ của nhân viên.
-          </Text>
-        </div>
-        <Button
-          type="primary"
-          icon={<SyncOutlined spin={loading} />}
-          onClick={() => fetchLogs(currentPage, pageSize)}
-          style={{ backgroundColor: '#3b82f6', borderColor: '#3b82f6', borderRadius: 6 }}
-        >
-          Làm mới
-        </Button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        icon={<HistoryOutlined />}
+        title="Nhật ký hệ thống"
+        description="Ai đã thêm, sửa, xóa gì: tiếp đón, điều phối, chỉ định dịch vụ và phân quyền."
+        extra={
+          <Button icon={<SyncOutlined spin={loading} />} onClick={() => fetchLogs(currentPage, pageSize)}>
+            Làm mới
+          </Button>
+        }
+      />
 
-      <Card style={{ marginBottom: 16, borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-        <Row gutter={[16, 16]} align="bottom">
-          <Col xs={24} md={6}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: '#4a5568', marginBottom: 6 }}>Tìm kiếm thông tin:</div>
-            <Input
-              placeholder="Nhập tên user, vai trò, mô tả..."
-              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onPressEnter={handleSearch}
-              size="small"
-            />
-          </Col>
-          <Col xs={12} md={4}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: '#4a5568', marginBottom: 6 }}>Lọc Phân hệ:</div>
-            <Select
-              placeholder="Tất cả phân hệ"
-              value={selectedModule}
-              onChange={setSelectedModule}
-              allowClear
-              style={{ width: '100%' }}
-              size="small"
-            >
-              <Option value="RECEPTION">RECEPTION (Tiếp đón)</Option>
-              <Option value="BILLING">BILLING (Hóa đơn & CLS)</Option>
-              <Option value="AUTH">AUTH (Bảo mật & Quyền)</Option>
-            </Select>
-          </Col>
-          <Col xs={12} md={4}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: '#4a5568', marginBottom: 6 }}>Lọc Hành động:</div>
-            <Select
-              placeholder="Tất cả hành động"
-              value={selectedAction}
-              onChange={setSelectedAction}
-              allowClear
-              style={{ width: '100%' }}
-              size="small"
-            >
-              <Option value="CHECK_IN">Tiếp nhận khám</Option>
-              <Option value="UPDATE_VITALS">Cập nhật sinh hiệu</Option>
-              <Option value="TRANSFER_ROOM">Điều phối phòng</Option>
-              <Option value="ADD_SERVICE">Thêm chỉ định</Option>
-              <Option value="UPDATE_SERVICE">Sửa chỉ định / KQ</Option>
-              <Option value="DELETE_SERVICE">Xóa chỉ định</Option>
-              <Option value="CONFIRM_RESULTS_WAIT">Chờ kết quả</Option>
-              <Option value="ACCEPT_PATIENT">Nhận khám</Option>
-              <Option value="COMPLETE_PATIENT">Hoàn thành khám</Option>
-            </Select>
-          </Col>
-          <Col xs={24} md={6}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: '#4a5568', marginBottom: 6 }}>Lọc theo Khoảng ngày:</div>
-            <RangePicker
-              value={dateRange}
-              onChange={setDateRange}
-              style={{ width: '100%' }}
-              size="small"
-            />
-          </Col>
-          <Col xs={24} md={4} style={{ display: 'flex', gap: 8 }}>
-            <Button type="primary" onClick={handleSearch} style={{ flex: 1 }} size="small">
-              Tìm kiếm
-            </Button>
-            <Button onClick={handleReset} style={{ flex: 1 }} size="small">
-              Xóa lọc
-            </Button>
-          </Col>
-        </Row>
-      </Card>
+      <FilterBar
+        extra={
+          <Space size={4}>
+            <Button type="primary" onClick={handleSearch}>Lọc</Button>
+            <Button onClick={handleReset}>Xóa lọc</Button>
+          </Space>
+        }
+      >
+        <FilterField label="Tìm kiếm">
+          <Input
+            placeholder="Người dùng, vai trò, mô tả"
+            prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            onPressEnter={handleSearch}
+            allowClear
+            style={{ width: 220 }}
+          />
+        </FilterField>
+        <FilterField label="Phân hệ">
+          <Select
+            placeholder="Tất cả"
+            value={selectedModule}
+            onChange={setSelectedModule}
+            allowClear
+            style={{ width: 160 }}
+            options={[
+              { value: 'RECEPTION', label: 'Tiếp đón' },
+              { value: 'BILLING', label: 'Chỉ định & thu ngân' },
+              { value: 'AUTH', label: 'Tài khoản & quyền' },
+            ]}
+          />
+        </FilterField>
+        <FilterField label="Hành động">
+          <Select
+            placeholder="Tất cả"
+            value={selectedAction}
+            onChange={setSelectedAction}
+            allowClear
+            style={{ width: 170 }}
+            options={[
+              { value: 'CHECK_IN', label: 'Tiếp nhận khám' },
+              { value: 'UPDATE_VITALS', label: 'Cập nhật sinh hiệu' },
+              { value: 'TRANSFER_ROOM', label: 'Điều phối phòng' },
+              { value: 'ADD_SERVICE', label: 'Thêm chỉ định' },
+              { value: 'UPDATE_SERVICE', label: 'Sửa chỉ định / KQ' },
+              { value: 'DELETE_SERVICE', label: 'Xóa chỉ định' },
+              { value: 'CONFIRM_RESULTS_WAIT', label: 'Chờ kết quả' },
+              { value: 'ACCEPT_PATIENT', label: 'Nhận khám' },
+              { value: 'COMPLETE_PATIENT', label: 'Hoàn thành khám' },
+            ]}
+          />
+        </FilterField>
+        <FilterField label="Khoảng ngày">
+          <RangePicker value={dateRange} onChange={setDateRange} format="DD/MM/YYYY" />
+        </FilterField>
+      </FilterBar>
 
-      <Card style={{ borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }} bodyStyle={{ padding: 0 }}>
+      <SectionCard title={`${total} bản ghi`} bodyPadding={false}>
         <Table
           dataSource={logs}
           columns={columns}
           rowKey="id"
           loading={loading}
+          scroll={{ x: 1300 }}
           pagination={{
             current: currentPage,
-            pageSize: pageSize,
-            total: total,
+            pageSize,
+            total,
             showSizeChanger: true,
             pageSizeOptions: ['15', '30', '50', '100'],
-            showTotal: (totalCount) => `Tổng cộng ${totalCount} bản ghi`,
+            showTotal: (n) => `${n} bản ghi`,
             onChange: (page, size) => {
               setCurrentPage(page);
               setPageSize(size);
@@ -295,7 +277,7 @@ export default function AuditLogsPage() {
           }}
           size="small"
         />
-      </Card>
-    </div>
+      </SectionCard>
+    </PageContainer>
   );
 }

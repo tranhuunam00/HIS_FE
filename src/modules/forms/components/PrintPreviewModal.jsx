@@ -233,7 +233,7 @@ export default function PrintPreviewModal({ visible, onCancel, record }) {
             type="primary"
             icon={<PrinterOutlined />}
             size="small"
-            style={{ backgroundColor: '#059669', borderColor: '#059669' }}
+            style={{ backgroundColor: '#237804', borderColor: '#237804' }}
             onClick={handlePrint}
             disabled={!renderedHtml}
           >
@@ -252,7 +252,7 @@ export default function PrintPreviewModal({ visible, onCancel, record }) {
           type="primary"
           icon={<PrinterOutlined />}
           size="small"
-          style={{ backgroundColor: '#059669', borderColor: '#059669' }}
+          style={{ backgroundColor: '#237804', borderColor: '#237804' }}
           onClick={handlePrint}
           disabled={!renderedHtml}
         >
@@ -266,7 +266,7 @@ export default function PrintPreviewModal({ visible, onCancel, record }) {
       <div style={{ background: '#f0f2f5', padding: '24px 12px', minHeight: '400px', display: 'flex', justifyContent: 'center' }}>
         {loading ? (
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '300px', width: '100%' }}>
-            <Spin size="large" tip="Đang giả lập dữ liệu in thử..." />
+            <Spin size="large" description="Đang giả lập dữ liệu in thử..." />
           </div>
         ) : (
           <div
@@ -285,11 +285,11 @@ export default function PrintPreviewModal({ visible, onCancel, record }) {
         )}
       </div>
       <Alert
-        message={
+        title={
           <div style={{ fontSize: '12px' }}>
             <span style={{ fontWeight: 'bold' }}>Thông tin địa điểm:</span> Địa chỉ chi nhánh in ấn (
             <Text code>{"{{branchAddress}}"}</Text>) được liên kết tự động với chi nhánh hiện tại của bạn: 
-            <span style={{ fontWeight: 600, color: '#059669' }}> {activeBranch?.name || 'Chưa chọn'}</span>
+            <span style={{ fontWeight: 600, color: '#237804' }}> {activeBranch?.name || 'Chưa chọn'}</span>
             {activeBranch && ` - Địa chỉ: ${activeBranch.addressDetail || ''}, ${activeBranch.district || ''}, ${activeBranch.province || ''}`}
           </div>
         }

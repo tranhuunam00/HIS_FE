@@ -107,7 +107,7 @@ export default function ScheduleOverrideModal({
       title={`Điều chỉnh lịch ngày: ${date}`}
       open={visible}
       onCancel={onClose}
-      destroyOnClose
+      destroyOnHidden
       width={400}
       size="small"
       footer={[

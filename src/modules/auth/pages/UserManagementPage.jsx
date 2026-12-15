@@ -19,6 +19,8 @@ import {
   Tooltip,
   Checkbox,
 } from 'antd';
+import { PageContainer, PageHeader, SectionCard } from '../../../components/Page/Page';
+import { FEATURE_FLAGS } from '../../../constants/app';
 import {
   PlusOutlined,
   EditOutlined,
@@ -184,7 +186,7 @@ export default function UserManagementPage({ isSubComponent = false, permissions
       { title: 'Thực hiện CLS', dataIndex: 'canExecuteLaboratory', key: 'canExecuteLaboratory', width: 110, align: 'center', render: (val, record) => renderPermissionCheckbox(val, record, 'canExecuteLaboratory', userRecord.userId) },
       { title: 'Duyệt kết quả', dataIndex: 'canApproveResult', key: 'canApproveResult', width: 110, align: 'center', render: (val, record) => renderPermissionCheckbox(val, record, 'canApproveResult', userRecord.userId) },
       { title: 'Thu tiền', dataIndex: 'canCollectPayment', key: 'canCollectPayment', width: 100, align: 'center', render: (val, record) => renderPermissionCheckbox(val, record, 'canCollectPayment', userRecord.userId) },
-      { title: 'Hoàn tiền', dataIndex: 'canRefundPayment', key: 'canRefundPayment', width: 100, align: 'center', render: (val, record) => renderPermissionCheckbox(val, record, 'canRefundPayment', userRecord.userId) },
+      ...(FEATURE_FLAGS.REFUND_ENABLED ? [{ title: 'Hoàn tiền', dataIndex: 'canRefundPayment', key: 'canRefundPayment', width: 100, align: 'center', render: (val, record) => renderPermissionCheckbox(val, record, 'canRefundPayment', userRecord.userId) }] : []),
       { title: 'BC Doanh thu', dataIndex: 'canViewFinancialReports', key: 'canViewFinancialReports', width: 120, align: 'center', render: (val, record) => renderPermissionCheckbox(val, record, 'canViewFinancialReports', userRecord.userId) },
       { title: 'BC Chuyên môn', dataIndex: 'canViewClinicalReports', key: 'canViewClinicalReports', width: 120, align: 'center', render: (val, record) => renderPermissionCheckbox(val, record, 'canViewClinicalReports', userRecord.userId) },
       { title: 'Tồn kho', dataIndex: 'canManagePharmacyStock', key: 'canManagePharmacyStock', width: 100, align: 'center', render: (val, record) => renderPermissionCheckbox(val, record, 'canManagePharmacyStock', userRecord.userId) },
@@ -503,7 +505,7 @@ export default function UserManagementPage({ isSubComponent = false, permissions
             dataIndex: 'username',
             key: 'username',
             width: '30%',
-            render: (text) => <strong style={{ color: '#1890ff' }}>{text}</strong>,
+            render: (text) => <strong style={{ color: '#389e0d' }}>{text}</strong>,
           },
           {
             title: 'Email',
@@ -634,7 +636,7 @@ export default function UserManagementPage({ isSubComponent = false, permissions
         open={resetPwdVisible}
         onCancel={() => setResetPwdVisible(false)}
         onOk={handleResetPasswordSubmit}
-        destroyOnClose
+        destroyOnHidden
         width={360}
         okText="Reset"
         cancelText="Hủy"
@@ -659,7 +661,7 @@ export default function UserManagementPage({ isSubComponent = false, permissions
         open={lockVisible}
         onCancel={() => setLockVisible(false)}
         onOk={handleLockSubmit}
-        destroyOnClose
+        destroyOnHidden
         width={400}
         okText="Khóa tài khoản"
         okButtonProps={{ danger: true }}
@@ -713,19 +715,12 @@ export default function UserManagementPage({ isSubComponent = false, permissions
   }
 
   return (
-    <div style={{ padding: '16px', background: '#f5f5f5', minHeight: '100vh' }}>
-      <div style={{ marginBottom: '16px', maxWidth: 1200, margin: '0 auto 16px auto' }}>
-        <Typography.Title level={4} style={{ margin: 0 }}>Tài khoản & Phân quyền</Typography.Title>
-        <Typography.Paragraph style={{ margin: 0, color: '#8c8c8c', fontSize: '12px' }}>
-          Quản lý tài khoản nhân viên đăng nhập và vai trò bảo mật.
-        </Typography.Paragraph>
-      </div>
-
-      <Card size="small" style={{ maxWidth: 1200, margin: '0 auto', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-        <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} size="small" />
-      </Card>
-
+    <PageContainer>
+      <PageHeader title="Tài khoản & phân quyền" description="Tài khoản đăng nhập của nhân viên và vai trò bảo mật." />
+      <SectionCard>
+        <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
+      </SectionCard>
       {modals}
-    </div>
+    </PageContainer>
   );
 }

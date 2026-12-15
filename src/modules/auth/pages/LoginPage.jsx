@@ -1,10 +1,26 @@
 import React, { useState } from 'react';
-import { Form, Input, Button, Card, Typography, message } from 'antd';
-import { UserOutlined, LockOutlined } from '@ant-design/icons';
+import { Form, Input, Button, message } from 'antd';
+import {
+  MailOutlined,
+  LockOutlined,
+  TeamOutlined,
+  MedicineBoxOutlined,
+  WalletOutlined,
+  CalendarOutlined,
+} from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import BrandLogo from '../../../components/Brand/BrandLogo';
+import { BRAND } from '../../../constants/brand';
+import { clearCurrentUserCache } from '../../../hooks/usePermissions';
+import './LoginPage.css';
 
-const { Title, Paragraph } = Typography;
+const MODULE_HIGHLIGHTS = [
+  { key: 'reception', icon: <TeamOutlined />, label: 'Tiếp đón' },
+  { key: 'medical', icon: <MedicineBoxOutlined />, label: 'Khám bệnh' },
+  { key: 'billing', icon: <WalletOutlined />, label: 'Thu ngân' },
+  { key: 'schedule', icon: <CalendarOutlined />, label: 'Lịch làm việc' },
+];
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
@@ -22,7 +38,10 @@ export default function LoginPage() {
       const { accessToken, refreshToken } = res.data;
       localStorage.setItem('accessToken', accessToken);
       localStorage.setItem('refreshToken', refreshToken);
-      
+      // Phiên mới: bỏ thông tin người dùng/chi nhánh của phiên trước
+      localStorage.removeItem('activeBranchId');
+      clearCurrentUserCache();
+
       message.success('Đăng nhập thành công!');
       navigate('/admin/org');
     } catch (err) {
@@ -34,75 +53,71 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      minHeight: '100vh',
-      background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-    }}>
-      <Card
-        style={{
-          width: 360,
-          boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.3)',
-          borderRadius: 8,
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          background: 'rgba(30, 41, 59, 0.7)',
-          backdropFilter: 'blur(10px)',
-        }}
-        size="small"
-        styles={{ body: { padding: '24px 20px' } }}
-      >
-        <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <Title level={3} style={{ color: '#f8fafc', margin: 0, fontWeight: 'bold' }}>HIS-DAO-CARE</Title>
-          <Paragraph style={{ color: '#94a3b8', fontSize: 12, margin: '4px 0 0 0' }}>
-            Hệ thống Quản lý Phòng khám chuyên nghiệp
-          </Paragraph>
+    <div className="login-page">
+      <aside className="login-brand">
+        <BrandLogo size={40} variant="light" subtitle={BRAND.TAGLINE} />
+
+        <div>
+          <h2 className="login-brand-headline">Một nơi cho toàn bộ ca làm việc của phòng khám.</h2>
+          <p className="login-brand-text">
+            Tiếp đón bệnh nhân, khám, chỉ định, thu ngân và xếp lịch bác sĩ trên cùng một hệ thống.
+          </p>
+          <ul className="login-modules">
+            {MODULE_HIGHLIGHTS.map((m) => (
+              <li key={m.key}>
+                {m.icon}
+                {m.label}
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <Form
-          name="login_form"
-          layout="vertical"
-          onFinish={handleLogin}
-          size="small"
-        >
-          <Form.Item
-            name="email"
-            rules={[
-              { required: true, message: 'Vui lòng điền Tài khoản hoặc Email!' }
-            ]}
-          >
-            <Input 
-              prefix={<UserOutlined style={{ color: '#94a3b8' }} />} 
-              placeholder="Tài khoản hoặc Email (admin)" 
-              style={{ background: '#334155', border: '1px solid #475569', color: '#f8fafc' }}
-            />
-          </Form.Item>
+        <div className="login-brand-foot">© {new Date().getFullYear()} {BRAND.NAME}</div>
+      </aside>
 
-          <Form.Item
-            name="password"
-            rules={[{ required: true, message: 'Vui lòng điền Mật khẩu!' }]}
-          >
-            <Input.Password
-              prefix={<LockOutlined style={{ color: '#94a3b8' }} />}
-              placeholder="Mật khẩu (Admin@HIS2026!)"
-              style={{ background: '#334155', border: '1px solid #475569', color: '#f8fafc' }}
-            />
-          </Form.Item>
+      <main className="login-form-col">
+        <div className="login-card">
+          <div className="login-card-mobile-logo">
+            <BrandLogo size={36} subtitle={BRAND.TAGLINE} />
+          </div>
 
-          <Form.Item style={{ marginTop: 24, marginBottom: 0 }}>
-            <Button 
-              type="primary" 
-              htmlType="submit" 
-              loading={loading} 
-              block
-              style={{ height: 32, fontWeight: 'bold' }}
+          <h1>Đăng nhập</h1>
+          <p className="login-card-sub">Dùng tài khoản nhân viên được cấp để vào hệ thống.</p>
+
+          <Form name="login_form" layout="vertical" size="middle" onFinish={handleLogin} requiredMark={false}>
+            <Form.Item
+              label="Email"
+              name="email"
+              rules={[{ required: true, message: 'Vui lòng nhập email hoặc tài khoản' }]}
             >
+              <Input
+                prefix={<MailOutlined style={{ color: '#bfbfbf' }} />}
+                placeholder="ten@daocare.vn"
+                autoComplete="username"
+                autoFocus
+              />
+            </Form.Item>
+
+            <Form.Item
+              label="Mật khẩu"
+              name="password"
+              rules={[{ required: true, message: 'Vui lòng nhập mật khẩu' }]}
+            >
+              <Input.Password
+                prefix={<LockOutlined style={{ color: '#bfbfbf' }} />}
+                placeholder="Nhập mật khẩu"
+                autoComplete="current-password"
+              />
+            </Form.Item>
+
+            <Button type="primary" htmlType="submit" loading={loading} block style={{ fontWeight: 600, marginTop: 4 }}>
               Đăng nhập
             </Button>
-          </Form.Item>
-        </Form>
-      </Card>
+          </Form>
+
+          <div className="login-card-foot">Quên mật khẩu? Liên hệ quản trị viên phòng khám.</div>
+        </div>
+      </main>
     </div>
   );
 }

@@ -1,1 +1,103 @@
-/* CSS styles for App.jsx */
+/* Khung ứng dụng: sidebar trắng + header trắng, nền nội dung xám-xanh nhạt */
+
+.app-sider {
+  border-right: 1px solid #e8ece8;
+  position: sticky !important;
+  top: 0;
+  height: 100vh;
+  overflow: hidden auto;
+}
+
+.app-sider__brand {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-bottom: 1px solid #f0f2f0;
+}
+
+.app-sider__brand.is-collapsed {
+  justify-content: center;
+  padding: 0;
+}
+
+.app-sider__menu.ant-menu {
+  border-inline-end: none !important;
+  padding: 4px 0 12px;
+}
+
+.app-sider__menu .ant-menu-item-group-title {
+  padding: 10px 16px 4px !important;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.app-sider__menu .ant-menu-item-selected {
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 #52c41a;
+}
+
+.ant-layout-sider-collapsed .app-sider__menu .ant-menu-item-group-title {
+  display: none;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #e8ece8;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  line-height: normal;
+}
+
+.app-header__user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
+.app-header__user:hover {
+  background: #f6f8f6;
+}
+
+.app-header__user:focus-visible {
+  outline: 2px solid #52c41a;
+  outline-offset: 1px;
+}
+
+.app-header__user-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+}
+
+.app-header__user-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f1f1f;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-header__user-role {
+  font-size: 11px;
+  color: #8c8c8c;
+}
+
+.app-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}

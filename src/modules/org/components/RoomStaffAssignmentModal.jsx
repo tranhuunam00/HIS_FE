@@ -9,6 +9,7 @@ const TITLE_TAGS = {
   NURSE: { color: 'cyan', label: 'Điều dưỡng' },
   TECHNICIAN: { color: 'purple', label: 'Kỹ thuật viên' },
   RECEPTIONIST: { color: 'orange', label: 'Lễ tân' },
+  ACCOUNTANT: { color: 'geekblue', label: 'Kế toán' },
   ADMINISTRATOR: { color: 'red', label: 'Quản trị viên' },
   OTHER: { color: 'default', label: 'Khác' },
 };
@@ -179,7 +180,7 @@ export default function RoomStaffAssignmentModal({ visible, room, branchId, onCl
       onOk={handleSave}
       onCancel={onClose}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={600}
       size="small"
     >

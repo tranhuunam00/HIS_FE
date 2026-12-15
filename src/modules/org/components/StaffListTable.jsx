@@ -21,6 +21,7 @@ const TITLE_TAGS = {
   NURSE: { color: 'cyan', label: 'Điều dưỡng' },
   TECHNICIAN: { color: 'purple', label: 'Kỹ thuật viên' },
   RECEPTIONIST: { color: 'orange', label: 'Lễ tân' },
+  ACCOUNTANT: { color: 'geekblue', label: 'Kế toán' },
   ADMINISTRATOR: { color: 'red', label: 'Quản trị viên' },
   OTHER: { color: 'default', label: 'Khác' },
 };
@@ -305,7 +306,7 @@ export default function StaffListTable() {
               icon={<DeploymentUnitOutlined />}
               onClick={() => handleOpenAssignModal(record)}
               size="small"
-              style={{ color: record.assignments?.length > 0 ? '#1890ff' : '#8c8c8c' }}
+              style={{ color: record.assignments?.length > 0 ? '#389e0d' : '#8c8c8c' }}
             />
           </Tooltip>
         </Space>
@@ -343,6 +344,7 @@ export default function StaffListTable() {
             <Option value="NURSE">Điều dưỡng</Option>
             <Option value="TECHNICIAN">Kỹ thuật viên</Option>
             <Option value="RECEPTIONIST">Lễ tân</Option>
+            <Option value="ACCOUNTANT">Kế toán</Option>
             <Option value="ADMINISTRATOR">Quản trị viên</Option>
             <Option value="OTHER">Khác</Option>
           </Select>
@@ -382,7 +384,7 @@ export default function StaffListTable() {
       }
       styles={{ body: { padding: '0px' } }}
     >
-      <Table
+      <Table scroll={{ x: "max-content" }}
         dataSource={filteredData}
         columns={columns}
         rowKey="id"

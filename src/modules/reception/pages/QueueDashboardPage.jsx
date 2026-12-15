@@ -1,36 +1,44 @@
-import React, { useEffect, useState } from 'react';
-import { Card, Row, Col, Button, Tag, Space, Modal, Form, Select, Input, InputNumber, Typography, message, Tooltip, Progress, Badge, Divider } from 'antd';
-import { SyncOutlined, ArrowRightOutlined, HeartOutlined, HomeOutlined, CheckCircleOutlined, DollarOutlined, ExperimentOutlined, FileTextOutlined, WarningOutlined, CompassOutlined, ClockCircleOutlined, UserOutlined, PlusOutlined } from '@ant-design/icons';
+import { useEffect, useState } from 'react';
+import { Button, Space, Modal, Form, Select, Input, InputNumber, Typography, message, Tooltip, Progress, Row, Col, Segmented, Alert } from 'antd';
+import {
+  SyncOutlined, ArrowRightOutlined, HeartOutlined, CheckCircleOutlined, ProfileOutlined,
+  ApartmentOutlined, PlusOutlined, UpOutlined,
+} from '@ant-design/icons';
 import { visitService } from '../../../services/visitService';
 import { roomService } from '../../../services/roomService';
 import { staffService } from '../../../services/staffService';
 import { billingService } from '../../../services/billingService';
 import { attendanceService } from '../../../services/attendanceService';
-import { authAdminService } from '../../../services/authAdminService';
 import { medicalService } from '../../../services/medicalService';
 import dayjs from 'dayjs';
+import { PageContainer, PageHeader, StatusTag } from '../../../components/Page/Page';
+import usePermissions, { getActiveBranchId } from '../../../hooks/usePermissions';
+import { PRIORITY_META, ORDER_ITEM_STATUS_META, VISIT_STATUS_META } from '../../../constants/status';
+import { formatDate, formatCurrency, GENDER_LABEL, EMPTY_TEXT, getAge } from '../../../utils/format';
 import './QueueDashboard.css';
 
-const { Title, Paragraph, Text } = Typography;
-const { Option } = Select;
+const { Text } = Typography;
 
-const getPaymentStatusTag = (item) => (
-  item.isPaid
-    ? <Tag color="green" style={{ margin: 0, fontSize: 10 }}>Đã thu</Tag>
-    : <Tag color="orange" style={{ margin: 0, fontSize: 10 }}>Chưa thu</Tag>
-);
+const QUEUE_REFRESH_MS = 10000;
 
-const getExecutionStatusTag = (item) => {
-  if (item.status === 'COMPLETED') {
-    return <Tag color="green" style={{ margin: 0, fontSize: 10 }}>Đã thực hiện</Tag>;
-  }
-  if (item.status === 'IN_PROGRESS') {
-    return <Tag color="blue" style={{ margin: 0, fontSize: 10 }}>Đang thực hiện</Tag>;
-  }
-  if (item.status === 'CANCELLED') {
-    return <Tag color="red" style={{ margin: 0, fontSize: 10 }}>Đã hủy</Tag>;
-  }
-  return <Tag color="gold" style={{ margin: 0, fontSize: 10 }}>Chờ thực hiện</Tag>;
+/** 5 cột của bảng điều phối, theo đúng thứ tự luồng khám. */
+const QUEUE_STAGES = [
+  { key: 'ADMITTED', title: 'Tiếp đón & sinh hiệu', color: '#8c8c8c' },
+  { key: 'CLINICAL', title: 'Khám lâm sàng', color: '#1677ff' },
+  { key: 'PAYMENT', title: 'Chờ thanh toán', color: '#fa8c16' },
+  { key: 'SERVICES', title: 'Thực hiện CLS', color: '#722ed1' },
+  { key: 'CONCLUSION', title: 'Kết quả & kết luận', color: '#52c41a' },
+];
+
+/** Lựa chọn trạng thái khi điều phối; quy đổi sang trạng thái backend theo loại phòng. */
+const TRANSFER_STATES = [
+  { value: 'WAITING', label: 'Chờ vào phòng' },
+  { value: 'CONCLUSION', label: 'Chờ kết luận' },
+];
+
+const PAID_META = {
+  true: { label: 'Đã thu', color: 'green' },
+  false: { label: 'Chưa thu', color: 'orange' },
 };
 
 export default function QueueDashboardPage() {
@@ -42,11 +50,10 @@ export default function QueueDashboardPage() {
   const [vitalsVisible, setVitalsVisible] = useState(false);
   const [selectedVisit, setSelectedVisit] = useState(null);
   const [expandedVisitId, setExpandedVisitId] = useState(null);
-  const [modalDetailsVisible, setModalDetailsVisible] = useState(false);
 
   // Metadata
   const [rooms, setRooms] = useState([]);
-  const [doctors, setDoctors] = useState([]);
+  const [, setDoctors] = useState([]);
   const [roomDoctors, setRoomDoctors] = useState([]);
   const [loadingRoomDoctors, setLoadingRoomDoctors] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState(undefined);
@@ -63,38 +70,21 @@ export default function QueueDashboardPage() {
   const [showAddServiceForm, setShowAddServiceForm] = useState(false);
   const [addingService, setAddingService] = useState(false);
 
-  const [currentUser, setCurrentUser] = useState(null);
-  const activeBranchId = localStorage.getItem('activeBranchId');
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const { can } = usePermissions();
+  const activeBranchId = getActiveBranchId();
 
   useEffect(() => {
     fetchVisits();
     loadMetadata();
-    fetchUser();
 
-    // Setup interval for simulated real-time updates (every 10 seconds)
+    // Tự làm mới hàng đợi định kỳ
     const interval = setInterval(() => {
       fetchVisits();
-    }, 10000);
+    }, QUEUE_REFRESH_MS);
 
     return () => clearInterval(interval);
   }, [activeBranchId]);
-
-  const fetchUser = async () => {
-    try {
-      const user = await authAdminService.getCurrentUser();
-      setCurrentUser(user);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const hasBranchPermission = (permissionField) => {
-    if (!currentUser) return false;
-    if (currentUser.roleName === 'SUPER_ADMIN' || currentUser.username === 'admin' || currentUser.email === 'admin@hisdaocare.com') return true;
-    if (!activeBranchId) return false;
-    const branchPerm = currentUser.scopedPermissions?.find(p => p.branchId === activeBranchId);
-    return branchPerm ? !!branchPerm[permissionField] : false;
-  };
 
   const fetchVisits = async () => {
     if (!activeBranchId) return;
@@ -117,6 +107,7 @@ export default function QueueDashboardPage() {
       });
 
       setVisits(enrichedVisits);
+      setLastUpdated(dayjs());
     } catch (err) {
       console.error(err);
       message.error('Không thể tải dữ liệu hàng đợi');
@@ -160,11 +151,11 @@ export default function QueueDashboardPage() {
 
   const handleQuickAddService = async () => {
     if (!selectedVisit?.order) {
-      message.error("Lượt khám chưa có thông tin hóa đơn khởi tạo!");
+      message.error("Lượt khám chưa có phiếu chỉ định");
       return;
     }
     if (!quickServiceId) {
-      message.error("Vui lòng chọn dịch vụ!");
+      message.error("Chọn dịch vụ cần thêm");
       return;
     }
 
@@ -190,7 +181,7 @@ export default function QueueDashboardPage() {
       // Update visits list state so it stays updated
       setVisits(prev => prev.map(v => v.id === selectedVisit.id ? updatedVisit : v));
 
-      message.success("Thêm chỉ định dịch vụ thành công!");
+      message.success("Đã thêm chỉ định");
       setShowAddServiceForm(false);
       setQuickServiceId(undefined);
       setQuickSpecialtyId(undefined);
@@ -242,7 +233,6 @@ export default function QueueDashboardPage() {
   const handleOpenTransfer = async (visit) => {
     setSelectedVisit(visit);
     formTransfer.resetFields();
-    setModalDetailsVisible(false);
 
     const initialRoomId = visit.currentRoomId || undefined;
     setSelectedRoomId(initialRoomId);
@@ -250,7 +240,7 @@ export default function QueueDashboardPage() {
     formTransfer.setFieldsValue({
       roomId: initialRoomId,
       doctorId: visit.currentDoctorId || undefined,
-      status: visit.status === 'ADMITTED' ? 'WAITING' : (visit.status === 'WAITING' ? 'WAITING' : visit.status),
+      status: 'WAITING',
     });
 
     if (initialRoomId) {
@@ -293,21 +283,14 @@ export default function QueueDashboardPage() {
       setSaving(true);
       const values = await formTransfer.validateFields();
 
-      // Determine backend status to send based on room type
-      const targetRoom = rooms.find(r => r.id === values.roomId);
-      let status = values.status;
-
-      // If moving to a CLINIC and status was WAITING, set status to WAITING_CLINICAL_EXAM
-      if (targetRoom && targetRoom.type === 'CLINIC') {
-        if (values.status === 'WAITING') {
-          status = 'WAITING_CLINICAL_EXAM';
-        }
-      } else if (targetRoom && targetRoom.type !== 'CLINIC') {
-        // If moving to CLS room, typically WAITING_SERVICE is set
-        if (values.status === 'WAITING') {
-          status = 'WAITING_SERVICE';
-        }
-      }
+      // Quy đổi lựa chọn trên UI sang trạng thái backend theo loại phòng đích
+      const targetRoom = rooms.find((r) => r.id === values.roomId);
+      const isClinic = targetRoom?.type === 'CLINIC';
+      const statusByChoice = {
+        WAITING: isClinic ? 'WAITING_CLINICAL_EXAM' : 'WAITING_SERVICE',
+        CONCLUSION: 'WAITING_CONCLUSION',
+      };
+      const status = statusByChoice[values.status];
 
       await visitService.transferRoom(selectedVisit.id, {
         roomId: values.roomId,
@@ -315,12 +298,13 @@ export default function QueueDashboardPage() {
         status: status
       });
 
-      message.success('Điều phối phòng khám thành công!');
+      message.success(`Đã điều phối tới ${targetRoom?.name || 'phòng mới'}`);
       setTransferVisible(false);
       fetchVisits();
     } catch (err) {
       console.error(err);
-      message.error(err.response?.data?.message || 'Điều phối thất bại. Vui lòng kiểm tra lịch trực/điểm danh của bác sĩ phòng khám.');
+      if (err?.errorFields) return;
+      message.error(err.response?.data?.message || 'Điều phối thất bại. Kiểm tra lịch trực và điểm danh của bác sĩ.');
     } finally {
       setSaving(false);
     }
@@ -331,7 +315,7 @@ export default function QueueDashboardPage() {
       setSaving(true);
       const values = await formVitals.validateFields();
       await visitService.updateVitals(selectedVisit.id, values);
-      message.success('Cập nhật chỉ số sinh hiệu thành công!');
+      message.success('Đã lưu sinh hiệu');
       setVitalsVisible(false);
       fetchVisits();
     } catch (err) {
@@ -346,7 +330,7 @@ export default function QueueDashboardPage() {
     try {
       setLoading(true);
       await visitService.confirmResultsWait(visitId);
-      message.success('Xác nhận bệnh nhân chờ kết quả thành công!');
+      message.success('Đã chuyển sang chờ kết quả');
       fetchVisits();
     } catch (err) {
       console.error(err);
@@ -356,127 +340,19 @@ export default function QueueDashboardPage() {
     }
   };
 
-  // Detailed stage resolution mapping to 5 columns
-  const getDetailedStatus = (visit) => {
-    // 1. Column ADMITTED: status ADMITTED or WAITING and no vitals
-    if (visit.status === 'ADMITTED' || (visit.status === 'WAITING' && !visit.pulse && !visit.bloodPressure)) {
-      return {
-        label: 'Đã Tiếp Nhận',
-        color: 'blue',
-        stage: 'ADMITTED',
-        description: 'Chờ đo sinh hiệu & khai thác lý do'
-      };
-    }
-
-    // 2. Column CLINICAL: waiting, in exam or clinical exam done
-    if (['WAITING_CLINICAL_EXAM', 'IN_CLINICAL_EXAM', 'CLINICAL_EXAM_DONE'].includes(visit.status)) {
-      let label = 'Chờ Khám LS';
-      let color = 'cyan';
-      if (visit.status === 'IN_CLINICAL_EXAM') {
-        label = 'Đang Khám LS';
-        color = 'purple';
-      } else if (visit.status === 'CLINICAL_EXAM_DONE') {
-        label = 'Đã Khám LS';
-        color = 'geekblue';
-      }
-      return {
-        label,
-        color,
-        stage: 'CLINICAL',
-        description: visit.status === 'IN_CLINICAL_EXAM' ? 'Đang khám cùng bác sĩ' : 'Chờ vào khám / Đã khám xong LS'
-      };
-    }
-
-    // Fallback for old WAITING/IN_ROOM status if they appear
-    if (visit.status === 'WAITING') {
-      return {
-        label: 'Chờ Khám LS',
-        color: 'cyan',
-        stage: 'CLINICAL',
-        description: 'Chờ vào khám phòng lâm sàng'
-      };
-    }
-    if (visit.status === 'IN_ROOM') {
-      return {
-        label: 'Đang Khám LS',
-        color: 'purple',
-        stage: 'CLINICAL',
-        description: 'Đang khám cùng bác sĩ'
-      };
-    }
-
-    // 3. Column PAYMENT: pending payment status
-    if (visit.status === 'PENDING_PAYMENT') {
-      return {
-        label: 'Chờ Thanh Toán',
-        color: 'orange',
-        stage: 'PAYMENT',
-        description: `Chờ đóng tiền dịch vụ: ${Number(visit.order?.totalAmount || 0).toLocaleString('vi-VN')}đ`
-      };
-    }
-
-    // 4. Column SERVICES: waiting, in service, or service done (some tests done, but not all)
-    if (['WAITING_SERVICE', 'IN_SERVICE', 'SERVICE_DONE'].includes(visit.status)) {
-      let label = 'Chờ Làm CLS';
-      let color = 'gold';
-      if (visit.status === 'IN_SERVICE') {
-        label = 'Đang Làm CLS';
-        color = 'magenta';
-      } else if (visit.status === 'SERVICE_DONE') {
-        label = 'Xong CLS Cục Bộ';
-        color = 'cyan';
-      }
-      return {
-        label,
-        color,
-        stage: 'SERVICES',
-        description: 'Đang thực hiện xét nghiệm/siêu âm/chụp chiếu...'
-      };
-    }
-
-    // 5. Column CONCLUSION: all services done, waiting results, waiting conclusion, in conclusion, completed, cancelled
-    if (['ALL_SERVICES_DONE', 'WAITING_RESULTS', 'WAITING_CONCLUSION', 'IN_CONCLUSION', 'COMPLETED', 'CANCELLED'].includes(visit.status)) {
-      let label = 'Chờ Kết Quả';
-      let color = 'blue';
-      if (visit.status === 'ALL_SERVICES_DONE') {
-        label = 'Hoàn Thành CLS';
-        color = 'green';
-      } else if (visit.status === 'WAITING_CONCLUSION') {
-        label = 'Chờ Kết Luận';
-        color = 'orange';
-      } else if (visit.status === 'IN_CONCLUSION') {
-        label = 'Đang Đọc Kết Luận';
-        color = 'purple';
-      } else if (visit.status === 'COMPLETED') {
-        label = 'Hoàn Thành';
-        color = 'success';
-      } else if (visit.status === 'CANCELLED') {
-        label = 'Đã Hủy';
-        color = 'red';
-      }
-      return {
-        label,
-        color,
-        stage: 'CONCLUSION',
-        description: visit.status === 'COMPLETED' ? 'Lượt khám hoàn thành' : 'Đang xử lý kết luận và trả hồ sơ'
-      };
-    }
-
-    // Generic fallback
-    return {
-      label: visit.status,
-      color: 'default',
-      stage: 'CLINICAL',
-      description: 'Lượt khám đang hoạt động'
-    };
+  // Xếp lượt khám vào 1 trong 5 cột theo trạng thái
+  const getStage = (visit) => {
+    const s = visit.status;
+    if (s === 'ADMITTED' || (s === 'WAITING' && !visit.pulse && !visit.bloodPressure)) return 'ADMITTED';
+    if (['WAITING', 'IN_ROOM', 'WAITING_CLINICAL_EXAM', 'IN_CLINICAL_EXAM', 'CLINICAL_EXAM_DONE'].includes(s)) return 'CLINICAL';
+    if (s === 'PENDING_PAYMENT') return 'PAYMENT';
+    if (['WAITING_SERVICE', 'IN_SERVICE', 'SERVICE_DONE'].includes(s)) return 'SERVICES';
+    if (['ALL_SERVICES_DONE', 'WAITING_RESULTS', 'WAITING_CONCLUSION', 'IN_CONCLUSION', 'COMPLETED', 'CANCELLED'].includes(s)) return 'CONCLUSION';
+    return 'CLINICAL';
   };
 
-  // Group visits into 5 Kanban columns
-  const admittedVisits = visits.filter(v => getDetailedStatus(v).stage === 'ADMITTED');
-  const clinicalVisits = visits.filter(v => getDetailedStatus(v).stage === 'CLINICAL');
-  const paymentVisits = visits.filter(v => getDetailedStatus(v).stage === 'PAYMENT');
-  const serviceVisits = visits.filter(v => getDetailedStatus(v).stage === 'SERVICES');
-  const conclusionVisits = visits.filter(v => getDetailedStatus(v).stage === 'CONCLUSION');
+  const visitsByStage = QUEUE_STAGES.reduce((acc, st) => ({ ...acc, [st.key]: [] }), {});
+  visits.forEach((v) => visitsByStage[getStage(v)].push(v));
 
   const getSpecialtyName = (v) => {
     if (!v) return null;
@@ -513,725 +389,332 @@ export default function QueueDashboardPage() {
     return null;
   };
 
+  const canCoordinate = can('canCheckIn');
+
+  const toLocalTime = (dateStr) => {
+    if (!dateStr) return '';
+    const needsZ = typeof dateStr === 'string' && !dateStr.endsWith('Z') && !dateStr.includes('+');
+    return dayjs(needsZ ? `${dateStr}Z` : dateStr).format('HH:mm');
+  };
+
   const renderVisitCard = (visit) => {
-    const detailed = getDetailedStatus(visit);
-    const orderItems = visit.order?.items || [];
-    const totalCount = orderItems.length;
-    const completedCount = orderItems.filter(i => i.status === 'COMPLETED').length;
-    const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-    const getPriorityStyle = (level) => {
-      if (level === 'EMERGENCY') {
-        return { color: '#ef4444', label: 'Cap cuu', bg: '#fef2f2', border: '#fca5a5' };
-      } else if (level === 'PRIORITY') {
-        return { color: '#f59e0b', label: 'Uu tien', bg: '#fffbeb', border: '#fcd34d' };
-      }
-      return { color: '#10b981', label: 'Thuong', bg: '#f0fdf4', border: '#bbf7d0' };
-    };
-    const prio = getPriorityStyle(visit.priorityLevel);
+    const prio = PRIORITY_META[visit.priorityLevel] || PRIORITY_META.REGULAR;
+    const items = visit.order?.items || [];
+    const doneCount = items.filter((i) => i.status === 'COMPLETED').length;
     const isExpanded = expandedVisitId === visit.id;
     const specialtyName = getSpecialtyName(visit);
-
-    const getFormattedTime = (dateStr) => {
-      if (!dateStr) return '';
-      let date = dayjs(dateStr);
-      if (typeof dateStr === 'string' && !dateStr.endsWith('Z') && !dateStr.includes('+')) {
-        date = dayjs(dateStr + 'Z');
-      }
-      return date.format('HH:mm');
-    };
-    const checkInTime = getFormattedTime(visit.createdAt);
-
-    const borderColors = {
-      blue: '#3b82f6',
-      green: '#10b981',
-      success: '#10b981',
-      orange: '#f59e0b',
-      purple: '#8b5cf6',
-      cyan: '#06b6d4',
-      geekblue: '#2f54eb',
-      magenta: '#eb2f96',
-      gold: '#d97706',
-    };
-    const cardBorderColor = borderColors[detailed.color] || '#9ca3af';
+    const vitals = [
+      visit.pulse && `Mạch ${visit.pulse}`,
+      visit.bloodPressure && `HA ${visit.bloodPressure}`,
+      visit.temperature && `${visit.temperature}°C`,
+    ].filter(Boolean);
+    const age = getAge(visit.patient?.dob);
 
     return (
-      <Card
-        key={visit.id}
-        size="small"
-        style={{
-          marginBottom: '10px',
-          borderRadius: '10px',
-          borderLeft: `4px solid ${cardBorderColor}`,
-          boxShadow: isExpanded ? '0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.02)' : '0 2px 4px rgba(0,0,0,0.02)',
-          background: '#fff',
-          border: isExpanded ? '1px solid #0284c7' : '1px solid #edf2f7',
-          width: '100%',
-          transition: 'all 0.2s ease-in-out'
-        }}
-        styles={{ body: { padding: '10px' } }}
-        className="queue-card-hover"
-      >
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          {/* Patient Name, STT and Detail Button */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginBottom: '4px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1, minWidth: 0 }}>
-              <span style={{
-                fontSize: '9px',
-                fontWeight: '700',
-                color: prio.color,
-                backgroundColor: prio.bg,
-                padding: '1px 4px',
-                borderRadius: '3px',
-                border: `1px solid ${prio.border}`,
-                whiteSpace: 'nowrap'
-              }}>
-                STT {visit.queueNumber}
-              </span>
-              <Text strong style={{ fontSize: '13px', color: '#0f172a', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1 }}>
-                {visit.patient?.fullName}
-              </Text>
-            </div>
-            <Tooltip title={isExpanded ? "Thu gọn" : "Xem chi tiết"}>
-              <Button
-                type="text"
-                size="small"
-                icon={<FileTextOutlined />}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setExpandedVisitId(isExpanded ? null : visit.id);
-                }}
-                style={{
-                  color: isExpanded ? '#0284c7' : '#64748b',
-                  padding: '0 4px',
-                  height: '20px',
-                  display: 'flex',
-                  alignItems: 'center'
-                }}
-              />
-            </Tooltip>
-          </div>
+      <div key={visit.id} className={`queue-card${isExpanded ? ' is-expanded' : ''}`}>
+        <div className="queue-card__top">
+          <Tooltip title={prio.label}>
+            <span className="queue-card__num" style={{ background: prio.hex }}>{visit.queueCode || visit.queueNumber}</span>
+          </Tooltip>
+          <span className="queue-card__name" title={visit.patient?.fullName}>{visit.patient?.fullName}</span>
+          <span className="queue-card__time">{toLocalTime(visit.createdAt)}</span>
+        </div>
 
-          {/* Tag, visit code, and reception time */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'nowrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <Tag color={detailed.color} style={{ fontWeight: '600', fontSize: '9px', borderRadius: '3px', textTransform: 'uppercase', border: 'none', padding: '0 4px', margin: 0 }}>
-                {detailed.label}
-              </Tag>
-              <span style={{ fontSize: '9px', color: '#94a3b8', fontStyle: 'italic' }}>
-                #{visit.visitCode?.slice(-4) || ''}
-              </span>
-            </div>
-            <span style={{ fontSize: '10px', color: '#64748b', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-              <ClockCircleOutlined style={{ fontSize: '9px' }} /> {checkInTime}
-            </span>
-          </div>
+        <div className="queue-card__line">
+          <StatusTag status={visit.status} meta={VISIT_STATUS_META} />
+          {specialtyName && <Text type="secondary" className="queue-card__ellipsis">{specialtyName}</Text>}
+        </div>
 
-          {/* Reason, Specialty, Room and Doctor */}
-          <div style={{ fontSize: '11px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '2px', marginBottom: '6px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1 }}>
-                <span style={{ color: '#94a3b8' }}>Ly do:</span> {visit.reason || 'Kham tong quan'}
-              </span>
-              {specialtyName && (
-                <span style={{ fontSize: '9px', color: '#0369a1', fontWeight: 600, background: '#e0f2fe', padding: '0px 4px', borderRadius: '3px', border: '1px solid #bae6fd', whiteSpace: 'nowrap' }}>
-                  {specialtyName}
-                </span>
-              )}
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                <HomeOutlined style={{ color: '#94a3b8', fontSize: '11px' }} />
-                <strong style={{ color: '#334155' }}>{visit.currentRoom?.name || 'Chua dieu phoi'}</strong>
-              </span>
-              {visit.currentDoctor?.fullName && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                  <UserOutlined style={{ color: '#94a3b8', fontSize: '11px' }} />
-                  BS. <strong style={{ color: '#334155' }}>{visit.currentDoctor.nickname || visit.currentDoctor.fullName}</strong>
-                </span>
-              )}
-            </div>
-          </div>
+        <div className="queue-card__ellipsis" title={visit.reason}>{visit.reason || 'Khám tổng quát'}</div>
 
-          {/* Service progress */}
-          {totalCount > 0 && (
-            <div style={{ marginBottom: '6px', background: '#f0f9ff', padding: '4px 6px', borderRadius: '4px', border: '1px solid #e0f2fe' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', fontWeight: '600', color: '#0284c7', marginBottom: '2px' }}>
-                <span>Tien do CLS: {completedCount}/{totalCount} DV</span>
-                <span>{progressPercent}%</span>
-              </div>
-              <Progress percent={progressPercent} size="small" showInfo={false} strokeColor="#0284c7" trailColor="#e0f2fe" strokeWidth={4} style={{ margin: 0 }} />
+        <div className="queue-card__ellipsis">
+          <ApartmentOutlined style={{ color: '#8c8c8c' }} />{' '}
+          <Text strong={!!visit.currentRoom}>{visit.currentRoom?.name || 'Chưa điều phối phòng'}</Text>
+          {visit.currentDoctor && <Text type="secondary"> · BS. {visit.currentDoctor.nickname || visit.currentDoctor.fullName}</Text>}
+        </div>
+
+        {items.length > 0 && (
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
+              <Text type="secondary">Dịch vụ đã làm</Text>
+              <Text type="secondary">{doneCount}/{items.length}</Text>
             </div>
+            <Progress percent={Math.round((doneCount / items.length) * 100)} size="small" showInfo={false} style={{ margin: 0 }} />
+          </div>
+        )}
+
+        {vitals.length > 0 && <div className="queue-card__vitals">{vitals.join(' · ')}</div>}
+
+        {isExpanded && (
+          <dl className="queue-card__details">
+            <dt>Ngày sinh</dt>
+            <dd>{age !== null ? `${formatDate(visit.patient?.dob)} (${age} tuổi)` : EMPTY_TEXT}</dd>
+            <dt>Giới tính</dt>
+            <dd>{GENDER_LABEL[visit.patient?.gender] || EMPTY_TEXT}</dd>
+            <dt>Điện thoại</dt>
+            <dd>{visit.appointment?.phone || visit.patient?.phone || EMPTY_TEXT}</dd>
+            <dt>Mã lượt</dt>
+            <dd>{visit.visitCode}</dd>
+            {visit.appointment && (
+              <>
+                <dt>Lịch hẹn</dt>
+                <dd>
+                  {visit.appointment.startTime?.slice(0, 5)} · {formatDate(visit.appointment.appointmentDate)}
+                  {visit.appointment.service?.name ? ` · ${visit.appointment.service.name}` : ''}
+                </dd>
+                {visit.appointment.notes && (
+                  <>
+                    <dt>Ghi chú</dt>
+                    <dd>{visit.appointment.notes}</dd>
+                  </>
+                )}
+              </>
+            )}
+          </dl>
+        )}
+
+        <div className="queue-card__actions">
+          <Tooltip title={isExpanded ? 'Thu gọn' : 'Xem chi tiết'}>
+            <Button
+              type="text"
+              icon={isExpanded ? <UpOutlined /> : <ProfileOutlined />}
+              onClick={() => setExpandedVisitId(isExpanded ? null : visit.id)}
+              aria-label="Chi tiết"
+            />
+          </Tooltip>
+          <span style={{ flex: 1 }} />
+          {visit.status === 'ALL_SERVICES_DONE' && (
+            <Button icon={<CheckCircleOutlined />} onClick={() => handleConfirmResultsWait(visit.id)}>
+              Chờ kết quả
+            </Button>
           )}
-
-          {/* Vital signs */}
-          {(visit.pulse || visit.bloodPressure || visit.temperature) ? (
-            <div style={{ marginBottom: '6px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-              {visit.pulse && (
-                <span style={{ fontSize: '9px', fontWeight: '500', background: '#fef2f2', color: '#dc2626', padding: '1px 4px', borderRadius: '3px', border: '1px solid #fee2e2' }}>
-                  ❤️ {visit.pulse}
-                </span>
-              )}
-              {visit.bloodPressure && (
-                <span style={{ fontSize: '9px', fontWeight: '500', background: '#f0f9ff', color: '#0284c7', padding: '1px 4px', borderRadius: '3px', border: '1px solid #e0f2fe' }}>
-                  🩸 {visit.bloodPressure}
-                </span>
-              )}
-              {visit.temperature && (
-                <span style={{ fontSize: '9px', fontWeight: '500', background: '#fffbeb', color: '#d97706', padding: '1px 4px', borderRadius: '3px', border: '1px solid #fef3c7' }}>
-                  🌡️ {visit.temperature}°
-                </span>
-              )}
-            </div>
-          ) : null}
-
-          {/* Action buttons */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', paddingTop: '6px', borderTop: '1px solid #f1f5f9' }}>
-            {visit.status === 'ALL_SERVICES_DONE' ? (
-              <Button
-                type="primary"
-                size="small"
-                icon={<CheckCircleOutlined />}
-                onClick={() => handleConfirmResultsWait(visit.id)}
-                style={{ backgroundColor: '#10b981', borderColor: '#10b981', fontSize: '10px', borderRadius: '4px', padding: '0 6px', height: '22px' }}
-              >
-                Cho KQ
+          {canCoordinate && (
+            <>
+              <Tooltip title="Cập nhật sinh hiệu">
+                <Button icon={<HeartOutlined />} onClick={() => handleOpenVitals(visit)} aria-label="Sinh hiệu" />
+              </Tooltip>
+              <Button type="primary" icon={<ArrowRightOutlined />} onClick={() => handleOpenTransfer(visit)}>
+                Điều phối
               </Button>
-            ) : <div />}
-            <div style={{ display: 'flex', gap: '4px' }}>
-              {hasBranchPermission('canCheckIn') && (
-                <>
-                  <Button
-                    size="small"
-                    icon={<HeartOutlined />}
-                    onClick={(e) => { e.stopPropagation(); handleOpenVitals(visit); }}
-                    style={{ color: '#ef4444', borderColor: '#fca5a5', fontSize: '10px', borderRadius: '4px', padding: '0 6px', height: '22px' }}
-                  >
-                    Sinh hiệu
-                  </Button>
-                  <Button
-                    size="small"
-                    type="primary"
-                    ghost
-                    icon={<ArrowRightOutlined />}
-                    onClick={(e) => { e.stopPropagation(); handleOpenTransfer(visit); }}
-                    style={{ color: '#059669', borderColor: '#a7f3d0', fontSize: '10px', borderRadius: '4px', padding: '0 6px', height: '22px' }}
-                  >
-                    Điều phối
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Expanded details below */}
-          {isExpanded && (
-            <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0', display: 'flex', flexDirection: 'column', fontSize: '11px', color: '#334155', gap: '4px' }}>
-              {visit.appointment ? (
-                <>
-                  <div style={{ fontWeight: 700, fontSize: '11px', color: '#0284c7', marginBottom: '2px', textTransform: 'uppercase' }}>
-                    Thông tin đặt lịch gốc
-                  </div>
-                  <div>
-                    <span style={{ color: '#94a3b8' }}>Thời gian:</span> <strong>{visit.appointment.startTime}</strong> ngày <strong>{dayjs(visit.appointment.appointmentDate).format('DD/MM/YYYY')}</strong>
-                  </div>
-                  <div>
-                    <span style={{ color: '#94a3b8' }}>Dịch vụ:</span> <strong>{visit.appointment.service?.name || 'Khám tổng quát'}</strong>
-                  </div>
-                  {specialtyName && (
-                    <div>
-                      <span style={{ color: '#94a3b8' }}>Chuyên khoa:</span> <strong style={{ color: '#0369a1' }}>{specialtyName}</strong>
-                    </div>
-                  )}
-                  <div>
-                    <span style={{ color: '#94a3b8' }}>Bác sĩ:</span> <strong>{visit.appointment.doctor?.fullName || 'Bác sĩ bất kỳ'}</strong>
-                  </div>
-                  <div>
-                    <span style={{ color: '#94a3b8' }}>Liên hệ:</span> <strong>{visit.appointment.phone || visit.patient?.phone || 'N/A'}</strong>
-                  </div>
-                  <div style={{ background: '#f8fafc', padding: '4px 6px', borderRadius: '4px', border: '1px solid #f1f5f9', marginTop: '2px' }}>
-                    <div style={{ fontWeight: 600, color: '#64748b', fontSize: '9px' }}>GHI CHÚ / TRIỆU CHỨNG:</div>
-                    <div style={{ fontStyle: 'italic', color: '#475569' }}>{visit.appointment.notes || 'Không có ghi chú.'}</div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div style={{ fontWeight: 700, fontSize: '11px', color: '#0284c7', marginBottom: '2px', textTransform: 'uppercase' }}>
-                    Thông tin hành chính
-                  </div>
-                  <div>
-                    <span style={{ color: '#94a3b8' }}>Ngày sinh:</span> <strong>{visit.patient?.dob && visit.patient.dob !== '1900-01-01' ? dayjs(visit.patient.dob).format('DD/MM/YYYY') : 'Chưa cập nhật'}</strong>
-                  </div>
-                  <div>
-                    <span style={{ color: '#94a3b8' }}>Giới tính:</span> <strong>{visit.patient?.gender === 'MALE' ? 'Nam' : visit.patient?.gender === 'FEMALE' ? 'Nữ' : 'Khác'}</strong>
-                  </div>
-                  <div>
-                    <span style={{ color: '#94a3b8' }}>Điện thoại:</span> <strong>{visit.patient?.phone || 'N/A'}</strong>
-                  </div>
-                  <div>
-                    <span style={{ color: '#94a3b8' }}>Địa chỉ:</span> <strong>{visit.patient?.address || 'N/A'}</strong>
-                  </div>
-                  {specialtyName && (
-                    <div>
-                      <span style={{ color: '#94a3b8' }}>Chuyên khoa khám:</span> <strong style={{ color: '#0369a1' }}>{specialtyName}</strong>
-                    </div>
-                  )}
-                  {visit.patient?.cccd && (
-                    <div>
-                      <span style={{ color: '#94a3b8' }}>CCCD/HC:</span> <strong>{visit.patient.cccd}</strong>
-                    </div>
-                  )}
-                  <div style={{ background: '#f8fafc', padding: '4px 6px', borderRadius: '4px', border: '1px solid #f1f5f9', marginTop: '2px' }}>
-                    <div style={{ fontWeight: 600, color: '#64748b', fontSize: '9px' }}>LÝ DO ĐÓN TIẾP:</div>
-                    <div style={{ fontStyle: 'italic', color: '#475569' }}>{visit.reason || 'Khám sức khỏe tổng quát.'}</div>
-                  </div>
-                </>
-              )}
-            </div>
+            </>
           )}
         </div>
-      </Card>
+      </div>
     );
   };
 
+  const orderItems = selectedVisit?.order?.items || [];
+  const unpaidCount = orderItems.filter((i) => !i.isPaid).length;
+  const selectedRoom = rooms.find((r) => r.id === selectedRoomId);
+
   return (
-    <div style={{ padding: '12px 16px', background: '#f8fafc', minHeight: 'calc(100vh - 48px)' }}>
-      <style>{`
-        .queue-card-hover {
-          transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    <PageContainer>
+      <PageHeader
+        icon={<ApartmentOutlined />}
+        title="Điều phối & hàng đợi"
+        description={`Hôm nay có ${visits.length} lượt khám. Bảng tự làm mới mỗi ${QUEUE_REFRESH_MS / 1000} giây.`}
+        extra={
+          <Space size={8}>
+            {lastUpdated && <Text type="secondary" style={{ fontSize: 12 }}>Cập nhật {lastUpdated.format('HH:mm:ss')}</Text>}
+            <Button icon={<SyncOutlined spin={loading} />} onClick={fetchVisits}>
+              Làm mới
+            </Button>
+          </Space>
         }
-        .queue-card-hover:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 6px 10px rgba(0,0,0,0.05) !important;
-          border-color: #cbd5e1 !important;
-        }
-      `}</style>
+      />
 
-      {/* Page Header */}
-      <div style={{ width: '100%', maxWidth: '100%', margin: '0 auto 16px auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-        <div>
-          <Title level={3} style={{ margin: 0, fontWeight: 'bold', color: '#0f172a' }}>
-            <CompassOutlined style={{ marginRight: 8, color: '#059669' }} />
-            Bang dieu phoi hang doi kham benh (Queue Dashboard)
-          </Title>
-          <Paragraph type="secondary" style={{ margin: '4px 0 0 0', color: '#64748b' }}>
-            Bieu do kanban 5 cot dieu phoi luot kham: Don tiep &rarr; Kham lam sang &rarr; Thanh toan &rarr; Lam CLS &rarr; Ket luan.
-          </Paragraph>
-        </div>
-        <Button
-          type="primary"
-          icon={<SyncOutlined spin={loading} />}
-          onClick={fetchVisits}
-          style={{ backgroundColor: '#059669', borderColor: '#059669', borderRadius: 8, fontWeight: 'bold', height: '36px', boxShadow: '0 4px 6px -1px rgba(5, 150, 105, 0.2)' }}
-        >
-          Lam moi bang
-        </Button>
+      <div className="queue-board">
+        {QUEUE_STAGES.map((stage) => {
+          const list = visitsByStage[stage.key];
+          return (
+            <section key={stage.key} className="queue-col">
+              <header className="queue-col__head">
+                <span className="queue-col__dot" style={{ background: stage.color }} />
+                <span className="queue-col__title">{stage.title}</span>
+                <span className="queue-col__count">{list.length}</span>
+              </header>
+              <div className="queue-col__body">
+                {list.length === 0 ? <div className="queue-col__empty">Không có bệnh nhân</div> : list.map(renderVisitCard)}
+              </div>
+            </section>
+          );
+        })}
       </div>
 
-      {/* Kanban Layout - 5 Columns */}
-      <div style={{ display: 'flex', gap: '10px', width: '100%', maxWidth: '100%', margin: '0 auto', alignItems: 'stretch' }}>
-        {/* Column 1: Reception & Vitals */}
-        <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0px', minWidth: 0 }}>
-          <div style={{ background: '#f8fafc', borderRadius: '12px', padding: '10px', display: 'flex', flexDirection: 'column', flex: 1, boxShadow: '0 4px 20px rgba(0,0,0,0.02)', border: '1px solid #e2e8f0', borderTop: '4px solid #64748b', minWidth: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px' }}>
-              <Text strong style={{ fontSize: '11px', color: '#475569', letterSpacing: '0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>1. DON TIEP & SINH HIEU</Text>
-              <Badge count={admittedVisits.length} style={{ backgroundColor: '#64748b', fontWeight: 'bold', fontSize: '10px' }} />
-            </div>
-            <div style={{ flex: 1, overflowY: 'auto', maxHeight: '720px', paddingRight: '2px' }}>
-              {admittedVisits.length === 0 ? (
-                <div style={{ textAlign: 'center', color: '#94a3b8', padding: '30px 0', fontSize: '11px', background: 'rgba(241, 245, 249, 0.5)', borderRadius: '6px', border: '1px dashed #cbd5e1' }}>Trong</div>
-              ) : (
-                admittedVisits.map(renderVisitCard)
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Column 2: Clinical Consultation */}
-        <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0px', minWidth: 0 }}>
-          <div style={{ background: '#f0f9ff', borderRadius: '12px', padding: '10px', display: 'flex', flexDirection: 'column', flex: 1, boxShadow: '0 4px 20px rgba(0,0,0,0.02)', border: '1px solid #e0f2fe', borderTop: '4px solid #0284c7', minWidth: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', borderBottom: '1px solid #e0f2fe', paddingBottom: '6px' }}>
-              <Text strong style={{ fontSize: '11px', color: '#0369a1', letterSpacing: '0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>2. KHAM LAM SANG</Text>
-              <Badge count={clinicalVisits.length} style={{ backgroundColor: '#0284c7', fontWeight: 'bold', fontSize: '10px' }} />
-            </div>
-            <div style={{ flex: 1, overflowY: 'auto', maxHeight: '720px', paddingRight: '2px' }}>
-              {clinicalVisits.length === 0 ? (
-                <div style={{ textAlign: 'center', color: '#94a3b8', padding: '30px 0', fontSize: '11px', background: 'rgba(224, 242, 254, 0.5)', borderRadius: '6px', border: '1px dashed #bae6fd' }}>Trong</div>
-              ) : (
-                clinicalVisits.map(renderVisitCard)
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Column 3: Billing & Payment */}
-        <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0px', minWidth: 0 }}>
-          <div style={{ background: '#fffbeb', borderRadius: '12px', padding: '10px', display: 'flex', flexDirection: 'column', flex: 1, boxShadow: '0 4px 20px rgba(0,0,0,0.02)', border: '1px solid #fef3c7', borderTop: '4px solid #d97706', minWidth: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', borderBottom: '1px solid #fef3c7', paddingBottom: '6px' }}>
-              <Text strong style={{ fontSize: '11px', color: '#b45309', letterSpacing: '0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>3. THU NGAN & THANH TOAN</Text>
-              <Badge count={paymentVisits.length} style={{ backgroundColor: '#d97706', fontWeight: 'bold', fontSize: '10px' }} />
-            </div>
-            <div style={{ flex: 1, overflowY: 'auto', maxHeight: '720px', paddingRight: '2px' }}>
-              {paymentVisits.length === 0 ? (
-                <div style={{ textAlign: 'center', color: '#94a3b8', padding: '30px 0', fontSize: '11px', background: 'rgba(254, 243, 199, 0.5)', borderRadius: '6px', border: '1px dashed #fde68a' }}>Trong</div>
-              ) : (
-                paymentVisits.map(renderVisitCard)
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Column 4: Lab Services */}
-        <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0px', minWidth: 0 }}>
-          <div style={{ background: '#fdf2f8', borderRadius: '12px', padding: '10px', display: 'flex', flexDirection: 'column', flex: 1, boxShadow: '0 4px 20px rgba(0,0,0,0.02)', border: '1px solid #fbcfe8', borderTop: '4px solid #db2777', minWidth: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', borderBottom: '1px solid #fbcfe8', paddingBottom: '6px' }}>
-              <Text strong style={{ fontSize: '11px', color: '#be185d', letterSpacing: '0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>4. THUC HIEN CAN LAM SANG</Text>
-              <Badge count={serviceVisits.length} style={{ backgroundColor: '#db2777', fontWeight: 'bold', fontSize: '10px' }} />
-            </div>
-            <div style={{ flex: 1, overflowY: 'auto', maxHeight: '720px', paddingRight: '2px' }}>
-              {serviceVisits.length === 0 ? (
-                <div style={{ textAlign: 'center', color: '#94a3b8', padding: '30px 0', fontSize: '11px', background: 'rgba(253, 242, 248, 0.5)', borderRadius: '6px', border: '1px dashed #fbcfe8' }}>Trong</div>
-              ) : (
-                serviceVisits.map(renderVisitCard)
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Column 5: Results Wait & Conclusion */}
-        <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0px', minWidth: 0 }}>
-          <div style={{ background: '#f0fdf4', borderRadius: '12px', padding: '10px', display: 'flex', flexDirection: 'column', flex: 1, boxShadow: '0 4px 20px rgba(0,0,0,0.02)', border: '1px solid #bbf7d0', borderTop: '4px solid #16a34a', minWidth: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', borderBottom: '1px solid #bbf7d0', paddingBottom: '6px' }}>
-              <Text strong style={{ fontSize: '11px', color: '#15803d', letterSpacing: '0.3px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>5. KET QUA & KET LUAN</Text>
-              <Badge count={conclusionVisits.length} style={{ backgroundColor: '#16a34a', fontWeight: 'bold', fontSize: '10px' }} />
-            </div>
-            <div style={{ flex: 1, overflowY: 'auto', maxHeight: '720px', paddingRight: '2px' }}>
-              {conclusionVisits.length === 0 ? (
-                <div style={{ textAlign: 'center', color: '#94a3b8', padding: '30px 0', fontSize: '11px', background: 'rgba(240, 253, 244, 0.5)', borderRadius: '6px', border: '1px dashed #bbf7d0' }}>Trong</div>
-              ) : (
-                conclusionVisits.map(renderVisitCard)
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Transfer Room Modal */}
       <Modal
-        title="Điều phối Phân phòng & Bác sĩ thực hiện"
+        title={selectedVisit ? `Điều phối · ${selectedVisit.patient?.fullName}` : 'Điều phối'}
         open={transferVisible}
         onCancel={() => setTransferVisible(false)}
         onOk={handleSaveTransfer}
         confirmLoading={saving}
         okText="Xác nhận điều phối"
         cancelText="Đóng"
-        width={640}
-        className="queue-modal"
+        width={620}
+        destroyOnHidden
       >
         {selectedVisit && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-            <div className="transfer-patient-banner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>Bệnh nhân: <strong>{selectedVisit.patient?.fullName?.toUpperCase()}</strong> (Mã LK: {selectedVisit.visitCode})</span>
-              <Button 
-                size="small" 
-                type="primary" 
-                ghost
-                icon={<FileTextOutlined />} 
-                onClick={() => setModalDetailsVisible(!modalDetailsVisible)}
-                style={{ fontSize: '11px', height: '24px', padding: '0 8px', borderRadius: '4px', borderColor: '#059669', color: '#059669' }}
-              >
-                {modalDetailsVisible ? "Ẩn chi tiết" : "Xem chi tiết"}
-              </Button>
-            </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Mã lượt {selectedVisit.visitCode} · {selectedVisit.reason || 'Khám tổng quát'}
+              {getSpecialtyName(selectedVisit) ? ` · ${getSpecialtyName(selectedVisit)}` : ''}
+            </Text>
 
-            {/* Collapsible Details Panel */}
-            {modalDetailsVisible && (() => {
-              const modalSpecialtyName = getSpecialtyName(selectedVisit);
-              return (
-                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '14px 16px', fontSize: '12px', color: '#334155' }}>
-                  {selectedVisit.appointment ? (
-                    <Row gutter={16}>
-                      <Col span={12}>
-                        <div style={{ fontWeight: 700, color: '#0284c7', marginBottom: '6px', textTransform: 'uppercase', fontSize: '11px' }}>Thông tin đặt lịch gốc</div>
-                        <div style={{ marginBottom: '4px' }}>• <strong>Thời gian đặt:</strong> {selectedVisit.appointment.startTime} ngày {dayjs(selectedVisit.appointment.appointmentDate).format('DD/MM/YYYY')}</div>
-                        <div style={{ marginBottom: '4px' }}>• <strong>Dịch vụ khám:</strong> {selectedVisit.appointment.service?.name || 'Khám tổng quát'}</div>
-                        {modalSpecialtyName && <div style={{ marginBottom: '4px' }}>• <strong>Chuyên khoa:</strong> <span style={{ color: '#0369a1', fontWeight: 600 }}>{modalSpecialtyName}</span></div>}
-                      </Col>
-                      <Col span={12}>
-                        <div style={{ fontWeight: 700, color: '#64748b', marginBottom: '6px', textTransform: 'uppercase', fontSize: '11px' }}>Liên hệ & Chỉ định</div>
-                        <div style={{ marginBottom: '4px' }}>• <strong>Bác sĩ yêu cầu:</strong> {selectedVisit.appointment.doctor?.fullName || 'Bác sĩ bất kỳ'}</div>
-                        <div style={{ marginBottom: '4px' }}>• <strong>Điện thoại:</strong> {selectedVisit.appointment.phone || selectedVisit.patient?.phone || 'N/A'}</div>
-                      </Col>
-                      {selectedVisit.appointment.notes && (
-                        <Col span={24} style={{ marginTop: '8px' }}>
-                          <div style={{ background: '#fff', padding: '6px 10px', borderRadius: '4px', border: '1px solid #f1f5f9', fontStyle: 'italic' }}>
-                            <strong>Triệu chứng/Ghi chú:</strong> {selectedVisit.appointment.notes}
-                          </div>
-                        </Col>
-                      )}
-                    </Row>
-                  ) : (
-                    <Row gutter={16}>
-                      <Col span={12}>
-                        <div style={{ fontWeight: 700, color: '#0284c7', marginBottom: '6px', textTransform: 'uppercase', fontSize: '11px' }}>Thông tin hành chính</div>
-                        <div style={{ marginBottom: '4px' }}>• <strong>Ngày sinh:</strong> {selectedVisit.patient?.dob && selectedVisit.patient.dob !== '1900-01-01' ? dayjs(selectedVisit.patient.dob).format('DD/MM/YYYY') : 'Chưa cập nhật'}</div>
-                        <div style={{ marginBottom: '4px' }}>• <strong>Giới tính:</strong> {selectedVisit.patient?.gender === 'MALE' ? 'Nam' : selectedVisit.patient?.gender === 'FEMALE' ? 'Nữ' : 'Khác'}</div>
-                        {modalSpecialtyName && <div style={{ marginBottom: '4px' }}>• <strong>Chuyên khoa khám:</strong> <span style={{ color: '#0369a1', fontWeight: 600 }}>{modalSpecialtyName}</span></div>}
-                      </Col>
-                      <Col span={12}>
-                        <div style={{ fontWeight: 700, color: '#64748b', marginBottom: '6px', textTransform: 'uppercase', fontSize: '11px' }}>Thông tin tiếp nhận</div>
-                        <div style={{ marginBottom: '4px' }}>• <strong>Điện thoại:</strong> {selectedVisit.patient?.phone || 'N/A'}</div>
-                        <div style={{ marginBottom: '4px' }}>• <strong>Địa chỉ:</strong> {selectedVisit.patient?.address || 'N/A'}</div>
-                      </Col>
-                      {selectedVisit.reason && (
-                        <Col span={24} style={{ marginTop: '8px' }}>
-                          <div style={{ background: '#fff', padding: '6px 10px', borderRadius: '4px', border: '1px solid #f1f5f9', fontStyle: 'italic' }}>
-                            <strong>Lý lý tiếp nhận:</strong> {selectedVisit.reason}
-                          </div>
-                        </Col>
-                      )}
-                    </Row>
-                  )}
-                </div>
-              );
-            })()}
-
-            <div style={{ background: '#fff', border: '1px solid #edf2f7', padding: '16px', borderRadius: '8px', fontSize: '13px', marginBottom: '4px' }}>
-              <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '14px' }}>
-                <span>Dịch vụ chỉ định & Trạng thái</span>
-                {selectedVisit.order ? (() => {
-                  const items = selectedVisit.order.items || [];
-                  const paidCount = items.filter(i => i.isPaid).length;
-                  const totalCount = items.length;
-                  const allPaid = totalCount > 0 && paidCount === totalCount;
-                  const partialPaid = paidCount > 0 && paidCount < totalCount;
-
-                  const completedCount = items.filter(i => i.status === 'COMPLETED').length;
-                  const allCompleted = totalCount > 0 && completedCount === totalCount;
-                  const partialCompleted = completedCount > 0 && completedCount < totalCount;
-                  return (
-                    <Space size={4}>
-                      <Tag
-                        color={allPaid ? 'green' : paidCount > 0 ? 'blue' : 'orange'}
-                        style={{ margin: 0, fontSize: '10px' }}
-                      >
-                        {allPaid ? 'ĐÃ THANH TOÁN' : `ĐÃ TT ${paidCount}/${totalCount}`}
-                      </Tag>
-                      <Tag
-                        color={allCompleted ? 'green' : partialCompleted ? 'blue' : 'orange'}
-                        style={{ margin: 0, fontSize: '10px' }}
-                      >
-                        {allCompleted ? 'ĐÃ XONG TOÀN BỘ' : `ĐÃ XONG ${completedCount}/${totalCount}`}
-                      </Tag>
-                    </Space>
-                  );
-                })() : (
-                  <Tag color="red" style={{ margin: 0, fontSize: '10px' }}>CHƯA CÓ HÓA ĐƠN</Tag>
-                )}
+            <div className="queue-services">
+              <div className="queue-services__row">
+                <span>Dịch vụ chỉ định ({orderItems.length})</span>
+                <span>Thanh toán</span>
+                <span>Thực hiện</span>
               </div>
-
-              {selectedVisit.order && selectedVisit.order.items?.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px 110px', gap: 10, padding: '0 8px', color: '#64748b', fontWeight: 600, fontSize: 12 }}>
-                    <span>Dịch vụ chỉ định</span>
-                    <span>Thanh toán</span>
-                    <span>Thực hiện</span>
-                  </div>
-                  {selectedVisit.order.items.map((item, idx) => (
-                    <div key={item.id || idx} style={{ display: 'grid', gridTemplateColumns: '1fr 90px 110px', gap: 10, alignItems: 'center', background: '#f8fafc', padding: '8px 12px', borderRadius: 6 }}>
-                      <span style={{ fontWeight: 600, color: '#0f172a', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13 }} title={item.service?.name}>{item.service?.name}</span>
-                      <span>{getPaymentStatusTag(item)}</span>
-                      <span>{getExecutionStatusTag(item)}</span>
-                    </div>
-                  ))}
-                </div>
+              {orderItems.length === 0 ? (
+                <div className="queue-services__row" style={{ display: 'block', color: '#8c8c8c' }}>Chưa có dịch vụ nào được chỉ định.</div>
               ) : (
-                <div style={{ color: '#8c8c8c', fontStyle: 'italic', textAlign: 'center', padding: '12px 0' }}>
-                  Chưa có dịch vụ chỉ định nào.
-                </div>
-              )}
-
-              {selectedVisit.order && selectedVisit.order.items?.some(i => !i.isPaid) && (
-                <div style={{ marginTop: 12, padding: '10px 12px', background: '#fff2e6', border: '1px solid #ffd8bf', borderRadius: 6, color: '#d46b08', fontSize: '11px', lineHeight: '1.4' }}>
-                  ⚠️ <strong>Cảnh báo:</strong> Có dịch vụ chưa thanh toán. Vui lòng hướng dẫn bệnh nhân qua quầy thu ngân thanh toán trước khi điều phối vào phòng thực hiện CLS!
-                </div>
-              )}
-
-              {/* Quick Add Service Form */}
-              {selectedVisit.order && (
-                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed #e2e8f0' }}>
-                  {!showAddServiceForm ? (
-                    <Button
-                      type="dashed"
-                      size="small"
-                      icon={<PlusOutlined />}
-                      onClick={() => setShowAddServiceForm(true)}
-                      style={{ width: '100%', fontSize: '11px' }}
-                    >
-                      Thêm chỉ định dịch vụ khám/CLS nhanh
-                    </Button>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <div style={{ fontSize: '11px', fontWeight: 600, color: '#4a5568' }}>Thêm dịch vụ chỉ định nhanh:</div>
-                      <Row gutter={8}>
-                        <Col span={12}>
-                          <Select
-                            placeholder="Chọn chuyên khoa"
-                            size="small"
-                            value={quickSpecialtyId}
-                            onChange={handleQuickSpecialtyChange}
-                            style={{ width: '100%', fontSize: '11px' }}
-                          >
-                            {specialties.map(spec => (
-                              <Option key={spec.id} value={spec.id}>{spec.name}</Option>
-                            ))}
-                          </Select>
-                        </Col>
-                        <Col span={12}>
-                          <Select
-                            placeholder="Chọn dịch vụ"
-                            size="small"
-                            value={quickServiceId}
-                            onChange={setQuickServiceId}
-                            disabled={!quickSpecialtyId}
-                            style={{ width: '100%', fontSize: '11px' }}
-                          >
-                            {filteredServices.map(svc => (
-                              <Option key={svc.id} value={svc.id}>{svc.name}</Option>
-                            ))}
-                          </Select>
-                        </Col>
-                      </Row>
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-                        <Button size="small" style={{ fontSize: '11px' }} onClick={() => {
-                          setShowAddServiceForm(false);
-                          setQuickServiceId(undefined);
-                          setQuickSpecialtyId(undefined);
-                        }}>
-                          Hủy
-                        </Button>
-                        <Button
-                          type="primary"
-                          size="small"
-                          loading={addingService}
-                          onClick={handleQuickAddService}
-                          style={{ backgroundColor: '#059669', borderColor: '#059669', fontSize: '11px' }}
-                        >
-                          Thêm chỉ định
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                orderItems.map((item, idx) => (
+                  <div key={item.id || idx} className="queue-services__row">
+                    <span className="queue-card__ellipsis" title={item.service?.name}>{item.service?.name}</span>
+                    <span><StatusTag status={String(!!item.isPaid)} meta={PAID_META} /></span>
+                    <span><StatusTag status={item.status} meta={ORDER_ITEM_STATUS_META} /></span>
+                  </div>
+                ))
               )}
             </div>
+
+            {unpaidCount > 0 && (
+              <Alert
+                type="warning"
+                showIcon
+                title={`Còn ${unpaidCount} dịch vụ chưa thanh toán (${formatCurrency(selectedVisit.order?.totalAmount)} tổng phiếu). Hướng dẫn bệnh nhân qua quầy thu ngân trước khi vào phòng cận lâm sàng.`}
+              />
+            )}
+
+            {selectedVisit.order && (
+              showAddServiceForm ? (
+                <Space.Compact style={{ width: '100%' }}>
+                  <Select
+                    placeholder="Chuyên khoa"
+                    value={quickSpecialtyId}
+                    onChange={handleQuickSpecialtyChange}
+                    style={{ width: '38%' }}
+                    showSearch
+                    optionFilterProp="label"
+                    options={specialties.map((sp) => ({ value: sp.id, label: sp.name }))}
+                  />
+                  <Select
+                    placeholder="Dịch vụ"
+                    value={quickServiceId}
+                    onChange={setQuickServiceId}
+                    disabled={!quickSpecialtyId}
+                    style={{ flex: 1 }}
+                    showSearch
+                    optionFilterProp="label"
+                    options={filteredServices.map((sv) => ({ value: sv.id, label: sv.name }))}
+                  />
+                  <Button type="primary" loading={addingService} onClick={handleQuickAddService}>Thêm</Button>
+                  <Button
+                    onClick={() => {
+                      setShowAddServiceForm(false);
+                      setQuickServiceId(undefined);
+                      setQuickSpecialtyId(undefined);
+                    }}
+                  >
+                    Hủy
+                  </Button>
+                </Space.Compact>
+              ) : (
+                <Button type="dashed" icon={<PlusOutlined />} onClick={() => setShowAddServiceForm(true)} block>
+                  Thêm chỉ định dịch vụ
+                </Button>
+              )
+            )}
           </div>
         )}
-        <Form form={formTransfer} layout="vertical" size="small">
-          <Form.Item
-            name="roomId"
-            label="Phòng khám / Bộ phận cận lâm sàng đích:"
-            rules={[{ required: true, message: 'Vui lòng chọn phòng điều phối đến' }]}
-          >
-            <Select
-              placeholder="Chọn phòng khám"
-              onChange={(val) => {
-                setSelectedRoomId(val);
-                formTransfer.setFieldsValue({ doctorId: undefined });
-                fetchDoctorsForRoom(val);
-              }}
-            >
-              {rooms.map((r) => (
-                <Option key={r.id} value={r.id}>{r.name} ({r.type === 'CLINIC' ? 'Phòng khám' : 'Cận lâm sàng'})</Option>
-              ))}
-            </Select>
-          </Form.Item>
 
-          <Form.Item
-            name="doctorId"
-            label="Bác sĩ nhận điều phối:"
-          >
-            <Select
-              placeholder={
-                !selectedRoomId
-                  ? "Vui lòng chọn phòng khám trước"
-                  : (roomDoctors.length === 0 && !loadingRoomDoctors
-                    ? "Không có bác sĩ trực tại phòng này"
-                    : "Bác sĩ nhận bệnh (Không bắt buộc)")
-              }
-              allowClear
-              disabled={!selectedRoomId}
-              loading={loadingRoomDoctors}
-            >
-              {roomDoctors.map((d) => (
-                <Option key={d.id} value={d.id}>{d.fullName} ({d.nickname || 'Không có biệt danh'})</Option>
-              ))}
-            </Select>
-          </Form.Item>
-
+        <Form form={formTransfer} layout="vertical">
+          <Row gutter={8}>
+            <Col xs={24} sm={12}>
+              <Form.Item name="roomId" label="Phòng đến" rules={[{ required: true, message: 'Chọn phòng' }]}>
+                <Select
+                  placeholder="Chọn phòng khám hoặc phòng CLS"
+                  showSearch
+                  optionFilterProp="label"
+                  onChange={(val) => {
+                    setSelectedRoomId(val);
+                    formTransfer.setFieldsValue({ doctorId: undefined });
+                    fetchDoctorsForRoom(val);
+                  }}
+                  options={[
+                    { label: 'Phòng khám', options: rooms.filter((r) => r.type === 'CLINIC').map((r) => ({ value: r.id, label: r.name })) },
+                    { label: 'Cận lâm sàng', options: rooms.filter((r) => r.type !== 'CLINIC').map((r) => ({ value: r.id, label: r.name })) },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="doctorId"
+                label="Bác sĩ nhận"
+                extra={selectedRoomId && !loadingRoomDoctors && roomDoctors.length === 0 ? 'Phòng này chưa có bác sĩ điểm danh trực.' : undefined}
+              >
+                <Select
+                  placeholder={selectedRoomId ? 'Không bắt buộc' : 'Chọn phòng trước'}
+                  allowClear
+                  disabled={!selectedRoomId}
+                  loading={loadingRoomDoctors}
+                  options={roomDoctors.map((d) => ({ value: d.id, label: d.nickname ? `${d.fullName} (${d.nickname})` : d.fullName }))}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
           <Form.Item
             name="status"
-            label="Trạng thái hàng đợi:"
-            rules={[{ required: true, message: 'Vui lòng chọn trạng thái hàng đợi' }]}
+            label={selectedRoom ? `Trạng thái tại ${selectedRoom.name}` : 'Trạng thái'}
+            rules={[{ required: true, message: 'Chọn trạng thái' }]}
           >
-            <Select>
-              <Option value="WAITING">Chờ khám / Chờ dịch vụ (Waiting)</Option>
-              <Option value="IN_ROOM">Đang khám / Đang thực hiện (In Room)</Option>
-              <Option value="COMPLETED">Đã xong ca (Completed)</Option>
-            </Select>
+            <Segmented block options={TRANSFER_STATES} />
           </Form.Item>
         </Form>
       </Modal>
 
-      {/* Vital Signs Modal */}
       <Modal
-        title="Cập nhật chỉ số sinh hiệu"
+        title={selectedVisit ? `Sinh hiệu · ${selectedVisit.patient?.fullName}` : 'Sinh hiệu'}
         open={vitalsVisible}
         onCancel={() => setVitalsVisible(false)}
         onOk={handleSaveVitals}
         confirmLoading={saving}
-        okButtonProps={{ className: 'btn-save-vitals' }}
         okText="Lưu sinh hiệu"
         cancelText="Đóng"
-        width={580}
-        className="queue-modal"
+        width={480}
+        destroyOnHidden
       >
-        {selectedVisit && (
-          <div className="vitals-patient-banner">
-            Bệnh nhân: <strong>{selectedVisit.patient?.fullName?.toUpperCase()}</strong> (Mã LK: {selectedVisit.visitCode})
-          </div>
-        )}
-        <Form form={formVitals} layout="vertical" size="small">
-          <Row gutter={12}>
+        <Form form={formVitals} layout="vertical">
+          <Row gutter={8}>
+            <Col span={8}>
+              <Form.Item name="pulse" label="Mạch (lần/phút)">
+                <InputNumber style={{ width: '100%' }} placeholder="80" min={30} max={250} autoFocus />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="bloodPressure" label="Huyết áp (mmHg)">
+                <Input placeholder="120/80" />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="temperature" label="Nhiệt độ (°C)">
+                <InputNumber style={{ width: '100%' }} placeholder="36.5" min={34} max={43} step={0.1} />
+              </Form.Item>
+            </Col>
             <Col span={12}>
-              <Form.Item name="pulse" label="Mạch (nhịp/phút):">
-                <InputNumber style={{ width: '100%' }} placeholder="bpm" min={30} max={250} />
+              <Form.Item name="weight" label="Cân nặng (kg)">
+                <InputNumber style={{ width: '100%' }} placeholder="62.5" min={1} max={300} step={0.1} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="bloodPressure" label="Huyết áp (mmHg):">
-                <Input placeholder="Ví dụ: 120/80" />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={12}>
-            <Col span={8}>
-              <Form.Item name="temperature" label="Nhiệt độ (°C):">
-                <InputNumber style={{ width: '100%' }} placeholder="°C" min={34} max={43} step={0.1} />
-              </Form.Item>
-            </Col>
-            <Col span={8}>
-              <Form.Item name="weight" label="Cân nặng (kg):">
-                <InputNumber style={{ width: '100%' }} placeholder="kg" min={1} max={300} step={0.1} />
-              </Form.Item>
-            </Col>
-            <Col span={8}>
-              <Form.Item name="height" label="Chiều cao (cm):">
-                <InputNumber style={{ width: '100%' }} placeholder="cm" min={30} max={250} step={0.5} />
+              <Form.Item name="height" label="Chiều cao (cm)">
+                <InputNumber style={{ width: '100%' }} placeholder="165" min={30} max={250} step={0.5} />
               </Form.Item>
             </Col>
           </Row>
         </Form>
       </Modal>
-    </div>
+    </PageContainer>
   );
 }

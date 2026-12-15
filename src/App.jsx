@@ -15,8 +15,14 @@ import {
   ShoppingCartOutlined,
   ClockCircleOutlined,
   HistoryOutlined,
+  TeamOutlined,
+  DownOutlined,
+  ApartmentOutlined,
 } from '@ant-design/icons';
 import LoginPage from './modules/auth/pages/LoginPage';
+import BrandLogo from './components/Brand/BrandLogo';
+import { appTheme, UI_LAYOUT } from './theme/theme';
+import viVN from 'antd/locale/vi_VN';
 import OrgManagementPage from './modules/org/pages/OrgManagementPage';
 import MedicalCatalogPage from './modules/medical/pages/MedicalCatalogPage';
 import UserManagementPage from './modules/auth/pages/UserManagementPage';
@@ -29,7 +35,8 @@ import QueueDashboardPage from './modules/reception/pages/QueueDashboardPage';
 import OrderManagementPage from './modules/billing/pages/OrderManagementPage';
 import CashierPage from './modules/billing/pages/CashierPage';
 import AuditLogsPage from './modules/auth/pages/AuditLogsPage';
-import { orgService } from './services/orgService';
+import { clearCurrentUserCache } from './hooks/usePermissions';
+import { orgService, BRANCHES_UPDATED_EVENT } from './services/orgService';
 import { authAdminService } from './services/authAdminService';
 import './App.css';
 
@@ -50,12 +57,27 @@ function AdminLayout() {
   useEffect(() => {
     const fetchBranchesAndUser = async () => {
       try {
-        const [list, user] = await Promise.all([
+        let [list, user] = await Promise.all([
           orgService.getBranches(),
           authAdminService.getCurrentUser()
         ]);
-        setBranches(list);
+        // Chỉ cho chọn chi nhánh đang hoạt động
+        let activeList = list.filter((b) => b.isActive !== false);
+
+        // Nhân viên (không phải quản trị) chỉ thấy các chi nhánh mình được cấp quyền
+        const isSuper = user?.roleName === 'SUPER_ADMIN' || user?.roleName === 'ADMIN' || user?.username === 'admin';
+        if (!isSuper) {
+          const permittedIds = new Set(
+            (user?.scopedPermissions || [])
+              .filter((p) => Object.keys(p).some((k) => k.startsWith('can') && p[k] === true))
+              .map((p) => p.branchId)
+          );
+          if (permittedIds.size > 0) activeList = activeList.filter((b) => permittedIds.has(b.id));
+        }
+
+        setBranches(activeList);
         setCurrentUser(user);
+        list = activeList;
 
         if (list.length > 0) {
           const currentStored = localStorage.getItem('activeBranchId');
@@ -75,6 +97,8 @@ function AdminLayout() {
       }
     };
     fetchBranchesAndUser();
+    window.addEventListener(BRANCHES_UPDATED_EVENT, fetchBranchesAndUser);
+    return () => window.removeEventListener(BRANCHES_UPDATED_EVENT, fetchBranchesAndUser);
   }, []);
 
   const handleBranchChange = (value) => {
@@ -87,6 +111,7 @@ function AdminLayout() {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('activeBranchId');
+    clearCurrentUserCache();
     navigate('/login');
   };
 
@@ -130,139 +155,152 @@ function AdminLayout() {
     return branchPerm ? !!branchPerm[permissionField] : false;
   };
 
-  const menuItems = [
+  const menuLink = (key, label) => <Link to={key}>{label}</Link>;
+
+  const menuGroups = [
     {
-      key: '/admin/org',
-      icon: <SettingOutlined />,
-      label: <Link to="/admin/org">Cấu hình Tổ chức</Link>,
-      permissionField: 'canConfigureSystem',
+      key: 'grp-reception',
+      label: 'Tiếp đón',
+      children: [
+        { key: '/admin/patients', icon: <TeamOutlined />, label: menuLink('/admin/patients', 'Hồ sơ bệnh nhân'), permissionField: 'canRegisterPatient' },
+        { key: '/admin/appointments', icon: <CalendarOutlined />, label: menuLink('/admin/appointments', 'Lịch hẹn khám'), permissionField: 'canManageAppointment' },
+        { key: '/admin/queue', icon: <ApartmentOutlined />, label: menuLink('/admin/queue', 'Điều phối & hàng đợi'), permissionField: 'canCheckIn' },
+      ],
     },
     {
-      key: '/admin/medical',
-      icon: <MedicineBoxOutlined />,
-      label: <Link to="/admin/medical">Danh mục Y tế</Link>,
-      permissionField: 'canConfigureCatalog',
+      key: 'grp-clinical',
+      label: 'Khám & thu ngân',
+      children: [
+        { key: '/admin/billing/orders', icon: <ShoppingCartOutlined />, label: menuLink('/admin/billing/orders', 'Worklist & chỉ định'), permissionField: 'canPerformExam' },
+        { key: '/admin/billing/cashier', icon: <DollarOutlined />, label: menuLink('/admin/billing/cashier', 'Thu ngân & thanh toán'), permissionField: 'canCollectPayment' },
+      ],
     },
     {
-      key: '/admin/schedules',
-      icon: <CalendarOutlined />,
-      label: <Link to="/admin/schedules">Lịch làm việc & Ca trực</Link>,
-      permissionField: 'canManageSchedules',
+      key: 'grp-staff',
+      label: 'Nhân sự',
+      children: [
+        { key: '/admin/schedules', icon: <BuildOutlined />, label: menuLink('/admin/schedules', 'Lịch làm việc & ca trực'), permissionField: 'canManageSchedules' },
+        { key: '/admin/schedules/attendance', icon: <ClockCircleOutlined />, label: menuLink('/admin/schedules/attendance', 'Điểm danh ca trực'), roles: ['DOCTOR', 'NURSE', 'TECHNICIAN', 'RECEPTION', 'ACCOUNTANT', 'ADMIN'] },
+      ],
     },
     {
-      key: '/admin/schedules/attendance',
-      icon: <ClockCircleOutlined />,
-      label: <Link to="/admin/schedules/attendance">Điểm danh Ca trực</Link>,
-      roles: ['DOCTOR', 'NURSE', 'TECHNICIAN', 'ADMIN'],
-    },
-    {
-      key: '/admin/forms',
-      icon: <FileTextOutlined />,
-      label: <Link to="/admin/forms">Tùy biến biểu mẫu</Link>,
-      permissionField: 'canConfigureSystem',
-    },
-    {
-      key: '/admin/patients',
-      icon: <UserOutlined />,
-      label: <Link to="/admin/patients">Hồ sơ Bệnh nhân</Link>,
-      permissionField: 'canRegisterPatient',
-    },
-    {
-      key: '/admin/appointments',
-      icon: <CalendarOutlined />,
-      label: <Link to="/admin/appointments">Quản lý Lịch hẹn</Link>,
-      permissionField: 'canManageAppointment',
-    },
-    {
-      key: '/admin/queue',
-      icon: <BuildOutlined />,
-      label: <Link to="/admin/queue">Điều phối & Hàng đợi</Link>,
-      permissionField: 'canCheckIn',
-    },
-    {
-      key: '/admin/billing/orders',
-      icon: <ShoppingCartOutlined />,
-      label: <Link to="/admin/billing/orders">Worklist & Chỉ định</Link>,
-      permissionField: 'canPerformExam',
-    },
-    {
-      key: '/admin/billing/cashier',
-      icon: <DollarOutlined />,
-      label: <Link to="/admin/billing/cashier">Thu ngân & Thanh toán</Link>,
-      permissionField: 'canCollectPayment',
-    },
-    {
-      key: '/admin/audit-logs',
-      icon: <HistoryOutlined />,
-      label: <Link to="/admin/audit-logs">Nhật ký hệ thống</Link>,
-      permissionField: 'canConfigureSystem',
+      key: 'grp-config',
+      label: 'Cấu hình',
+      children: [
+        { key: '/admin/org', icon: <SettingOutlined />, label: menuLink('/admin/org', 'Tổ chức & cơ sở'), permissionField: 'canConfigureSystem' },
+        { key: '/admin/medical', icon: <MedicineBoxOutlined />, label: menuLink('/admin/medical', 'Danh mục y tế'), permissionField: 'canConfigureCatalog' },
+        { key: '/admin/forms', icon: <FileTextOutlined />, label: menuLink('/admin/forms', 'Biểu mẫu'), permissionField: 'canConfigureSystem' },
+        { key: '/admin/audit-logs', icon: <HistoryOutlined />, label: menuLink('/admin/audit-logs', 'Nhật ký hệ thống'), permissionField: 'canConfigureSystem' },
+      ],
     },
   ];
 
-  const filteredMenuItems = menuItems.filter(item => {
+  const canSeeMenuItem = (item) => {
     if (currentUser?.roleName === 'ADMIN') return true;
     if (item.permissionField) {
       return hasBranchPermission(item.permissionField);
     }
     return !item.roles || (currentUser && item.roles.includes(currentUser.roleName));
-  });
+  };
+
+  const filteredMenuItems = menuGroups
+    .map(({ key, label, children }) => ({
+      key,
+      label,
+      type: 'group',
+      children: children
+        .filter(canSeeMenuItem)
+        .map(({ key: itemKey, icon, label: itemLabel }) => ({ key: itemKey, icon, label: itemLabel })),
+    }))
+    .filter((group) => group.children.length > 0);
+
+  const displayName = currentUser?.staffName || currentUser?.username || currentUser?.email;
+  const activeBranch = branches.find((b) => b.id === activeBranchId);
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Sider trigger={null} collapsible collapsed={collapsed} width={220} theme="dark" style={{ boxShadow: '2px 0 6px rgba(0,21,41,.15)' }}>
-        <div style={{ height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#002140', color: '#fff', fontSize: collapsed ? 14 : 16, fontWeight: 'bold', transition: 'all 0.2s' }}>
-          {collapsed ? 'DC' : 'DAO CARE'}
+      <Sider
+        trigger={null}
+        collapsible
+        collapsed={collapsed}
+        width={UI_LAYOUT.SIDER_WIDTH}
+        collapsedWidth={UI_LAYOUT.SIDER_COLLAPSED_WIDTH}
+        className="app-sider"
+      >
+        <div className={`app-sider__brand${collapsed ? ' is-collapsed' : ''}`}>
+          <BrandLogo size={28} showText={!collapsed} />
         </div>
         <Menu
-          theme="dark"
           mode="inline"
           selectedKeys={[location.pathname]}
           items={filteredMenuItems}
-          size="small"
+          className="app-sider__menu"
         />
       </Sider>
       <Layout>
-        <Header style={{ padding: '0 16px', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 48, boxShadow: '0 1px 4px rgba(0,21,41,.08)' }}>
-          <Space>
+        <Header className="app-header">
+          <Space size={8}>
             <Button
               type="text"
+              aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
               icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
               onClick={() => setCollapsed(!collapsed)}
-              style={{ fontSize: '16px', width: 32, height: 32 }}
             />
             {branches.length > 0 && (
               <Select
-                size="small"
-                style={{ width: 220, marginLeft: 8 }}
+                variant="filled"
+                style={{ width: 240 }}
                 placeholder="Chọn chi nhánh làm việc"
-                value={activeBranchId}
+                value={activeBranchId || undefined}
                 onChange={handleBranchChange}
-              >
-                {branches.map(b => (
-                  <Select.Option key={b.id} value={b.id}>
-                    {b.name}
-                  </Select.Option>
-                ))}
-              </Select>
+                options={branches.map((b) => ({ value: b.id, label: b.name }))}
+                prefix={<ApartmentOutlined style={{ color: '#52c41a' }} />}
+              />
             )}
           </Space>
           <Dropdown menu={{ items: userMenuItems, onClick: handleMenuClick }} placement="bottomRight" trigger={['click']}>
-            <Space style={{ cursor: 'pointer' }}>
-              <Avatar size="small" icon={<UserOutlined />} style={{ backgroundColor: '#52c41a' }} />
-              <span style={{ fontSize: 13, fontWeight: 500, color: '#262626' }}>
-                {currentUser?.staffName || currentUser?.username || 'Đang tải...'}
+            <button type="button" className="app-header__user">
+              <Avatar size={26} style={{ backgroundColor: '#f0f9eb', color: '#237804', fontWeight: 600 }}>
+                {(displayName || '?').charAt(0).toUpperCase()}
+              </Avatar>
+              <span className="app-header__user-text">
+                <span className="app-header__user-name">{displayName || 'Đang tải…'}</span>
+                <span className="app-header__user-role">
+                  {[currentUser?.roleName, activeBranch?.name].filter(Boolean).join(' · ')}
+                </span>
               </span>
-            </Space>
+              <DownOutlined style={{ fontSize: 10, color: '#8c8c8c' }} />
+            </button>
           </Dropdown>
         </Header>
-        <Content style={{ margin: 0, minHeight: 280, display: 'flex', flexDirection: 'column' }}>
+        <Content className="app-content">
           {currentUser && (
             <Routes>
-              <Route path="org" element={hasBranchPermission('canConfigureSystem') ? <OrgManagementPage /> : <Navigate to={hasBranchPermission('canCheckIn') ? '/admin/queue' : '/admin/schedules/attendance'} replace />} />
+              <Route
+                path="org"
+                element={
+                  hasBranchPermission('canConfigureSystem') ? (
+                    <OrgManagementPage />
+                  ) : (
+                    <Navigate
+                      to={
+                        hasBranchPermission('canCheckIn')
+                          ? '/admin/queue'
+                          : hasBranchPermission('canPerformExam')
+                            ? '/admin/billing/orders'
+                            : hasBranchPermission('canCollectPayment')
+                              ? '/admin/billing/cashier'
+                              : '/admin/schedules/attendance'
+                      }
+                      replace
+                    />
+                  )
+                }
+              />
               <Route path="users" element={<Navigate to="/admin/org?tab=accounts" replace />} />
               <Route path="medical" element={hasBranchPermission('canConfigureCatalog') ? <MedicalCatalogPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="schedules" element={hasBranchPermission('canManageSchedules') ? <ScheduleManagementPage /> : <Navigate to="/admin/org" replace />} />
-              <Route path="schedules/attendance" element={hasRole(['DOCTOR', 'NURSE', 'TECHNICIAN', 'ADMIN']) ? <DoctorAttendancePage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="schedules/attendance" element={hasRole(['DOCTOR', 'NURSE', 'TECHNICIAN', 'RECEPTION', 'ACCOUNTANT', 'ADMIN']) ? <DoctorAttendancePage /> : <Navigate to="/admin/org" replace />} />
               <Route path="forms" element={hasBranchPermission('canConfigureSystem') ? <FormManagementPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="patients" element={hasBranchPermission('canRegisterPatient') ? <PatientManagementPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="appointments" element={hasBranchPermission('canManageAppointment') ? <AppointmentManagementPage /> : <Navigate to="/admin/org" replace />} />
@@ -381,13 +419,7 @@ function ProtectedRoute({ children }) {
 
 export default function App() {
   return (
-    <ConfigProvider
-      theme={{
-        token: {
-          colorPrimary: '#52c41a', // Màu xanh lá cây nhẹ chỉ đạo
-        },
-      }}
-    >
+    <ConfigProvider theme={appTheme} componentSize="small" locale={viVN}>
       <Router>
         <Routes>
           <Route path="/login" element={<LoginPage />} />

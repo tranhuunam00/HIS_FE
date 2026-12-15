@@ -74,7 +74,7 @@ export default function RoomFormModal({ visible, room, branchId, specialties, se
       onOk={handleSubmit}
       onCancel={onClose}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={550}
       size="small"
     >
@@ -149,7 +149,7 @@ export default function RoomFormModal({ visible, room, branchId, specialties, se
               label="Chuyên khoa phụ trách"
               name="specialtyId"
             >
-              <Select placeholder="Chọn chuyên khoa (nếu có)" allowClear>
+              <Select showSearch optionFilterProp="children" placeholder="Chọn chuyên khoa (nếu có)" allowClear>
                 {specialties.map((s) => (
                   <Option key={s.id} value={s.id}>
                     {s.name}

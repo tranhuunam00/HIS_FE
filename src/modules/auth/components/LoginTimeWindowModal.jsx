@@ -63,7 +63,7 @@ export default function LoginTimeWindowModal({ visible, windowData, onClose, onR
       onCancel={onClose}
       onOk={handleSubmit}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={400}
       size="small"
       okText="Lưu"

@@ -1,0 +1,155 @@
+.login-page {
+  display: grid;
+  grid-template-columns: minmax(320px, 440px) 1fr;
+  min-height: 100vh;
+  background: #ffffff;
+}
+
+/* Cột thương hiệu */
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 32px;
+  background: #237804;
+  color: #ffffff;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-brand::after {
+  /* chữ thập mờ làm nền, lặp lại hình logo */
+  content: '';
+  position: absolute;
+  right: -90px;
+  bottom: -90px;
+  width: 320px;
+  height: 320px;
+  background:
+    linear-gradient(#ffffff, #ffffff) center / 34% 100% no-repeat,
+    linear-gradient(#ffffff, #ffffff) center / 100% 34% no-repeat;
+  opacity: 0.06;
+  border-radius: 24px;
+  pointer-events: none;
+}
+
+.login-brand-headline {
+  margin: 0 0 8px;
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 700;
+  max-width: 320px;
+}
+
+.login-brand-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.78);
+  max-width: 320px;
+}
+
+.login-modules {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  max-width: 340px;
+}
+
+.login-modules li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+}
+
+.login-modules li .anticon {
+  color: #95de64;
+}
+
+.login-brand-foot {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Cột biểu mẫu */
+.login-form-col {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #fafafa;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 360px;
+  padding: 28px 28px 20px;
+  background: #ffffff;
+  border: 1px solid #f0f0f0;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.login-card-mobile-logo {
+  display: none;
+  margin-bottom: 16px;
+}
+
+.login-card h1 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1f1f1f;
+}
+
+.login-card-sub {
+  margin: 0 0 20px;
+  font-size: 13px;
+  color: #8c8c8c;
+}
+
+.login-card .ant-form-item {
+  margin-bottom: 14px;
+}
+
+.login-card .ant-form-item-label {
+  padding-bottom: 4px;
+}
+
+.login-card .ant-form-item-label > label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #434343;
+}
+
+.login-card-foot {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f0;
+  font-size: 12px;
+  color: #8c8c8c;
+  text-align: center;
+}
+
+@media (max-width: 767px) {
+  .login-page {
+    grid-template-columns: 1fr;
+  }
+  .login-brand {
+    display: none;
+  }
+  .login-card-mobile-logo {
+    display: block;
+  }
+  .login-form-col {
+    align-items: flex-start;
+    padding-top: 48px;
+  }
+}

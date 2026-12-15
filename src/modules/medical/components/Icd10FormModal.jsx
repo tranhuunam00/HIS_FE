@@ -64,7 +64,7 @@ export default function Icd10FormModal({ visible, icd10, specialties, onClose, o
       onOk={handleSubmit}
       onCancel={onClose}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={500}
       size="small"
     >
@@ -92,7 +92,7 @@ export default function Icd10FormModal({ visible, icd10, specialties, onClose, o
               label="Tên chuyên khoa liên quan"
               name="specialtyId"
             >
-              <Select placeholder="Chọn chuyên khoa (nếu có)" allowClear>
+              <Select showSearch optionFilterProp="children" placeholder="Chọn chuyên khoa (nếu có)" allowClear>
                 {specialties.map((s) => (
                   <Option key={s.id} value={s.id}>
                     {s.name}

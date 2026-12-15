@@ -33,10 +33,11 @@ const { Option } = Select;
 const { TextArea } = Input;
 
 const TITLE_CONFIGS = {
-  DOCTOR: { color: '#1890ff', bg: '#e6f7ff', label: 'Bác sĩ' },
+  DOCTOR: { color: '#389e0d', bg: '#f6ffed', label: 'Bác sĩ' },
   NURSE: { color: '#13c2c2', bg: '#e6fffb', label: 'Điều dưỡng' },
   TECHNICIAN: { color: '#722ed1', bg: '#f9f0ff', label: 'Kỹ thuật viên' },
   RECEPTIONIST: { color: '#fa8c16', bg: '#fff7e6', label: 'Lễ tân' },
+  ACCOUNTANT: { color: '#1677ff', bg: '#e6f4ff', label: 'Kế toán' },
   ADMINISTRATOR: { color: '#f5222d', bg: '#fff1f0', label: 'Quản trị viên' },
   OTHER: { color: '#8c8c8c', bg: '#f5f5f5', label: 'Khác' },
 };
@@ -301,6 +302,12 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
         };
         const newStaff = await staffService.createStaff(createPayload);
         staffId = newStaff.id;
+
+        // Đúng như hướng dẫn ở tab "Nơi làm việc": gán nhân sự mới vào chi nhánh đang chọn
+        const activeBranchId = localStorage.getItem('activeBranchId');
+        if (activeBranchId) {
+          await staffService.assignStaff(staffId, { branchId: activeBranchId, specialtyId: null, roomId: null, isPrimary: true });
+        }
       }
 
       // If clinical Doctor/Nurse/Technician has certificate info entered, save certificate as well
@@ -514,11 +521,11 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
         {/* Assignment Form Section */}
         <Card 
           size="small" 
-          bordered={false} 
-          bodyStyle={{ padding: '16px' }}
+          variant="borderless" 
+          styles={{ body: { padding: '16px' } }}
           style={{ background: '#fafafa', border: '1px solid #f0f0f0', borderRadius: '12px' }}
         >
-          <div style={{ fontSize: '14px', fontWeight: 600, color: '#1890ff', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ fontSize: '14px', fontWeight: 600, color: '#389e0d', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
             <CompassOutlined /> Thêm mới / Cập nhật phân công công tác
           </div>
           
@@ -607,9 +614,9 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
           {/* Avatar Upload Left Side Panel */}
           <Col xs={24} sm={7} style={{ textAlign: 'center' }}>
             <Card
-              bordered={false}
+              variant="borderless"
               style={{
-                background: 'linear-gradient(180deg, #f5f7fa 0%, #e4e8eb 100%)',
+                background: '#f6ffed',
                 boxShadow: '0 4px 12px rgba(0,0,0,0.03)',
                 borderRadius: '16px',
                 padding: '24px 12px',
@@ -642,7 +649,7 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
                   }}
                 >
                   {avatarUploading ? (
-                    <LoadingOutlined style={{ fontSize: 36, color: '#1890ff' }} />
+                    <LoadingOutlined style={{ fontSize: 36, color: '#389e0d' }} />
                   ) : avatarUrl ? (
                     <img src={avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : (
@@ -663,7 +670,7 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
                       bottom: 4, 
                       right: 12, 
                       boxShadow: '0 4px 12px rgba(24,144,255,0.4)',
-                      background: '#1890ff',
+                      background: '#52c41a',
                       color: '#fff',
                       border: 'none',
                       width: 36,
@@ -694,11 +701,11 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
               {/* Quick Contacts */}
               <div style={{ textAlign: 'left', width: '100%', padding: '0 8px' }}>
                 <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <PhoneOutlined style={{ color: '#1890ff', fontSize: 14 }} />
+                  <PhoneOutlined style={{ color: '#389e0d', fontSize: 14 }} />
                   <span style={{ fontSize: '13px', color: '#595959' }}>{phone || '-'}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <MailOutlined style={{ color: '#1890ff', fontSize: 14 }} />
+                  <MailOutlined style={{ color: '#389e0d', fontSize: 14 }} />
                   <span style={{ fontSize: '13px', color: '#595959', wordBreak: 'break-all' }}>{email || '-'}</span>
                 </div>
               </div>
@@ -711,11 +718,11 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
               
               {/* Personal Info Card */}
               <Card 
-                bordered={false} 
-                bodyStyle={{ padding: '20px' }}
+                variant="borderless" 
+                styles={{ body: { padding: '20px' } }}
                 style={{ border: '1px solid #f0f0f0', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, color: '#1890ff', fontWeight: 600, fontSize: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, color: '#389e0d', fontWeight: 600, fontSize: '14px' }}>
                   <SolutionOutlined /> Thông tin cá nhân
                 </div>
                 
@@ -783,11 +790,11 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
 
               {/* Position & Speciality Card */}
               <Card 
-                bordered={false} 
-                bodyStyle={{ padding: '20px' }}
+                variant="borderless" 
+                styles={{ body: { padding: '20px' } }}
                 style={{ border: '1px solid #f0f0f0', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, color: '#1890ff', fontWeight: 600, fontSize: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, color: '#389e0d', fontWeight: 600, fontSize: '14px' }}>
                   <SafetyCertificateOutlined /> Chức danh & Chuyên môn
                 </div>
 
@@ -803,6 +810,7 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
                         <Option value="NURSE">Điều dưỡng (NURSE)</Option>
                         <Option value="TECHNICIAN">Kỹ thuật viên (TECHNICIAN)</Option>
                         <Option value="RECEPTIONIST">Lễ tân (RECEPTIONIST)</Option>
+                        <Option value="ACCOUNTANT">Kế toán (ACCOUNTANT)</Option>
                         <Option value="ADMINISTRATOR">Quản trị viên (ADMINISTRATOR)</Option>
                         <Option value="OTHER">Khác (OTHER)</Option>
                       </Select>
@@ -845,11 +853,11 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
 
               {/* Contact Info Card */}
               <Card 
-                bordered={false} 
-                bodyStyle={{ padding: '20px' }}
+                variant="borderless" 
+                styles={{ body: { padding: '20px' } }}
                 style={{ border: '1px solid #f0f0f0', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, color: '#1890ff', fontWeight: 600, fontSize: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, color: '#389e0d', fontWeight: 600, fontSize: '14px' }}>
                   <PhoneOutlined /> Thông tin liên hệ
                 </div>
 
@@ -910,7 +918,7 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
                 </span>
               } 
               size="small" 
-              bordered={false} 
+              variant="borderless"
               style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.02)' }}
             >
               <Row gutter={[16, 16]}>
@@ -972,7 +980,7 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
                 </span>
               } 
               size="small" 
-              bordered={false} 
+              variant="borderless"
               style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.02)', textAlign: 'center' }}
             >
               <div 
@@ -991,7 +999,7 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
                 }}
               >
                 {sigUploading ? (
-                  <LoadingOutlined style={{ fontSize: 32, color: '#1890ff' }} />
+                  <LoadingOutlined style={{ fontSize: 32, color: '#389e0d' }} />
                 ) : signatureScanUrl ? (
                   <img src={signatureScanUrl} alt="Chữ ký" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
                 ) : (
@@ -1026,16 +1034,16 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
       children: (
         <div style={{ marginTop: 16 }}>
           <Card
-            bordered={false}
-            bodyStyle={{ padding: '24px' }}
+            variant="borderless"
+            styles={{ body: { padding: '24px' } }}
             style={{ border: '1px solid #f0f0f0', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20, color: '#1890ff', fontWeight: 600, fontSize: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20, color: '#389e0d', fontWeight: 600, fontSize: '14px' }}>
               <LockOutlined /> Tài khoản đăng nhập hệ thống
             </div>
 
             {userAccount && (
-              <div style={{ marginBottom: 16, padding: '10px 16px', background: '#e6f7ff', borderRadius: '8px', fontSize: '13px', border: '1px solid #91d5ff' }}>
+              <div style={{ marginBottom: 16, padding: '10px 16px', background: '#f6ffed', borderRadius: '8px', fontSize: '13px', border: '1px solid #91d5ff' }}>
                 Nhân sự này đã có tài khoản đăng nhập. Bỏ trống trường mật khẩu nếu không cần đổi.
               </div>
             )}
@@ -1113,7 +1121,7 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
     <Modal
       title={
         <div style={{ fontSize: '17px', fontWeight: 600, color: '#262626', display: 'flex', alignItems: 'center', gap: 6 }}>
-          <UserOutlined style={{ color: '#1890ff' }} />
+          <UserOutlined style={{ color: '#389e0d' }} />
           {isEdit ? `Chi tiết hồ sơ nhân sự: ${fullName || 'Nhân viên'} [${staffCode || '-'}]` : 'Thêm mới hồ sơ nhân viên'}
         </div>
       }
@@ -1121,14 +1129,14 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
       onOk={handleSubmit}
       onCancel={onClose}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={980}
       styles={{ body: { padding: '12px 24px 20px 24px', background: '#f8f9fa' } }}
       okButtonProps={{
         style: {
           borderRadius: '8px',
           fontWeight: 500,
-          background: 'linear-gradient(135deg, #1890ff 0%, #096dd9 100%)',
+          background: '#52c41a',
           border: 'none',
           minWidth: 100,
           height: 36

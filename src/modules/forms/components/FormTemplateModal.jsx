@@ -859,7 +859,7 @@ export default function FormTemplateModal({ visible, onCancel, onSave, record, l
                 value={c.bgUrl} 
                 onChange={(e) => updateComponentProperty(c.id, 'bgUrl', e.target.value)}
               >
-                <Space direction="vertical">
+                <Space orientation="vertical">
                   <Radio value="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=400">Sơ đồ cơ thể người (Tổng quát)</Radio>
                   <Radio value="https://images.unsplash.com/photo-1579684389782-64d84b5e901a?w=400">Sơ đồ mắt cận cảnh (Mắt khoa)</Radio>
                   <Radio value="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?w=400">Sơ đồ Răng Hàm Mặt (Nha khoa)</Radio>
@@ -963,8 +963,8 @@ export default function FormTemplateModal({ visible, onCancel, onSave, record, l
           <Row gutter={16}>
             {/* Toolbox Cột Trái */}
             <Col span={6}>
-              <Card title="Khối thành phần (Kéo thả)" size="small" bodyStyle={{ padding: 8 }}>
-                <Space direction="vertical" style={{ width: '100%' }}>
+              <Card title="Khối thành phần (Kéo thả)" size="small" styles={{ body: { padding: 8 } }}>
+                <Space orientation="vertical" style={{ width: '100%' }}>
                   <div style={{ fontWeight: 600, fontSize: 11, margin: '4px 0', color: '#8c8c8c' }}>Khối Hành chính</div>
                   <Button size="small" style={{ width: '100%', textAlign: 'left', cursor: 'grab' }} draggable onDragStart={(e) => e.dataTransfer.setData('newComponentType', 'HEADER')} onClick={() => addComponent('HEADER')}>+ Tiêu đề phiếu</Button>
                   <Button size="small" style={{ width: '100%', textAlign: 'left', cursor: 'grab' }} draggable onDragStart={(e) => e.dataTransfer.setData('newComponentType', 'PATIENT_INFO')} onClick={() => addComponent('PATIENT_INFO')}>+ Thông tin Bệnh nhân</Button>
@@ -1082,7 +1082,7 @@ export default function FormTemplateModal({ visible, onCancel, onSave, record, l
             <Col span={6}>
               <Card title="Thuộc tính khối" size="small" style={{ minHeight: 480 }}>
                 {selectedComponent ? (
-                  <Space direction="vertical" style={{ width: '100%' }} size="small">
+                  <Space orientation="vertical" style={{ width: '100%' }} size="small">
                     <Card size="small" title="Bố cục (Layout)" style={{ background: '#fcfcfc', border: '1px solid #f0f0f0' }}>
                       <Form layout="vertical" size="small">
                         <Form.Item label="Độ rộng khối:" style={{ margin: 0 }}>

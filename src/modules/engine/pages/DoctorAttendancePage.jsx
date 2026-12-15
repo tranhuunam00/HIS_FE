@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { Card, Typography, Button, Space, Modal, Radio, Input, Form, Tag, Alert, Spin, message, Row, Col, Switch } from 'antd';
-import { ClockCircleOutlined, CheckCircleOutlined, LogoutOutlined, CalendarOutlined, SolutionOutlined } from '@ant-design/icons';
+import { useState, useEffect } from 'react';
+import { Typography, Button, Modal, Radio, Input, Form, Tag, Alert, Spin, message, Switch } from 'antd';
+import { PageContainer, PageHeader, SectionCard, EmptyState } from '../../../components/Page/Page';
+import './DoctorAttendancePage.css';
+import { CheckCircleOutlined, LogoutOutlined, CalendarOutlined, SolutionOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { scheduleService } from '../../../services/scheduleService';
 import { attendanceService } from '../../../services/attendanceService';
 import { authAdminService } from '../../../services/authAdminService';
 
-const { Title, Text, Paragraph } = Typography;
+const { Text, Paragraph } = Typography;
 
 export default function DoctorAttendancePage() {
   const [loading, setLoading] = useState(true);
@@ -26,7 +28,7 @@ export default function DoctorAttendancePage() {
   const [customReason, setCustomReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const activeBranchId = localStorage.getItem('activeBranchId') || '';
+  const [activeBranchId, setActiveBranchId] = useState(() => localStorage.getItem('activeBranchId') || '');
 
   // Clock effect
   useEffect(() => {
@@ -119,7 +121,7 @@ export default function DoctorAttendancePage() {
 
     // Listen to branch change event
     const handleBranchChange = () => {
-      fetchData();
+      setActiveBranchId(localStorage.getItem('activeBranchId') || '');
     };
     window.addEventListener('branchChanged', handleBranchChange);
     return () => window.removeEventListener('branchChanged', handleBranchChange);
@@ -243,21 +245,21 @@ export default function DoctorAttendancePage() {
   if (loading && !currentUser) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
-        <Spin size="large" tip="Đang tải dữ liệu ca trực..." />
+        <Spin size="large" />
       </div>
     );
   }
 
   if (!currentUser?.staff) {
     return (
-      <div style={{ padding: 24 }}>
+      <PageContainer>
         <Alert
-          message="Không tìm thấy thông tin nhân viên"
-          description="Tài khoản này chưa được liên kết với nhân sự trong hệ thống. Vui lòng liên hệ Admin."
+          title="Tài khoản chưa gắn với hồ sơ nhân sự"
+          description="Chỉ nhân sự (bác sĩ, điều dưỡng, kỹ thuật viên) mới điểm danh ca trực. Nhờ quản trị viên liên kết tài khoản với hồ sơ nhân sự."
           type="warning"
           showIcon
         />
-      </div>
+      </PageContainer>
     );
   }
 
@@ -273,249 +275,142 @@ export default function DoctorAttendancePage() {
     { type: 'UPCOMING', title: 'Ca trực tiếp theo', data: upcomingShift },
   ].filter(item => item.data !== null);
 
-  return (
-    <div style={{ padding: '24px', maxWidth: 1000, margin: '0 auto' }}>
-      {/* Title section */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 24 }}>
-        <div>
-          <Title level={2} style={{ margin: 0, fontWeight: 'bold' }}>
-            <SolutionOutlined style={{ marginRight: 8, color: '#52c41a' }} />
-            Điểm danh Ca trực Bác sĩ
-          </Title>
-          <Paragraph type="secondary" style={{ marginTop: 4 }}>
-            Chào bác sĩ, <strong>{currentUser.staff.fullName}</strong> ({currentUser.staff.title}). Hãy điểm danh vào đầu ca và kết thúc ca làm việc.
-          </Paragraph>
-        </div>
+  const SHIFT_KIND = {
+    LAST: 'Ca gần nhất',
+    CURRENT: 'Ca đang diễn ra',
+    UPCOMING: 'Ca tiếp theo',
+  };
 
-        {/* Dynamic Premium Digital Clock */}
-        <Card
-          size="small"
-          style={{
-            background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-            color: '#fff',
-            borderRadius: 8,
-            minWidth: 200,
-            textAlign: 'center',
-          }}
-        >
-          <Space direction="vertical" size={2}>
-            <Text style={{ color: '#94a3b8', fontSize: 11, textTransform: 'uppercase', letterSpacing: 1 }}>
-              Giờ Hệ Thống
-            </Text>
-            <Title level={3} style={{ color: '#52c41a', margin: 0, fontFamily: 'monospace', fontSize: 24, fontWeight: 'bold' }}>
-              {time.toLocaleTimeString('vi-VN')}
-            </Title>
-            <Text style={{ color: '#cbd5e1', fontSize: 12 }}>
-              {time.toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-            </Text>
-          </Space>
-        </Card>
-      </div>
+  return (
+    <PageContainer>
+      <PageHeader
+        icon={<SolutionOutlined />}
+        title="Điểm danh ca trực"
+        description={`${currentUser.staff.fullName} · điểm danh khi vào ca và báo kết thúc khi hết ca.`}
+        extra={
+          <div className="attend-clock">
+            <span className="attend-clock__time">{time.toLocaleTimeString('vi-VN')}</span>
+            <span className="attend-clock__date">{dayjs(time).format('DD/MM/YYYY')}</span>
+          </div>
+        }
+      />
 
       {displayShifts.length === 0 ? (
-        <Alert
-          message="Không có lịch trực nào gần đây"
-          description="Hôm nay và các ngày lân cận bạn không có lịch trực được phân công tại chi nhánh này."
-          type="info"
-          showIcon
-          style={{ borderRadius: 8 }}
-        />
+        <SectionCard>
+          <EmptyState description="Hôm nay và các ngày lân cận bạn chưa được phân lịch trực tại chi nhánh này." />
+        </SectionCard>
       ) : (
-        <Row gutter={[16, 16]}>
+        <div className="attend-grid">
           {displayShifts.map((item) => {
             const shift = item.data;
             const attendance = attendances.find((a) => a.shiftId === shift.shiftId && a.date === shift.date);
             const checkInStatus = getCheckInStatus(shift);
             const checkOutStatus = getCheckOutStatus(shift, attendance);
 
-            let headerBg = 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)';
-            let tagColor = 'warning';
-            let tagText = 'CHƯA ĐIỂM DANH';
-
-            if (attendance) {
-              if (attendance.status === 'CHECKED_IN') {
-                headerBg = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-                tagColor = 'processing';
-                tagText = 'ĐANG TRỰC';
-              } else {
-                headerBg = 'linear-gradient(135deg, #64748b 0%, #475569 100%)';
-                tagColor = 'default';
-                tagText = 'ĐÃ KẾT THÚC';
-              }
-            } else {
-              tagColor = checkInStatus.tagColor;
-              tagText = checkInStatus.statusLabel;
-
-              if (checkInStatus.statusLabel === 'VẮNG MẶT') {
-                headerBg = 'linear-gradient(135deg, #94a3b8 0%, #64748b 100%)';
-              } else if (checkInStatus.statusLabel === 'CHƯA ĐẾN GIỜ') {
-                headerBg = 'linear-gradient(135deg, #cbd5e1 0%, #94a3b8 100%)';
-              }
-            }
-
-            let shiftTypeTag = null;
-            if (item.type === 'LAST') {
-              shiftTypeTag = <Tag color="default" style={{ margin: 0, fontWeight: 'bold' }}>CA GẦN NHẤT</Tag>;
-            } else if (item.type === 'CURRENT') {
-              shiftTypeTag = <Tag color="success" style={{ margin: 0, fontWeight: 'bold' }}>CA ĐANG DIỄN RA</Tag>;
-            } else if (item.type === 'UPCOMING') {
-              shiftTypeTag = <Tag color="blue" style={{ margin: 0, fontWeight: 'bold' }}>CA TIẾP THEO</Tag>;
+            let tone = 'idle';
+            let tagColor = checkInStatus.tagColor;
+            let tagText = checkInStatus.statusLabel;
+            if (attendance?.status === 'CHECKED_IN') {
+              tone = 'on';
+              tagColor = 'green';
+              tagText = 'Đang trực';
+            } else if (attendance) {
+              tone = 'done';
+              tagColor = 'default';
+              tagText = 'Đã kết thúc';
+            } else if (checkInStatus.allowed) {
+              tone = 'ready';
             }
 
             return (
-              <Col xs={24} md={12} key={`${shift.date}-${shift.shiftId}`}>
-                <Card
-                  hoverable
-                  style={{
-                    borderRadius: 12,
-                    border: '1px solid #f0f0f0',
-                    boxShadow: '0 4px 20px rgba(0,0,0,0.04)',
-                    overflow: 'hidden',
-                  }}
-                  styles={{
-                    body: { padding: 0 }
-                  }}
-                >
-                  {/* Card Header with gradient based on status */}
-                  <div
-                    style={{
-                      background: headerBg,
-                      padding: '16px 20px',
-                      color: '#fff',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Space size={8}>
-                        <CalendarOutlined style={{ fontSize: 18 }} />
-                        <Title level={4} style={{ color: '#fff', margin: 0, fontWeight: 'bold' }}>
-                          {shift.shiftName}
-                        </Title>
-                      </Space>
-                      <Space>
-                        {shiftTypeTag}
-                        <Tag color={tagColor} style={{ borderRadius: 12, fontWeight: 'bold', margin: 0 }}>
-                          {tagText}
-                        </Tag>
-                      </Space>
+              <section key={`${shift.date}-${shift.shiftId}`} className={`attend-card attend-card--${tone}`}>
+                <header className="attend-card__head">
+                  <div>
+                    <div className="attend-card__kind">{SHIFT_KIND[item.type]}</div>
+                    <div className="attend-card__name">
+                      <CalendarOutlined /> {shift.shiftName}
                     </div>
-                    <Text style={{ color: 'rgba(255, 255, 255, 0.8)', fontSize: 12, display: 'block', marginTop: 4 }}>
-                      Ngày trực: {dayjs(shift.date).format('DD/MM/YYYY')} ({shift.dayOfWeek}) | Khung giờ: {shift.startTime} - {shift.endTime}
-                    </Text>
+                    <div className="attend-card__time">
+                      {dayjs(shift.date).format('DD/MM/YYYY')} · {shift.dayOfWeek} · {shift.startTime?.slice(0, 5)}–{shift.endTime?.slice(0, 5)}
+                    </div>
                   </div>
+                  <Tag color={tagColor} variant="filled" style={{ margin: 0 }}>{tagText}</Tag>
+                </header>
 
-                  {/* Card Body */}
-                  <div style={{ padding: '20px' }}>
-                    {!attendance ? (
-                      <div>
-                        <Paragraph type={checkInStatus.allowed ? 'secondary' : 'danger'} style={{ marginBottom: checkInStatus.allowed ? 20 : 0, fontWeight: checkInStatus.allowed ? 'normal' : 500 }}>
-                          {checkInStatus.reason}
-                        </Paragraph>
-                        {checkInStatus.allowed && (
-                          <Button
-                            type="primary"
-                            icon={<CheckCircleOutlined />}
-                            size="large"
-                            block
-                            style={{ height: 42, borderRadius: 8, fontWeight: 'bold' }}
-                            onClick={() => handleCheckIn(shift)}
-                          >
-                            Điểm danh Check-in
-                          </Button>
-                        )}
+                <div className="attend-card__body">
+                  {!attendance ? (
+                    <>
+                      <Text type={checkInStatus.allowed ? 'secondary' : 'danger'}>{checkInStatus.reason}</Text>
+                      {checkInStatus.allowed && (
+                        <Button type="primary" size="large" block icon={<CheckCircleOutlined />} onClick={() => handleCheckIn(shift)}>
+                          Điểm danh vào ca
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <div className="attend-row">
+                        <Text type="secondary">Vào ca</Text>
+                        <Text strong>{formatTimeString(attendance.checkInTime)}</Text>
                       </div>
-                    ) : (
-                      <div>
-                        <div style={{ marginBottom: 20 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                            <Text type="secondary">Thời gian Check-in:</Text>
-                            <Text strong style={{ color: '#10b981' }}>
-                              {formatTimeString(attendance.checkInTime)}
-                            </Text>
+
+                      {attendance.status === 'CHECKED_IN' && (
+                        <div className="attend-row attend-row--box">
+                          <div>
+                            <Text strong>Nhận bệnh nhân mới</Text>
+                            <div style={{ fontSize: 12, color: '#8c8c8c' }}>
+                              {attendance.isAcceptingPatients !== false ? 'Đang nhận thêm bệnh nhân vào phòng' : 'Tạm dừng nhận bệnh nhân mới'}
+                            </div>
                           </div>
-
-                          {attendance.status === 'CHECKED_IN' && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '12px 0 16px 0', padding: '10px 12px', background: '#f8fafc', borderRadius: 8, border: '1px solid #edf2f7' }}>
-                              <Space direction="vertical" size={0}>
-                                <Text strong style={{ fontSize: 13, color: '#1e293b' }}>Nhận bệnh nhân mới</Text>
-                                <Text type="secondary" style={{ fontSize: 11, display: 'block', maxWidth: 220 }}>
-                                  {attendance.isAcceptingPatients !== false 
-                                    ? 'Sẵn sàng nhận thêm bệnh nhân vào hàng đợi' 
-                                    : 'Dừng nhận thêm bệnh nhân mới vào phòng khám'}
-                                </Text>
-                              </Space>
-                              <Switch
-                                checked={attendance.isAcceptingPatients !== false}
-                                onChange={(checked) => handleToggleAccepting(attendance.id, checked)}
-                                checkedChildren="Bật"
-                                unCheckedChildren="Tắt"
-                              />
-                            </div>
-                          )}
-
-                          {attendance.status === 'CHECKED_OUT' && (
-                            <>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                                <Text type="secondary">Thời gian Check-out:</Text>
-                                <Text strong>{formatTimeString(attendance.checkOutTime)}</Text>
-                              </div>
-                              <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: 6, borderLeft: '3px solid #64748b' }}>
-                                <Text type="secondary" style={{ display: 'block', fontSize: 11 }}>Lý do Checkout:</Text>
-                                <Text strong style={{ fontSize: 13 }}>{attendance.checkoutReason}</Text>
-                              </div>
-                            </>
-                          )}
+                          <Switch
+                            checked={attendance.isAcceptingPatients !== false}
+                            onChange={(checked) => handleToggleAccepting(attendance.id, checked)}
+                          />
                         </div>
+                      )}
 
-                        {attendance.status === 'CHECKED_IN' && (
-                          checkOutStatus.allowed ? (
-                            <Button
-                              danger
-                              type="primary"
-                              icon={<LogoutOutlined />}
-                              size="large"
-                              block
-                              style={{ height: 42, borderRadius: 8, fontWeight: 'bold' }}
-                              onClick={() => handleOpenCheckOut(attendance)}
-                            >
-                              Báo cáo Kết thúc ca trực
-                            </Button>
-                          ) : (
-                            <div style={{ padding: '4px 0' }}>
-                              <Paragraph type="danger" style={{ marginBottom: 0, fontWeight: 500 }}>
-                                {checkOutStatus.reason}
-                              </Paragraph>
-                            </div>
-                          )
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </Card>
-              </Col>
+                      {attendance.status === 'CHECKED_OUT' && (
+                        <>
+                          <div className="attend-row">
+                            <Text type="secondary">Kết thúc</Text>
+                            <Text strong>{formatTimeString(attendance.checkOutTime)}</Text>
+                          </div>
+                          <div className="attend-row">
+                            <Text type="secondary">Lý do</Text>
+                            <Text>{attendance.checkoutReason}</Text>
+                          </div>
+                        </>
+                      )}
+
+                      {attendance.status === 'CHECKED_IN' &&
+                        (checkOutStatus.allowed ? (
+                          <Button danger block icon={<LogoutOutlined />} onClick={() => handleOpenCheckOut(attendance)}>
+                            Kết thúc ca trực
+                          </Button>
+                        ) : (
+                          <Text type="secondary" style={{ fontSize: 12 }}>{checkOutStatus.reason}</Text>
+                        ))}
+                    </>
+                  )}
+                </div>
+              </section>
             );
           })}
-        </Row>
+        </div>
       )}
 
       {/* Modal checkout reason selection */}
       <Modal
-        title={
-          <Title level={4} style={{ margin: 0, paddingBottom: 8, borderBottom: '1px solid #f0f0f0' }}>
-            Báo cáo Kết thúc ca trực (Check-out)
-          </Title>
-        }
+        title="Kết thúc ca trực"
         open={checkoutModalVisible}
         onOk={handleCheckOutSubmit}
         onCancel={() => setCheckoutModalVisible(false)}
         confirmLoading={submitting}
-        okText="Xác nhận Check-out"
+        okText="Kết thúc ca"
         cancelText="Hủy"
         width={450}
-        style={{ top: 100 }}
       >
-        <div style={{ padding: '16px 0' }}>
+        <div>
           <Paragraph type="secondary">
             Vui lòng chọn lý do kết thúc ca trực của bạn hôm nay:
           </Paragraph>
@@ -546,6 +441,6 @@ export default function DoctorAttendancePage() {
           </Form>
         </div>
       </Modal>
-    </div>
+    </PageContainer>
   );
 }

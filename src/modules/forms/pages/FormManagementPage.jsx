@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { Table, Button, Card, Tag, Space, Switch, Select, Typography, message, Tooltip } from 'antd';
-import { PlusOutlined, EditOutlined, PrinterOutlined } from '@ant-design/icons';
+import { useState, useEffect } from 'react';
+import { PageContainer, PageHeader, SectionCard, FilterBar, FilterField } from '../../../components/Page/Page';
+import { Table, Button, Tag, Space, Switch, Select, message, Tooltip } from 'antd';
+import { PlusOutlined, EditOutlined, PrinterOutlined, FileTextOutlined } from '@ant-design/icons';
 import { formService } from '../../../services/formService';
 import FormTemplateModal from '../components/FormTemplateModal';
 import PrintPreviewModal from '../components/PrintPreviewModal';
 
-const { Title, Paragraph } = Typography;
 
 const CATEGORY_MAP = {
   INVOICE: { color: 'green', label: 'Hóa đơn & Thanh toán' },
@@ -98,7 +98,8 @@ export default function FormManagementPage() {
 
   const columns = [
     {
-      title: 'Tên mẫu biểu mẫu',
+      title: 'Tên biểu mẫu',
+      width: 280,
       dataIndex: 'name',
       key: 'name',
       render: (text, record) => (
@@ -173,7 +174,7 @@ export default function FormManagementPage() {
             <Tooltip title="In thử nghiệm">
               <Button
                 type="text"
-                icon={<PrinterOutlined style={{ color: '#059669' }} />}
+                icon={<PrinterOutlined style={{ color: '#237804' }} />}
                 onClick={() => handlePrintPreview(record)}
                 size="small"
               />
@@ -185,65 +186,56 @@ export default function FormManagementPage() {
   ];
 
   return (
-    <div style={{ padding: '16px', background: '#f5f5f5', minHeight: 'calc(100vh - 48px)' }}>
-      <div style={{ marginBottom: '16px', maxWidth: 1200, margin: '0 auto 16px auto', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div>
-          <Title level={4} style={{ margin: 0 }}>Cấu hình mẫu in & biểu mẫu</Title>
-          <Paragraph style={{ margin: 0, color: '#8c8c8c', fontSize: '12px' }}>
-            Thiết kế mẫu in hóa đơn thanh toán, đơn thuốc điện tử, mẫu kết quả xét nghiệm và kết quả siêu âm lâm sàng.
-          </Paragraph>
-        </div>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={handleAdd}
-          size="small"
-          style={{ backgroundColor: '#059669', borderColor: '#059669' }}
-        >
-          Thêm biểu mẫu
-        </Button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        icon={<FileTextOutlined />}
+        title="Biểu mẫu & mẫu in"
+        description="Mẫu in hóa đơn, đơn thuốc, kết quả xét nghiệm, siêu âm và mẫu nhập liệu lâm sàng."
+        extra={<Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>Thêm biểu mẫu</Button>}
+      />
 
-      <Card size="small" style={{ maxWidth: 1200, margin: '0 auto', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-        <Space style={{ marginBottom: 16 }} size="small">
-          <span>Loại:</span>
+      <FilterBar>
+        <FilterField label="Loại">
           <Select
             allowClear
-            placeholder="Tất cả loại"
-            style={{ width: 180 }}
+            placeholder="Tất cả"
+            style={{ width: 200 }}
             value={filterType}
             onChange={setFilterType}
-            size="small"
-          >
-            <Select.Option value="PRINT_TEMPLATE">Mẫu in ra giấy (Print Template)</Select.Option>
-            <Select.Option value="CLINICAL_TEMPLATE">Mẫu nhập liệu lâm sàng (Clinical Template)</Select.Option>
-          </Select>
-
-          <span>Nhóm nghiệp vụ:</span>
+            options={[
+              { value: 'PRINT_TEMPLATE', label: 'Mẫu in ra giấy' },
+              { value: 'CLINICAL_TEMPLATE', label: 'Mẫu nhập liệu lâm sàng' },
+            ]}
+          />
+        </FilterField>
+        <FilterField label="Nghiệp vụ">
           <Select
             allowClear
-            placeholder="Tất cả nhóm"
-            style={{ width: 180 }}
+            placeholder="Tất cả"
+            style={{ width: 200 }}
             value={filterCategory}
             onChange={setFilterCategory}
-            size="small"
-          >
-            <Select.Option value="INVOICE">Hóa đơn & Thanh toán</Select.Option>
-            <Select.Option value="PRESCRIPTION">Đơn thuốc</Select.Option>
-            <Select.Option value="LAB_RESULT">Kết quả xét nghiệm</Select.Option>
-            <Select.Option value="ULTRASOUND_RESULT">Kết quả siêu âm</Select.Option>
-          </Select>
-        </Space>
+            options={[
+              { value: 'INVOICE', label: 'Hóa đơn & thanh toán' },
+              { value: 'PRESCRIPTION', label: 'Đơn thuốc' },
+              { value: 'LAB_RESULT', label: 'Kết quả xét nghiệm' },
+              { value: 'ULTRASOUND_RESULT', label: 'Kết quả siêu âm' },
+            ]}
+          />
+        </FilterField>
+      </FilterBar>
 
+      <SectionCard title={`${data.length} biểu mẫu`} bodyPadding={false}>
         <Table
           dataSource={data}
           columns={columns}
           rowKey="id"
           loading={loading}
           size="small"
-          pagination={{ pageSize: 10, size: 'small' }}
+          scroll={{ x: 1150 }}
+          pagination={{ pageSize: 20, showTotal: (n) => `${n} biểu mẫu` }}
         />
-      </Card>
+      </SectionCard>
 
       <FormTemplateModal
         visible={editorVisible}
@@ -258,6 +250,6 @@ export default function FormManagementPage() {
         onCancel={() => setPreviewVisible(false)}
         record={selectedForm}
       />
-    </div>
+    </PageContainer>
   );
 }

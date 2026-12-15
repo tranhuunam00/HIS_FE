@@ -62,7 +62,7 @@ export default function StaffCertificateModal({ visible, staff, onClose, onRefre
       onOk={handleSubmit}
       onCancel={onClose}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={550}
       size="small"
     >

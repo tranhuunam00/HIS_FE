@@ -1,160 +1,82 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Row, Col, Card, Table, Button, Form, Select, InputNumber,
-  Input, Space, Tag, Typography, message, Divider, Tooltip, Empty, Alert, Modal, Badge
+  Table, Button, Form, Select, InputNumber, Input, Space, Typography, message, Tooltip, Alert, Modal, Segmented,
+  DatePicker, Spin, Row, Col, Dropdown,
 } from 'antd';
 import {
-  MedicineBoxOutlined, SearchOutlined, CheckCircleOutlined,
-  DeleteOutlined, PlusOutlined, UserOutlined, PlayCircleOutlined,
-  ArrowRightOutlined, CompassOutlined, FileTextOutlined, EditOutlined,
-  CloseCircleOutlined, UndoOutlined
+  MedicineBoxOutlined, CheckCircleOutlined, DeleteOutlined, PlusOutlined, PlayCircleOutlined, ArrowRightOutlined,
+  FileTextOutlined, EditOutlined, UndoOutlined, SyncOutlined, MoreOutlined, ClockCircleOutlined,
 } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import { visitService } from '../../../services/visitService';
 import { medicalService } from '../../../services/medicalService';
 import { billingService } from '../../../services/billingService';
-import { authAdminService } from '../../../services/authAdminService';
 import { attendanceService } from '../../../services/attendanceService';
 import { roomService } from '../../../services/roomService';
 import { staffService } from '../../../services/staffService';
+import { PageContainer, PageHeader, SectionCard, EmptyState, StatusTag } from '../../../components/Page/Page';
+import usePermissions, { getActiveBranchId } from '../../../hooks/usePermissions';
+import { VISIT_STATUS_META, ORDER_ITEM_STATUS_META } from '../../../constants/status';
+import { formatCurrency, formatDate, GENDER_LABEL, EMPTY_TEXT, getAge, API_DATE_FORMAT } from '../../../utils/format';
+import './CashierPage.css';
+import './OrderManagementPage.css';
 
-const { Title, Text } = Typography;
-const { Option } = Select;
+const { Text } = Typography;
 
-const getPaymentStatusTag = (item) => (
-  item.isPaid
-    ? <Tag color="green" style={{ margin: 0, fontSize: 10 }}>Đã thu</Tag>
-    : <Tag color="orange" style={{ margin: 0, fontSize: 10 }}>Chưa thu</Tag>
-);
-
-const getExecutionStatusTag = (item) => {
-  if (item.status === 'COMPLETED') {
-    return <Tag color="green" style={{ margin: 0, fontSize: 10 }}>Đã thực hiện</Tag>;
-  }
-  if (item.status === 'IN_PROGRESS') {
-    return <Tag color="blue" style={{ margin: 0, fontSize: 10 }}>Đang thực hiện</Tag>;
-  }
-  if (item.status === 'CANCELLED') {
-    return <Tag color="red" style={{ margin: 0, fontSize: 10 }}>Đã hủy</Tag>;
-  }
-  return <Tag color="gold" style={{ margin: 0, fontSize: 10 }}>Chờ thực hiện</Tag>;
-};
-
-const formatDateStr = (date) => {
-  const d = new Date(date);
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  const year = d.getFullYear();
-  return `${year}-${month}-${day}`;
-};
-
-const getTodayStr = () => {
-  return formatDateStr(new Date());
-};
-
+const formatDateStr = (date) => dayjs(date).format(API_DATE_FORMAT);
+const getTodayStr = () => formatDateStr(new Date());
 const getWeekRange = () => {
-  const today = new Date();
-  const dayOfWeek = today.getDay();
-  const distanceToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  const monday = new Date(today);
-  monday.setDate(today.getDate() + distanceToMonday);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  return {
-    startDate: formatDateStr(monday),
-    endDate: formatDateStr(sunday),
-  };
+  const today = dayjs();
+  const monday = today.subtract((today.day() + 6) % 7, 'day');
+  return { startDate: formatDateStr(monday), endDate: formatDateStr(monday.add(6, 'day')) };
 };
+const getMonthRange = () => ({
+  startDate: formatDateStr(dayjs().startOf('month')),
+  endDate: formatDateStr(dayjs().endOf('month')),
+});
 
-const getMonthRange = () => {
-  const today = new Date();
-  const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-  const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-  return {
-    startDate: formatDateStr(firstDay),
-    endDate: formatDateStr(lastDay),
-  };
-};
-
+/** Giá niêm yết đang hiệu lực tại ngày chỉ định. */
 const getActivePriceObjectAtDate = (prices, targetDate) => {
   if (!prices || prices.length === 0) return null;
-  const listedPrices = prices.filter(p => p.priceType === 'LISTED');
-  if (listedPrices.length === 0) {
-    return prices[0] || null;
-  }
-  
-  const targetTime = new Date(targetDate).setHours(0, 0, 0, 0);
-  
-  const eligiblePrices = listedPrices.filter(p => {
-    const effTime = new Date(p.effectiveDate).setHours(0, 0, 0, 0);
-    return effTime <= targetTime;
-  });
-  
-  if (eligiblePrices.length === 0) {
-    const sorted = [...listedPrices].sort((a, b) => 
-      new Date(a.effectiveDate).getTime() - new Date(b.effectiveDate).getTime()
-    );
-    return sorted[0];
-  }
-  
-  const sorted = eligiblePrices.sort((a, b) => 
-    new Date(b.effectiveDate).getTime() - new Date(a.effectiveDate).getTime()
-  );
-  return sorted[0];
+  const listed = prices.filter((p) => p.priceType === 'LISTED');
+  if (listed.length === 0) return prices[0] || null;
+  const target = dayjs(targetDate).startOf('day');
+  const eligible = listed.filter((p) => !dayjs(p.effectiveDate).startOf('day').isAfter(target));
+  const pool = eligible.length ? eligible : listed;
+  const sorted = [...pool].sort((a, b) => dayjs(a.effectiveDate).valueOf() - dayjs(b.effectiveDate).valueOf());
+  return eligible.length ? sorted[sorted.length - 1] : sorted[0];
 };
 
-const WORKLIST_SCOPES = {
-  OPEN: [
-    'WAITING_CLINICAL_EXAM',
-    'WAITING_SERVICE',
-    'WAITING_CONCLUSION',
-    'IN_CLINICAL_EXAM',
-    'IN_SERVICE',
-    'IN_CONCLUSION',
-    'CLINICAL_EXAM_DONE',
-    'ALL_SERVICES_DONE',
-    'WAITING_RESULTS',
-  ],
-  ACCEPTED: [
-    'IN_CLINICAL_EXAM',
-    'IN_SERVICE',
-    'IN_CONCLUSION',
-    'CLINICAL_EXAM_DONE',
-    'ALL_SERVICES_DONE',
-    'WAITING_RESULTS',
-    'COMPLETED',
-  ],
-  WAITING_RESULTS: ['WAITING_RESULTS'],
-  DONE: ['COMPLETED'],
+const DATE_FILTERS = [
+  { value: 'TODAY', label: 'Hôm nay' },
+  { value: 'WEEK', label: 'Tuần' },
+  { value: 'MONTH', label: 'Tháng' },
+  { value: 'CUSTOM', label: 'Ngày…' },
+];
+
+/** Trạng thái của lượt khám trong phạm vi phòng đang trực. */
+const ROOM_STATUS_META = {
+  WAITING: { label: 'Chờ thực hiện', color: 'orange' },
+  IN_PROGRESS: { label: 'Đang thực hiện', color: 'blue' },
+  WAITING_RESULTS: { label: 'Chờ kết quả', color: 'magenta' },
+  DONE: { label: 'Hoàn thành', color: 'green' },
+};
+const ROOM_STATUS_KEYS = Object.keys(ROOM_STATUS_META);
+
+const RESULT_STATUS_META = {
+  PENDING: { label: 'Trả sau', color: 'warning' },
+  COMPLETED: { label: 'Đã trả KQ', color: 'blue' },
 };
 
-const getVisitStatusTag = (status) => {
-  switch (status) {
-    case 'WAITING_CLINICAL_EXAM':
-      return <Tag color="blue" style={{ margin: 0, fontSize: 10 }}>Chờ khám lâm sàng</Tag>;
-    case 'IN_CLINICAL_EXAM':
-      return <Tag color="geekblue" style={{ margin: 0, fontSize: 10 }}>Đang khám lâm sàng</Tag>;
-    case 'CLINICAL_EXAM_DONE':
-      return <Tag color="cyan" style={{ margin: 0, fontSize: 10 }}>Đã khám lâm sàng</Tag>;
-    case 'WAITING_SERVICE':
-      return <Tag color="purple" style={{ margin: 0, fontSize: 10 }}>Chờ làm dịch vụ</Tag>;
-    case 'IN_SERVICE':
-      return <Tag color="magenta" style={{ margin: 0, fontSize: 10 }}>Đang làm dịch vụ</Tag>;
-    case 'ALL_SERVICES_DONE':
-      return <Tag color="green" style={{ margin: 0, fontSize: 10 }}>Đã xong dịch vụ</Tag>;
-    case 'WAITING_RESULTS':
-      return <Tag color="warning" style={{ margin: 0, fontSize: 10 }}>Chờ kết quả</Tag>;
-    case 'WAITING_CONCLUSION':
-      return <Tag color="orange" style={{ margin: 0, fontSize: 10 }}>Chờ kết luận</Tag>;
-    case 'IN_CONCLUSION':
-      return <Tag color="volcano" style={{ margin: 0, fontSize: 10 }}>Đang kết luận</Tag>;
-    case 'COMPLETED':
-      return <Tag color="success" style={{ margin: 0, fontSize: 10 }}>Hoàn thành</Tag>;
-    case 'CANCELLED':
-      return <Tag color="error" style={{ margin: 0, fontSize: 10 }}>Đã hủy</Tag>;
-    default:
-      return <Tag style={{ margin: 0, fontSize: 10 }}>{status}</Tag>;
-  }
+const PAID_META = {
+  true: { label: 'Đã thu', color: 'green' },
+  false: { label: 'Chưa thu', color: 'orange' },
 };
+
+const TRANSFER_STATES = [
+  { value: 'WAITING', label: 'Chờ vào phòng' },
+  { value: 'CONCLUSION', label: 'Chờ kết luận' },
+];
 
 export default function OrderManagementPage() {
   const [visits, setVisits] = useState([]);
@@ -178,11 +100,10 @@ export default function OrderManagementPage() {
   const [form] = Form.useForm();
   const [addingItem, setAddingItem] = useState(false);
   
-  const [currentUser, setCurrentUser] = useState(null);
+  const { currentUser, can } = usePermissions();
   const [activeAttendances, setActiveAttendances] = useState([]);
   
   const [rooms, setRooms] = useState([]);
-  const [doctors, setDoctors] = useState([]);
   const [roomDoctors, setRoomDoctors] = useState([]);
   const [loadingRoomDoctors, setLoadingRoomDoctors] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState(undefined);
@@ -194,7 +115,7 @@ export default function OrderManagementPage() {
   const [selectedOrderItem, setSelectedOrderItem] = useState(null);
   const [resultNotes, setResultNotes] = useState('');
   
-  const [activeBranchId, setActiveBranchId] = useState(localStorage.getItem('activeBranchId'));
+  const [activeBranchId, setActiveBranchId] = useState(getActiveBranchId());
 
   useEffect(() => {
     loadSpecialties();
@@ -202,7 +123,6 @@ export default function OrderManagementPage() {
   }, []);
 
   useEffect(() => {
-    loadUserProfile();
     loadMetadata();
     setSelectedVisit(null);
     setOrder(null);
@@ -214,85 +134,30 @@ export default function OrderManagementPage() {
 
   useEffect(() => {
     const handleBranchChange = () => {
-      setActiveBranchId(localStorage.getItem('activeBranchId'));
+      setActiveBranchId(getActiveBranchId());
     };
     window.addEventListener('branchChanged', handleBranchChange);
     return () => window.removeEventListener('branchChanged', handleBranchChange);
   }, []);
 
-  const getRoomScopedStatus = (v) => {
-    const roomId = v.currentRoomId;
-    if (!roomId) return getVisitStatusTag(v.status);
-    
-    const currentRoom = rooms.find(r => r.id === roomId);
-    if (!currentRoom) return getVisitStatusTag(v.status);
-    
-    if (currentRoom.type === 'CLINIC') {
-      if (['WAITING_CLINICAL_EXAM', 'WAITING_CONCLUSION'].includes(v.status)) {
-        return <Tag color="orange" style={{ margin: 0, fontSize: 10 }}>Chờ thực hiện</Tag>;
-      }
-      if (['IN_CLINICAL_EXAM', 'IN_CONCLUSION'].includes(v.status)) {
-        return <Tag color="blue" style={{ margin: 0, fontSize: 10 }}>Đang thực hiện</Tag>;
-      }
-      return <Tag color="green" style={{ margin: 0, fontSize: 10 }}>Đã hoàn thành</Tag>;
-    }
-    
-    const orderItems = v.order?.items || [];
-    const serviceIds = currentRoom.serviceIds || [];
-    const roomItems = orderItems.filter(item => serviceIds.includes(item.serviceId));
-    
-    if (roomItems.length === 0) {
-      return getVisitStatusTag(v.status);
-    }
-    
-    const allDone = roomItems.every(item => item.status === 'COMPLETED' && item.resultStatus !== 'PENDING');
-    if (allDone) {
-      return <Tag color="green" style={{ margin: 0, fontSize: 10 }}>Đã hoàn thành</Tag>;
-    }
-    
-    const anyActive = roomItems.some(item => item.status === 'IN_PROGRESS' || item.status === 'COMPLETED');
-    if (anyActive) {
-      return <Tag color="blue" style={{ margin: 0, fontSize: 10 }}>Đang thực hiện</Tag>;
-    }
-    
-    return <Tag color="orange" style={{ margin: 0, fontSize: 10 }}>Chờ thực hiện</Tag>;
-  };
-
   const loadMetadata = async () => {
     if (!activeBranchId) return;
     try {
-      const [roomList, staffList] = await Promise.all([
-        roomService.getRooms(activeBranchId),
-        staffService.getStaffList({ branchId: activeBranchId, title: 'DOCTOR' }),
-      ]);
+      const roomList = await roomService.getRooms(activeBranchId);
       setRooms(roomList.filter((r) => r.isActive));
-      setDoctors(staffList.filter((s) => s.isActive));
     } catch (err) {
       console.error('Error loading metadata:', err);
     }
   };
 
-  const loadUserProfile = async () => {
-    try {
-      const user = await authAdminService.getCurrentUser();
-      setCurrentUser(user);
-      if (user.staff) {
-        const today = getTodayStr();
-        const status = await attendanceService.getTodayStatus(user.staff.id, today);
-        setActiveAttendances(status.filter(a => a.status === 'CHECKED_IN'));
-      }
-    } catch (err) {
-      console.error('Error loading user profile:', err);
-    }
-  };
-
-  const hasBranchPermission = (permissionField) => {
-    if (!currentUser) return false;
-    if (currentUser.roleName === 'SUPER_ADMIN' || currentUser.username === 'admin' || currentUser.email === 'admin@hisdaocare.com') return true;
-    if (!activeBranchId) return false;
-    const branchPerm = currentUser.scopedPermissions?.find(p => p.branchId === activeBranchId);
-    return branchPerm ? !!branchPerm[permissionField] : false;
-  };
+  // Bác sĩ/kỹ thuật viên phải điểm danh ca trực mới được tiếp nhận
+  useEffect(() => {
+    if (!currentUser?.staff) return;
+    attendanceService
+      .getTodayStatus(currentUser.staff.id, getTodayStr())
+      .then((list) => setActiveAttendances(list.filter((a) => a.status === 'CHECKED_IN')))
+      .catch(() => setActiveAttendances([]));
+  }, [currentUser, activeBranchId]);
 
   const fetchStatsVisits = async () => {
     if (!activeBranchId) return;
@@ -415,7 +280,7 @@ export default function OrderManagementPage() {
       setOrder(data);
     } catch (err) {
       console.error(err);
-      message.error('Lỗi khi lấy thông tin đơn dịch vụ');
+      message.error('Không tải được phiếu chỉ định');
     } finally {
       setLoadingOrder(false);
     }
@@ -431,7 +296,7 @@ export default function OrderManagementPage() {
         price: values.price,
       });
       setOrder(updatedOrder);
-      message.success('Thêm dịch vụ thành công');
+      message.success('Đã thêm chỉ định');
       form.resetFields(['specialtyId', 'serviceId', 'price']);
       form.setFieldsValue({ quantity: 1 });
       setServices([]);
@@ -443,28 +308,12 @@ export default function OrderManagementPage() {
     }
   };
 
-  const handleUpdateItemStatus = async (itemId, newStatus) => {
-    if (!order) return;
-    try {
-      const performedById = currentUser?.staff?.id;
-      const updatedOrder = await billingService.updateOrderItem(order.id, itemId, { 
-        status: newStatus, 
-        performedById 
-      });
-      setOrder(updatedOrder);
-      message.success('Cap nhat trang thai thanh cong');
-    } catch (err) {
-      console.error(err);
-      message.error('Khong the cap nhat trang thai');
-    }
-  };
-
   const handleDeleteItem = async (itemId) => {
     if (!order) return;
     try {
       const updatedOrder = await billingService.deleteOrderItem(order.id, itemId);
       setOrder(updatedOrder);
-      message.success('Xóa dịch vụ thành công');
+      message.success('Đã xóa chỉ định');
     } catch (err) {
       console.error(err);
       message.error('Không thể xóa dịch vụ');
@@ -477,11 +326,11 @@ export default function OrderManagementPage() {
       const doctorId = currentUser?.staff?.id;
       const updatedVisit = await visitService.acceptPatient(selectedVisit.id, doctorId);
       setSelectedVisit(updatedVisit);
-      message.success('Tiep nhan benh nhan thanh cong!');
+      message.success('Đã tiếp nhận bệnh nhân');
       fetchVisits();
     } catch (err) {
       console.error(err);
-      message.error(err.response?.data?.message || 'Khong the tiep nhan benh nhan');
+      message.error(err.response?.data?.message || 'Không tiếp nhận được bệnh nhân');
     }
   };
 
@@ -490,7 +339,7 @@ export default function OrderManagementPage() {
     try {
       const updatedVisit = await visitService.completePatient(selectedVisit.id);
       setSelectedVisit(updatedVisit);
-      message.success('Hoàn thành lượt khám thành công!');
+      message.success('Đã hoàn thành lượt khám');
       fetchVisits();
       // Automatically open the Transfer modal for the doctor to choose manually
       handleOpenTransfer(updatedVisit);
@@ -524,7 +373,7 @@ export default function OrderManagementPage() {
           performedById: currentUser?.staff?.id
         });
       }
-      message.success('Đã hoàn tất tất cả dịch vụ của phòng này!');
+      message.success('Đã hoàn tất dịch vụ của phòng');
       fetchOrder(selectedVisit.id);
       fetchVisits();
       const updatedVisit = await visitService.getVisitById(selectedVisit.id);
@@ -583,7 +432,7 @@ export default function OrderManagementPage() {
     formTransfer.setFieldsValue({
       roomId: initialRoomId,
       doctorId: visit.currentDoctorId || undefined,
-      status: visit.status === 'ADMITTED' ? 'WAITING' : (visit.status === 'WAITING' ? 'WAITING' : visit.status),
+      status: 'WAITING',
     });
     
     if (initialRoomId) {
@@ -598,21 +447,17 @@ export default function OrderManagementPage() {
   const handleSaveTransfer = async () => {
     if (!selectedVisit) return;
     try {
-      setSavingTransfer(true);
       const values = await formTransfer.validateFields();
+      setSavingTransfer(true);
       
-      const targetRoom = rooms.find(r => r.id === values.roomId);
-      let status = values.status;
-      
-      if (targetRoom && targetRoom.type === 'CLINIC') {
-        if (values.status === 'WAITING' || !values.status) {
-          status = 'WAITING_CLINICAL_EXAM';
-        }
-      } else if (targetRoom && targetRoom.type !== 'CLINIC') {
-        if (values.status === 'WAITING' || !values.status) {
-          status = 'WAITING_SERVICE';
-        }
-      }
+      const targetRoom = rooms.find((r) => r.id === values.roomId);
+      const isClinic = targetRoom?.type === 'CLINIC';
+      const statusByChoice = {
+        WAITING: isClinic ? 'WAITING_CLINICAL_EXAM' : 'WAITING_SERVICE',
+        IN_PROGRESS: isClinic ? 'IN_CLINICAL_EXAM' : 'IN_SERVICE',
+        CONCLUSION: 'WAITING_CONCLUSION',
+      };
+      const status = statusByChoice[values.status] || statusByChoice.WAITING;
 
       const updatedVisit = await visitService.transferRoom(selectedVisit.id, {
         roomId: values.roomId,
@@ -620,13 +465,13 @@ export default function OrderManagementPage() {
         status: status
       });
 
-      message.success('Điều phối chuyển phòng khám thành công!');
+      message.success(`Đã điều phối tới ${targetRoom?.name || 'phòng mới'}`);
       setSelectedVisit(updatedVisit);
       setTransferVisible(false);
       fetchVisits();
     } catch (err) {
-      console.error(err);
-      message.error(err.response?.data?.message || 'Chuyển phòng thất bại. Vui lòng kiểm tra lịch trực/điểm danh của bác sĩ.');
+      if (err?.errorFields) return;
+      message.error(err.response?.data?.message || 'Điều phối thất bại. Kiểm tra lịch trực và điểm danh của bác sĩ.');
     } finally {
       setSavingTransfer(false);
     }
@@ -643,7 +488,7 @@ export default function OrderManagementPage() {
         performedById
       });
       setOrder(updatedOrder);
-      message.success('Cap nhat ket qua dich vu thanh cong!');
+      message.success('Đã lưu kết quả dịch vụ');
       fetchVisits();
       if (selectedVisit) {
         const updatedVisit = await visitService.getVisitById(selectedVisit.id);
@@ -651,7 +496,7 @@ export default function OrderManagementPage() {
       }
     } catch (err) {
       console.error(err);
-      message.error(err.response?.data?.message || 'Khong the cap nhat ket qua');
+      message.error(err.response?.data?.message || 'Không lưu được kết quả');
     }
   };
 
@@ -748,790 +593,410 @@ export default function OrderManagementPage() {
     return items.filter((item) => serviceIds.includes(item.serviceId));
   };
 
-  const orderItemColumns = [
-    {
-      title: 'Dịch vụ y tế',
-      dataIndex: ['service', 'name'],
-      key: 'serviceName',
-      render: (text, record) => (
-        <div>
-          <Text strong style={{ fontSize: 13 }}>{text}</Text>
-          <div>
-            <Tag color="cyan" style={{ fontSize: 10 }}>{record.service?.code}</Tag>
-            <Tag color="blue" style={{ fontSize: 10 }}>{record.service?.category}</Tag>
-            {record.performedBy?.fullName && (
-              <Tag color="default" style={{ fontSize: 10, background: '#f3f4f6', border: '1px solid #e5e7eb' }}>
-                BS: {record.performedBy.fullName}
-              </Tag>
-            )}
-            {record.resultNotes && (
-              <div style={{ marginTop: 4, padding: '4px 8px', background: '#f0fdf4', borderRadius: 4, borderLeft: '3px solid #10b981', fontSize: 11 }}>
-                <strong>Ket qua:</strong> {record.resultNotes}
-              </div>
-            )}
-          </div>
-        </div>
-      )
-    },
-    {
-      title: 'Đơn giá',
-      dataIndex: 'price',
-      key: 'price',
-      align: 'right',
-      width: 120,
-      render: price => <Text strong>{Number(price).toLocaleString('vi-VN')}đ</Text>
-    },
-    {
-      title: 'SL',
-      dataIndex: 'quantity',
-      key: 'quantity',
-      align: 'center',
-      width: 50,
-    },
-    {
-      title: 'Thành tiền',
-      key: 'total',
-      align: 'right',
-      width: 120,
-      render: (_, record) => (
-        <Text type="success" strong>
-          {(Number(record.price) * record.quantity).toLocaleString('vi-VN')}đ
-        </Text>
-      )
-    },
-    {
-      title: 'Trạng thái',
-      key: 'status',
-      align: 'center',
-      width: 140,
-      render: (_, record) => {
+  const myStaffId = currentUser?.staff?.id;
+  const notOnDuty = !!currentUser?.staff && activeAttendances.length === 0;
+  const currentRoom = rooms.find((r) => r.id === selectedVisit?.currentRoomId);
+  const isServiceRoom = !!currentRoom && currentRoom.type !== 'CLINIC';
+  const roomItems = getRoomScopedOrderItems();
+  const roomTotal = roomItems.reduce((s, i) => s + Number(i.price) * i.quantity, 0);
+
+  const renderItemActions = (record) => {
+    const isMine = record.performedById === myStaffId;
+    const canEdit = !record.performedById || isMine;
+    const performer = record.performedBy?.fullName || 'bác sĩ khác';
+    const lockedTip = `Chỉ ${performer} (người đã nhận) mới thao tác được`;
+
+    if (record.status === 'PENDING') {
+      if (!record.isPaid) {
         return (
-          <Space direction="vertical" size={2} style={{ alignItems: 'center' }}>
-            {record.status === 'COMPLETED' ? (
-              <Tag color="green">Đã thực hiện</Tag>
-            ) : record.status === 'IN_PROGRESS' ? (
-              <Tag color="blue">Đang thực hiện</Tag>
-            ) : record.status === 'CANCELLED' ? (
-              <Tag color="red">Đã hủy</Tag>
-            ) : (
-              <Tag color="orange">Chờ thực hiện</Tag>
-            )}
-            {record.status === 'COMPLETED' && (
-              record.resultStatus === 'PENDING' ? (
-                <Tag color="warning" style={{ fontSize: 10 }}>Trả sau (Chờ KQ)</Tag>
-              ) : record.resultStatus === 'COMPLETED' ? (
-                <Tag color="blue" style={{ fontSize: 10 }}>Đã trả KQ</Tag>
-              ) : null
-            )}
+          <Space size={4}>
+            <Text type="secondary" style={{ fontSize: 12 }}>Chờ thu tiền</Text>
+            <Tooltip title="Xóa chỉ định chưa thu">
+              <Button type="text" danger icon={<DeleteOutlined />} aria-label="Xóa" onClick={() => Modal.confirm({
+                title: `Xóa chỉ định ${record.service?.name}?`,
+                okText: 'Xóa',
+                okButtonProps: { danger: true },
+                cancelText: 'Giữ lại',
+                onOk: () => handleDeleteItem(record.id),
+              })} />
+            </Tooltip>
           </Space>
         );
       }
-    },
-    {
-      title: 'Thao tác',
-      key: 'actions',
-      align: 'center',
-      width: 150,
-      render: (_, record) => {
-        const isAllowedToEdit = !record.performedById || record.performedById === currentUser?.staff?.id;
-        const performerName = record.performedBy?.fullName || 'Bác sĩ khác';
-
-        if (record.status === 'PENDING') {
-          return (
-            <Space>
-              {record.isPaid && (
-                <>
-                  {!record.performedById ? (
-                    <Tooltip title="Nhận thực hiện dịch vụ này">
-                      <Button
-                        type="primary"
-                        size="small"
-                        ghost
-                        icon={<PlayCircleOutlined />}
-                        onClick={() => handleSaveResult(record.id, 'PENDING', 'NONE', '')}
-                      >
-                        Nhận việc
-                      </Button>
-                    </Tooltip>
-                  ) : (
-                    <>
-                      {record.performedById === currentUser?.staff?.id ? (
-                        <Space>
-                          <Tooltip title="Bắt đầu thực hiện chỉ định này">
-                            <Button
-                              type="primary"
-                              size="small"
-                              icon={<PlayCircleOutlined />}
-                              onClick={() => handleSaveResult(record.id, 'IN_PROGRESS', 'NONE', '')}
-                            >
-                              Đang làm
-                            </Button>
-                          </Tooltip>
-                          <Tooltip title="Hủy nhận chỉ định này (trả về hàng đợi)">
-                            <Button
-                              type="text"
-                              danger
-                              size="small"
-                              icon={<CloseCircleOutlined />}
-                              onClick={() => handleSaveResult(record.id, 'PENDING', 'NONE', '', null)}
-                            >
-                              Hủy nhận
-                            </Button>
-                          </Tooltip>
-                        </Space>
-                      ) : (
-                        <Tooltip title={`BS ${performerName} đã nhận chỉ định này`}>
-                          <Button size="small" disabled>
-                            Đã nhận
-                          </Button>
-                        </Tooltip>
-                      )}
-                    </>
-                  )}
-                </>
-              )}
-              {!record.isPaid && (
-                <Text type="secondary" style={{ fontSize: 12 }}>Chưa thu</Text>
-              )}
-              {!record.isPaid && (
-                <Tooltip title="Xóa dịch vụ chưa thực hiện">
-                  <Button
-                    type="text"
-                    danger
-                    icon={<DeleteOutlined />}
-                    onClick={() => handleDeleteItem(record.id)}
-                  />
-                </Tooltip>
-              )}
-            </Space>
-          );
-        }
-        if (record.status === 'IN_PROGRESS') {
-          return (
-            <Space>
-              <Tooltip title={isAllowedToEdit ? "Trả sau (Kết quả bổ sung sau)" : `Chỉ BS ${performerName} đã tiếp nhận mới được trả sau`}>
-                <Button
-                  type="text"
-                  disabled={!isAllowedToEdit}
-                  icon={<FileTextOutlined style={{ color: isAllowedToEdit ? '#d4b106' : '#bfbfbf' }} />}
-                  onClick={() => handleSaveResult(record.id, 'COMPLETED', 'PENDING', '')}
-                />
-              </Tooltip>
-              <Tooltip title={isAllowedToEdit ? "Đã xong / nhập kết quả" : `Chỉ BS ${performerName} đã tiếp nhận mới được nhập kết quả`}>
-                <Button
-                  type="primary"
-                  size="small"
-                  disabled={!isAllowedToEdit}
-                  icon={<CheckCircleOutlined style={{ color: isAllowedToEdit ? '#52c41a' : '#ffffff' }} />}
-                  onClick={() => handleOpenResultModal(record)}
-                >
-                  Đã xong
-                </Button>
-              </Tooltip>
-              {isAllowedToEdit && (
-                <Tooltip title="Hủy trạng thái Đang làm (Quay lại Chờ làm)">
-                  <Button
-                    type="text"
-                    danger
-                    size="small"
-                    icon={<UndoOutlined />}
-                    onClick={() => handleSaveResult(record.id, 'PENDING', 'NONE', '')}
-                  >
-                    Hủy làm
-                  </Button>
-                </Tooltip>
-              )}
-            </Space>
-          );
-        }
-        if (record.status === 'COMPLETED' && hasBranchPermission('canExecuteLaboratory')) {
-          if (record.resultStatus === 'PENDING') {
-            return (
-              <Tooltip title={isAllowedToEdit ? "Viết phiếu kết quả" : `Chỉ BS ${performerName} đã tiếp nhận mới được viết kết quả`}>
-                <Button
-                  type="primary"
-                  size="small"
-                  ghost
-                  disabled={!isAllowedToEdit}
-                  icon={<EditOutlined />}
-                  onClick={() => handleOpenResultModal(record)}
-                >
-                  Viết KQ
-                </Button>
-              </Tooltip>
-            );
-          }
-          if (record.resultStatus === 'COMPLETED') {
-            return (
-              <Tooltip title={isAllowedToEdit ? "Sửa kết quả" : `Chỉ BS ${performerName} đã tiếp nhận mới được sửa kết quả`}>
-                <Button
-                  type="text"
-                  disabled={!isAllowedToEdit}
-                  icon={<EditOutlined style={{ color: isAllowedToEdit ? '#1890ff' : '#bfbfbf' }} />}
-                  onClick={() => handleOpenResultModal(record)}
-                />
-              </Tooltip>
-            );
-          }
-        }
-        return <Text type="secondary" style={{ fontSize: 12 }}>-</Text>;
+      if (!record.performedById) {
+        return <Button icon={<PlayCircleOutlined />} onClick={() => handleSaveResult(record.id, 'PENDING', 'NONE', '')}>Nhận việc</Button>;
       }
+      if (!isMine) {
+        return <Tooltip title={lockedTip}><Text type="secondary" style={{ fontSize: 12 }}>{performer} đã nhận</Text></Tooltip>;
+      }
+      return (
+        <Space size={4}>
+          <Button type="primary" icon={<PlayCircleOutlined />} onClick={() => handleSaveResult(record.id, 'IN_PROGRESS', 'NONE', '')}>Bắt đầu</Button>
+          <Tooltip title="Trả chỉ định về hàng chờ">
+            <Button type="text" icon={<UndoOutlined />} aria-label="Hủy nhận" onClick={() => handleSaveResult(record.id, 'PENDING', 'NONE', '', null)} />
+          </Tooltip>
+        </Space>
+      );
     }
+
+    if (record.status === 'IN_PROGRESS') {
+      return (
+        <Space size={4}>
+          <Tooltip title={canEdit ? '' : lockedTip}>
+            <Button type="primary" icon={<CheckCircleOutlined />} disabled={!canEdit} onClick={() => handleOpenResultModal(record)}>Nhập KQ</Button>
+          </Tooltip>
+          <Dropdown
+            disabled={!canEdit}
+            trigger={['click']}
+            menu={{
+              items: [
+                { key: 'later', icon: <ClockCircleOutlined />, label: 'Đã làm, trả kết quả sau' },
+                { key: 'undo', icon: <UndoOutlined />, label: 'Quay lại chờ làm' },
+              ],
+              onClick: ({ key }) =>
+                key === 'later'
+                  ? handleSaveResult(record.id, 'COMPLETED', 'PENDING', '')
+                  : handleSaveResult(record.id, 'PENDING', 'NONE', ''),
+            }}
+          >
+            <Button type="text" icon={<MoreOutlined />} aria-label="Thêm thao tác" />
+          </Dropdown>
+        </Space>
+      );
+    }
+
+    if (record.status === 'COMPLETED' && can('canExecuteLaboratory')) {
+      const pending = record.resultStatus === 'PENDING';
+      return (
+        <Tooltip title={canEdit ? '' : lockedTip}>
+          <Button
+            type={pending ? 'primary' : 'text'}
+            ghost={pending}
+            icon={pending ? <FileTextOutlined /> : <EditOutlined />}
+            disabled={!canEdit}
+            onClick={() => handleOpenResultModal(record)}
+          >
+            {pending ? 'Viết KQ' : 'Sửa KQ'}
+          </Button>
+        </Tooltip>
+      );
+    }
+    return <Text type="secondary">{EMPTY_TEXT}</Text>;
+  };
+
+  const orderItemColumns = [
+    {
+      title: 'Dịch vụ',
+      key: 'serviceName',
+      render: (_, r) => (
+        <div style={{ minWidth: 0 }}>
+          <Text strong>{r.service?.name}</Text>
+          <div style={{ fontSize: 11, color: '#8c8c8c' }}>
+            {[r.service?.code, r.performedBy?.fullName && `Thực hiện: ${r.performedBy.fullName}`].filter(Boolean).join(' · ')}
+          </div>
+          {r.resultNotes && <div className="order-result-note">{r.resultNotes}</div>}
+        </div>
+      ),
+    },
+    { title: 'Thành tiền', key: 'total', align: 'right', width: 110, render: (_, r) => formatCurrency(Number(r.price) * r.quantity) },
+    { title: 'Thu', key: 'isPaid', align: 'center', width: 80, render: (_, r) => <StatusTag status={String(!!r.isPaid)} meta={PAID_META} /> },
+    {
+      title: 'Thực hiện',
+      key: 'status',
+      width: 130,
+      render: (_, r) => (
+        <Space size={2} orientation="vertical">
+          <StatusTag status={r.status} meta={ORDER_ITEM_STATUS_META} />
+          {r.status === 'COMPLETED' && RESULT_STATUS_META[r.resultStatus] && <StatusTag status={r.resultStatus} meta={RESULT_STATUS_META} />}
+        </Space>
+      ),
+    },
+    { title: '', key: 'actions', align: 'right', width: 170, fixed: 'right', render: (_, r) => renderItemActions(r) },
   ];
 
-  const canAccept = selectedVisit && ['WAITING_CLINICAL_EXAM', 'WAITING_CONCLUSION', 'WAITING_SERVICE'].includes(selectedVisit.status) && hasBranchPermission('canPerformExam');
-  const canComplete = selectedVisit && ['IN_CLINICAL_EXAM', 'IN_CONCLUSION'].includes(selectedVisit.status) && hasBranchPermission('canConcludeExam');
+  const canAccept = selectedVisit && ['WAITING_CLINICAL_EXAM', 'WAITING_CONCLUSION', 'WAITING_SERVICE'].includes(selectedVisit.status) && can('canPerformExam');
+  const canComplete = selectedVisit && ['IN_CLINICAL_EXAM', 'IN_CONCLUSION'].includes(selectedVisit.status) && can('canConcludeExam');
+  const canAddService = order && order.status !== 'PAID' && can('canOrderServices');
 
-  return (
-    <div style={{ padding: 16 }}>
-      <Row gutter={16}>
-        {/* Left Side: Visits list */}
-        <Col span={8}>
-          <Card
-            title={
-              <Space size={6}>
-                <UserOutlined style={{ color: '#52c41a' }} />
-                <span style={{ fontSize: 14, fontWeight: 600 }}>Worklist khám</span>
-                <Badge count={filteredVisits.length} style={{ backgroundColor: '#52c41a' }} />
-              </Space>
-            }
-            size="small"
-            style={{ height: 'calc(100vh - 120px)', overflowY: 'auto' }}
-          >
-            {currentUser && ['DOCTOR', 'NURSE'].includes(currentUser.roleName) && activeAttendances.length === 0 && (
-              <Alert
-                message="Chua check-in ca truc"
-                description="Ban can diem danh check-in ca truc hom nay de thuc hien tiep nhan benh."
-                type="warning"
-                showIcon
-                style={{ marginBottom: 12 }}
-              />
-            )}
-            {/* Box 1: 7 days stats (Unfiltered) */}
-            <div style={{ marginBottom: 10, borderBottom: '1px dashed #e2e8f0', paddingBottom: 10 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#475569', marginBottom: 4 }}>
-                📊 THỐNG KÊ 7 NGÀY GẦN NHẤT
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4, padding: '6px 8px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6 }}>
-                <div style={{ textAlign: 'center', flex: 1, borderRight: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: 9, color: '#64748b', fontWeight: 600 }}>CHỜ THỰC HIỆN</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#2563eb' }}>
-                    {statsVisits.filter(v => getVisitRoomStatus(v) === 'WAITING').length}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'center', flex: 1, borderRight: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: 9, color: '#64748b', fontWeight: 600 }}>ĐANG THỰC HIỆN</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#d97706' }}>
-                    {statsVisits.filter(v => getVisitRoomStatus(v) === 'IN_PROGRESS').length}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'center', flex: 1, borderRight: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: 9, color: '#64748b', fontWeight: 600 }}>CHỜ KẾT QUẢ</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#db2777' }}>
-                    {statsVisits.filter(v => getVisitRoomStatus(v) === 'WAITING_RESULTS').length}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'center', flex: 1 }}>
-                  <div style={{ fontSize: 9, color: '#64748b', fontWeight: 600 }}>HOÀN THÀNH</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#16a34a' }}>
-                    {statsVisits.filter(v => getVisitRoomStatus(v) === 'DONE').length}
-                  </div>
-                </div>
-              </div>
-            </div>
+  const countBy = (list) => ROOM_STATUS_KEYS.reduce((acc, k) => ({ ...acc, [k]: list.filter((v) => getVisitRoomStatus(v) === k).length }), {});
+  const scopeCounts = countBy(baseVisits);
+  const weekCounts = countBy(statsVisits);
 
-            {/* Box 2: Active Filter Stats (Filtered) */}
-            <div style={{ marginBottom: 12 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#15803d', marginBottom: 4 }}>
-                🔍 THỐNG KÊ THEO BỘ LỌC ĐANG CHỌN
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4, padding: '6px 8px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 6 }}>
-                <div style={{ textAlign: 'center', flex: 1, borderRight: '1px solid #bbf7d0' }}>
-                  <div style={{ fontSize: 9, color: '#166534', fontWeight: 600 }}>CHỜ THỰC HIỆN</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#2563eb' }}>
-                    {baseVisits.filter(v => getVisitRoomStatus(v) === 'WAITING').length}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'center', flex: 1, borderRight: '1px solid #bbf7d0' }}>
-                  <div style={{ fontSize: 9, color: '#166534', fontWeight: 600 }}>ĐANG THỰC HIỆN</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#d97706' }}>
-                    {baseVisits.filter(v => getVisitRoomStatus(v) === 'IN_PROGRESS').length}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'center', flex: 1, borderRight: '1px solid #bbf7d0' }}>
-                  <div style={{ fontSize: 9, color: '#166534', fontWeight: 600 }}>CHỜ KẾT QUẢ</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#db2777' }}>
-                    {baseVisits.filter(v => getVisitRoomStatus(v) === 'WAITING_RESULTS').length}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'center', flex: 1 }}>
-                  <div style={{ fontSize: 9, color: '#166534', fontWeight: 600 }}>HOÀN THÀNH</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#16a34a' }}>
-                    {baseVisits.filter(v => getVisitRoomStatus(v) === 'DONE').length}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
-              <Row gutter={[6, 6]}>
-                <Col span={10}>
-                  <Select
-                    value={dateFilterType}
-                    onChange={setDateFilterType}
-                    size="small"
-                    style={{ width: '100%' }}
-                    options={[
-                      { value: 'TODAY', label: 'Hôm nay' },
-                      { value: 'WEEK', label: 'Tuần này' },
-                      { value: 'MONTH', label: 'Tháng này' },
-                      { value: 'CUSTOM', label: 'Chọn ngày...' },
-                    ]}
-                  />
-                </Col>
-                <Col span={14}>
-                  <Select
-                    placeholder="Lọc theo dịch vụ"
-                    value={serviceFilterId}
-                    onChange={setServiceFilterId}
-                    allowClear
-                    showSearch
-                    optionFilterProp="label"
-                    size="small"
-                    style={{ width: '100%' }}
-                    options={allServices.map((service) => ({
-                      value: service.id,
-                      label: `${service.code || ''} ${service.name}`.trim(),
-                    }))}
-                  />
-                </Col>
-              </Row>
-              {dateFilterType === 'CUSTOM' && (
-                <Row gutter={[6, 6]}>
-                  <Col span={24}>
-                    <Input
-                      type="date"
-                      value={customDate}
-                      onChange={(e) => setCustomDate(e.target.value || getTodayStr())}
-                      size="small"
-                      style={{ width: '100%' }}
-                    />
-                  </Col>
-                </Row>
-              )}
-              <Row gutter={[6, 6]}>
-                <Col span={18}>
-                  <Select
-                    value={worklistScope}
-                    onChange={setWorklistScope}
-                    size="small"
-                    style={{ width: '100%' }}
-                    options={[
-                      { value: 'WAITING', label: 'Chờ thực hiện' },
-                      { value: 'IN_PROGRESS', label: 'Đang thực hiện' },
-                      { value: 'WAITING_RESULTS', label: 'Chờ kết quả' },
-                      { value: 'DONE', label: 'Hoàn thành' },
-                      { value: 'ALL', label: 'Tất cả trạng thái' },
-                    ]}
-                  />
-                </Col>
-                <Col span={6}>
-                  <Button
-                    size="small"
-                    block
-                    icon={<SearchOutlined />}
-                    loading={loadingVisits}
-                    onClick={fetchVisits}
-                  >
-                    Lọc
-                  </Button>
-                </Col>
-              </Row>
-            </div>
-            <Input
-              placeholder="Tìm tên, mã LK, sđt..."
-              prefix={<SearchOutlined />}
-              value={searchVisitText}
-              onChange={e => setSearchVisitText(e.target.value)}
-              style={{ marginBottom: 8 }}
-              size="small"
-              allowClear
-            />
-            
-            {loadingVisits ? (
-              <div style={{ textAlign: 'center', padding: '24px 0' }}>Đang tải...</div>
-            ) : filteredVisits.length === 0 ? (
-              <Empty description="Không tìm thấy lượt khám nào" image={Empty.PRESENTED_IMAGE_SIMPLE} />
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {filteredVisits.map(v => {
-                  const isSelected = selectedVisit?.id === v.id;
-                  return (
-                    <div
-                      key={v.id}
-                      onClick={() => handleSelectVisit(v)}
-                      style={{
-                        padding: '10px 12px',
-                        borderRadius: 6,
-                        border: `1px solid ${isSelected ? '#52c41a' : '#f0f0f0'}`,
-                        background: isSelected ? '#f6ffed' : '#fafafa',
-                        cursor: 'pointer',
-                        transition: 'all 0.2s',
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Text strong style={{ fontSize: 13, textTransform: 'uppercase' }}>{v.patient?.fullName}</Text>
-                        <Tag color="cyan" style={{ margin: 0, fontSize: 10 }}>STT: {v.queueNumber}</Tag>
-                      </div>
-                      <div style={{ fontSize: 12, color: '#6b7280', marginTop: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                        <div>
-                          <div>Mã LK: {v.visitCode}</div>
-                          <div>Lý do: {v.reason || 'Khám tổng quát'}</div>
-                        </div>
-                        <div style={{ marginLeft: 4 }}>
-                          {getRoomScopedStatus(v)}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
-        </Col>
-
-        {/* Right Side: Order management */}
-        <Col span={16}>
-          {selectedVisit ? (
-            <Card
-              loading={loadingOrder}
-              title={
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>
-                    <MedicineBoxOutlined style={{ marginRight: 8, color: '#52c41a' }} />
-                    Chỉ định dịch vụ: {selectedVisit.patient?.fullName}
-                  </span>
-                  {order && (
-                    <Tag color={order.status === 'PAID' ? 'green' : 'orange'} style={{ fontSize: 12 }}>
-                      {order.status === 'PAID' ? 'ĐÃ THANH TOÁN' : 'CHƯA THANH TOÁN'}
-                    </Tag>
-                  )}
-                </div>
-              }
-              size="small"
-              style={{ minHeight: 'calc(100vh - 120px)' }}
+  const renderVisitList = () => (
+    <SectionCard bodyPadding={false} className="cashier-list">
+      <div className="cashier-list__tools">
+        <Segmented size="small" block value={dateFilterType} onChange={setDateFilterType} options={DATE_FILTERS} />
+        {dateFilterType === 'CUSTOM' && (
+          <DatePicker
+            value={dayjs(customDate)}
+            format="DD/MM/YYYY"
+            allowClear={false}
+            onChange={(d) => setCustomDate(d ? formatDateStr(d) : getTodayStr())}
+            style={{ width: '100%' }}
+          />
+        )}
+        <Select
+          placeholder="Lọc theo dịch vụ"
+          value={serviceFilterId}
+          onChange={setServiceFilterId}
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          options={allServices.map((sv) => ({ value: sv.id, label: `${sv.code || ''} ${sv.name}`.trim() }))}
+        />
+        <Input.Search placeholder="Tên, mã lượt, SĐT" allowClear value={searchVisitText} onChange={(e) => setSearchVisitText(e.target.value)} />
+        <Select
+          value={worklistScope}
+          onChange={setWorklistScope}
+          options={[
+            ...ROOM_STATUS_KEYS.map((k) => ({ value: k, label: `${ROOM_STATUS_META[k].label} (${scopeCounts[k]})` })),
+            { value: 'ALL', label: `Tất cả (${baseVisits.length})` },
+          ]}
+        />
+        <Text type="secondary" style={{ fontSize: 11 }}>
+          7 ngày qua: {ROOM_STATUS_KEYS.map((k) => `${weekCounts[k]} ${ROOM_STATUS_META[k].label.toLowerCase()}`).join(' · ')}
+        </Text>
+      </div>
+      <div className="cashier-list__items">
+        {loadingVisits ? (
+          <div style={{ padding: 24, textAlign: 'center' }}><Spin /></div>
+        ) : filteredVisits.length === 0 ? (
+          <EmptyState description="Không có bệnh nhân trong danh sách này" />
+        ) : (
+          filteredVisits.map((v) => (
+            <button
+              type="button"
+              key={v.id}
+              className={`cashier-order${selectedVisit?.id === v.id ? ' is-active' : ''}`}
+              onClick={() => handleSelectVisit(v)}
             >
-              {/* Patient mini summary card */}
-              <div style={{ background: '#f5f5f5', padding: '12px 16px', borderRadius: 6, marginBottom: 16, fontSize: 13 }}>
-                <Row gutter={16} align="middle">
-                  <Col span={17}>
-                    <Row gutter={[16, 8]}>
-                      <Col span={8}><strong>Mã LK:</strong> {selectedVisit.visitCode}</Col>
-                      <Col span={8}><strong>Giới tính:</strong> {selectedVisit.patient?.gender === 'MALE' ? 'Nam' : 'Nữ'}</Col>
-                      <Col span={8}><strong>Ngày sinh:</strong> {selectedVisit.patient?.dob}</Col>
-                      <Col span={8}><strong>SĐT:</strong> {selectedVisit.patient?.phone}</Col>
-                      <Col span={16}><strong>Trạng thái:</strong> {getVisitStatusTag(selectedVisit.status)}</Col>
-                    </Row>
-                  </Col>
-                  <Col span={7} style={{ display: 'flex', flexDirection: 'column', gap: 6, borderLeft: '1px solid #d9d9d9', paddingLeft: 16 }}>
-                    {canAccept && (
-                      <Tooltip title={activeAttendances.length === 0 ? "Ban can diem danh check-in ca truc hom nay de tiep nhan kham" : ""}>
-                        <Button
-                          type="primary"
-                          icon={<PlayCircleOutlined />}
-                          onClick={handleAcceptPatient}
-                          disabled={activeAttendances.length === 0}
-                          style={{ width: '100%' }}
-                        >
-                          Tiep nhan
-                        </Button>
-                      </Tooltip>
-                    )}
-                    {canComplete && (
-                      <Tooltip title={activeAttendances.length === 0 ? "Ban can diem danh check-in ca truc hom nay de hoan thanh ca kham" : ""}>
-                        <Button
-                          type="primary"
-                          icon={<CheckCircleOutlined />}
-                          onClick={handleCompletePatient}
-                          disabled={activeAttendances.length === 0}
-                          style={{ width: '100%', backgroundColor: activeAttendances.length === 0 ? undefined : '#52c41a', borderColor: activeAttendances.length === 0 ? undefined : '#52c41a' }}
-                        >
-                          Hoan thanh
-                        </Button>
-                      </Tooltip>
-                    )}
-                    {selectedVisit && rooms.find(r => r.id === selectedVisit.currentRoomId)?.type !== 'CLINIC' && (
-                      <Button
-                        type="primary"
-                        icon={<CheckCircleOutlined />}
-                        onClick={handleCompleteRoomServices}
-                        style={{ width: '100%', backgroundColor: '#52c41a', borderColor: '#52c41a' }}
-                      >
-                        Hoàn tất dịch vụ phòng
-                      </Button>
-                    )}
-                    <Button
-                      type="default"
-                      icon={<CompassOutlined />}
-                      onClick={() => handleOpenTransfer(selectedVisit)}
-                      style={{ width: '100%' }}
-                    >
-                      Chuyển phòng
-                    </Button>
-                  </Col>
-                </Row>
+              <div className="cashier-order__row">
+                <span className="cashier-order__name">
+                  <span className="order-queue-no">{v.queueCode || v.queueNumber}</span> {v.patient?.fullName}
+                </span>
+                <StatusTag status={getVisitRoomStatus(v)} meta={ROOM_STATUS_META} />
               </div>
+              <div className="cashier-order__meta queue-card__ellipsis">
+                {v.visitCode} · {v.reason || 'Khám tổng quát'}
+              </div>
+            </button>
+          ))
+        )}
+      </div>
+    </SectionCard>
+  );
 
-              {/* Order Items Table */}
-              <Title level={5} style={{ margin: '8px 0', fontSize: 13 }}>Dịch vụ chỉ định</Title>
-              <Table
-                dataSource={getRoomScopedOrderItems()}
-                columns={orderItemColumns}
-                rowKey="id"
-                pagination={false}
-                size="small"
-                locale={{ emptyText: 'Chưa có dịch vụ nào được chỉ định' }}
-                summary={pageData => {
-                  const total = pageData.reduce((sum, row) => sum + (Number(row.price) * row.quantity), 0);
-                  return (
-                    <Table.Summary fixed>
-                      <Table.Summary.Row>
-                        <Table.Summary.Cell index={0} colSpan={3}><strong>Tổng chi phí chỉ định:</strong></Table.Summary.Cell>
-                        <Table.Summary.Cell index={1} align="right">
-                          <Text type="success" strong style={{ fontSize: 14 }}>
-                            {total.toLocaleString('vi-VN')}đ
-                          </Text>
-                        </Table.Summary.Cell>
-                        <Table.Summary.Cell index={2} colSpan={2} />
-                      </Table.Summary.Row>
-                    </Table.Summary>
-                  );
-                }}
-              />
+  const renderDetail = () => {
+    if (!selectedVisit) {
+      return (
+        <SectionCard>
+          <EmptyState description="Chọn bệnh nhân trong danh sách để khám và chỉ định dịch vụ" />
+        </SectionCard>
+      );
+    }
+    const p = selectedVisit.patient;
+    const age = getAge(p?.dob);
+    return (
+      <SectionCard
+        title={
+          <Space size={8}>
+            <span>{p?.fullName}</span>
+            <StatusTag status={selectedVisit.status} meta={VISIT_STATUS_META} />
+          </Space>
+        }
+        extra={
+          <Space size={4} wrap>
+            {canAccept && (
+              <Tooltip title={notOnDuty ? 'Cần điểm danh ca trực hôm nay' : ''}>
+                <Button type="primary" icon={<PlayCircleOutlined />} disabled={notOnDuty} onClick={handleAcceptPatient}>Tiếp nhận</Button>
+              </Tooltip>
+            )}
+            {canComplete && (
+              <Tooltip title={notOnDuty ? 'Cần điểm danh ca trực hôm nay' : ''}>
+                <Button type="primary" icon={<CheckCircleOutlined />} disabled={notOnDuty} onClick={handleCompletePatient}>Hoàn thành khám</Button>
+              </Tooltip>
+            )}
+            {isServiceRoom && (
+              <Button icon={<CheckCircleOutlined />} onClick={() => Modal.confirm({
+                title: `Hoàn tất mọi dịch vụ của ${currentRoom.name}?`,
+                content: 'Các dịch vụ chưa có kết quả sẽ được ghi "Đã thực hiện".',
+                okText: 'Hoàn tất',
+                cancelText: 'Quay lại',
+                onOk: handleCompleteRoomServices,
+              })}>
+                Hoàn tất phòng
+              </Button>
+            )}
+            <Button icon={<ArrowRightOutlined />} onClick={() => handleOpenTransfer(selectedVisit)}>Điều phối</Button>
+          </Space>
+        }
+      >
+        <Spin spinning={loadingOrder}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="cashier-detail__patient">
+              <span>Mã lượt <b>{selectedVisit.visitCode}</b></span>
+              <span>Giới tính <b>{GENDER_LABEL[p?.gender] || EMPTY_TEXT}</b></span>
+              <span>Ngày sinh <b>{formatDate(p?.dob)}{age !== null ? ` (${age} tuổi)` : ''}</b></span>
+              <span>SĐT <b>{p?.phone || EMPTY_TEXT}</b></span>
+              <span>Phòng <b>{currentRoom?.name || EMPTY_TEXT}</b></span>
+              <span>Lý do <b>{selectedVisit.reason || 'Khám tổng quát'}</b></span>
+            </div>
 
-              <Divider style={{ margin: '16px 0' }} />
+            {notOnDuty && <Alert type="warning" showIcon title="Bạn chưa điểm danh ca trực hôm nay nên chưa tiếp nhận hay kết thúc khám được." />}
 
-              {/* Add service form */}
-              {order?.status !== 'PAID' && hasBranchPermission('canOrderServices') ? (
-                <Card
-                  title={<span style={{ fontSize: 12, fontWeight: 600 }}>Thêm dịch vụ khám mới</span>}
-                  type="inner"
-                  size="small"
-                  bodyStyle={{ padding: '12px 14px' }}
-                >
-                  <Form form={form} layout="inline" size="small" onFinish={handleAddItem} style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
-                    <Form.Item name="specialtyId" label="Chuyên khoa" style={{ flex: 1, margin: 0 }}>
-                      <Select placeholder="Chọn chuyên khoa..." onChange={handleSpecialtyChange} showSearch optionFilterProp="children">
-                        {specialties.map(s => <Option key={s.id} value={s.id}>{s.name}</Option>)}
-                      </Select>
-                    </Form.Item>
-                    
-                    <Form.Item
-                      name="serviceId"
-                      label="Dịch vụ"
-                      rules={[{ required: true, message: 'Chọn dịch vụ' }]}
-                      style={{ flex: 2, margin: 0 }}
-                    >
+            <Table
+              dataSource={roomItems}
+              columns={orderItemColumns}
+              rowKey="id"
+              pagination={false}
+              size="small"
+              scroll={{ x: 640 }}
+              locale={{ emptyText: 'Chưa có dịch vụ nào được chỉ định' }}
+              summary={() =>
+                roomItems.length > 0 ? (
+                  <Table.Summary.Row>
+                    <Table.Summary.Cell index={0}><Text strong>Tổng chỉ định</Text></Table.Summary.Cell>
+                    <Table.Summary.Cell index={1} align="right"><Text strong>{formatCurrency(roomTotal)}</Text></Table.Summary.Cell>
+                    <Table.Summary.Cell index={2} colSpan={3} />
+                  </Table.Summary.Row>
+                ) : null
+              }
+            />
+
+            {canAddService ? (
+              <Form form={form} layout="vertical" onFinish={handleAddItem} className="order-add-form" initialValues={{ quantity: 1 }}>
+                <Row gutter={8} align="bottom">
+                  <Col xs={24} md={7}>
+                    <Form.Item name="specialtyId" label="Chuyên khoa">
                       <Select
-                        placeholder={form.getFieldValue('specialtyId') ? 'Chọn dịch vụ...' : 'Chọn chuyên khoa trước...'}
-                        onChange={handleServiceChange}
-                        disabled={loadingServices || !form.getFieldValue('specialtyId')}
-                        loading={loadingServices}
+                        placeholder="Chọn chuyên khoa"
+                        onChange={handleSpecialtyChange}
                         showSearch
-                        optionFilterProp="children"
-                      >
-                        {services.map(s => <Option key={s.id} value={s.id}>{s.name}</Option>)}
-                      </Select>
-                    </Form.Item>
-
-                    <Form.Item name="price" label="Đơn giá (đ)" style={{ width: 140, margin: 0 }}>
-                      <InputNumber
-                        formatter={value => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                        parser={value => value.replace(/\$\s?|(,*)/g, '')}
-                        disabled
-                        style={{ width: '100%' }}
+                        optionFilterProp="label"
+                        options={specialties.map((sp) => ({ value: sp.id, label: sp.name }))}
                       />
                     </Form.Item>
-
-                    <Form.Item name="quantity" label="SL" initialValue={1} style={{ width: 70, margin: 0 }}>
+                  </Col>
+                  <Col xs={24} md={9}>
+                    <Form.Item name="serviceId" label="Dịch vụ" rules={[{ required: true, message: 'Chọn dịch vụ' }]}>
+                      <Select
+                        placeholder="Chọn dịch vụ"
+                        onChange={handleServiceChange}
+                        disabled={loadingServices || services.length === 0}
+                        loading={loadingServices}
+                        showSearch
+                        optionFilterProp="label"
+                        options={services.map((sv) => ({ value: sv.id, label: sv.name }))}
+                      />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={12} md={4}>
+                    <Form.Item name="price" label="Đơn giá">
+                      <InputNumber disabled style={{ width: '100%' }} formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')} />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={6} md={2}>
+                    <Form.Item name="quantity" label="SL">
                       <InputNumber min={1} style={{ width: '100%' }} />
                     </Form.Item>
-
-                    <Form.Item style={{ margin: 0 }}>
-                      <Button
-                        type="primary"
-                        htmlType="submit"
-                        icon={<PlusOutlined />}
-                        loading={addingItem}
-                        style={{ backgroundColor: '#52c41a', borderColor: '#52c41a' }}
-                      >
-                        Thêm
-                      </Button>
+                  </Col>
+                  <Col xs={6} md={2}>
+                    <Form.Item label=" ">
+                      <Button type="primary" htmlType="submit" icon={<PlusOutlined />} loading={addingItem} block aria-label="Thêm chỉ định" />
                     </Form.Item>
-                  </Form>
-                </Card>
-              ) : (
-                <div style={{ background: '#f6ffed', padding: '10px 14px', borderRadius: 6, border: '1px solid #bbf7d0', color: '#389e0d', fontSize: 13 }}>
-                  <strong>Đơn dịch vụ đã được thanh toán.</strong> Bạn không thể chỉnh sửa chỉ định dịch vụ hoặc xóa dịch vụ của lượt khám này.
-                </div>
-              )}
-            </Card>
-          ) : (
-            <Card style={{ minHeight: 'calc(100vh - 120px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Empty description="Vui lòng chọn một bệnh nhân khám bên trái để chỉ định dịch vụ" />
-            </Card>
-          )}
-        </Col>
-      </Row>
+                  </Col>
+                </Row>
+              </Form>
+            ) : (
+              order?.status === 'PAID' && (
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  Phiếu đã thanh toán đủ nên không thêm hay xóa chỉ định được nữa.
+                </Text>
+              )
+            )}
+          </div>
+        </Spin>
+      </SectionCard>
+    );
+  };
 
-      {/* Transfer Room Modal */}
+  return (
+    <PageContainer>
+      <PageHeader
+        icon={<MedicineBoxOutlined />}
+        title="Khám & chỉ định"
+        description="Tiếp nhận bệnh nhân, chỉ định dịch vụ và nhập kết quả trong phòng bạn trực."
+        extra={<Button icon={<SyncOutlined spin={loadingVisits} />} onClick={fetchVisits}>Làm mới</Button>}
+      />
+
+      <div className="cashier">
+        {renderVisitList()}
+        {renderDetail()}
+      </div>
+
       <Modal
-        title={
-          <Title level={4} style={{ margin: 0, paddingBottom: 8, borderBottom: '1px solid #f0f0f0', fontSize: 16 }}>
-            Điều phối Phân phòng & Bác sĩ thực hiện
-          </Title>
-        }
+        title={selectedVisit ? `Điều phối · ${selectedVisit.patient?.fullName}` : 'Điều phối'}
         open={transferVisible}
         onCancel={() => setTransferVisible(false)}
         onOk={handleSaveTransfer}
         confirmLoading={savingTransfer}
         okText="Xác nhận điều phối"
         cancelText="Đóng"
-        width={450}
+        width={560}
+        destroyOnHidden
       >
-        {selectedVisit && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-            <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '6px', fontSize: '13px', borderLeft: '3px solid #52c41a', margin: 0 }}>
-              Bệnh nhân: <strong>{selectedVisit.patient?.fullName?.toUpperCase()}</strong> (Mã LK: {selectedVisit.visitCode})
-            </div>
-            
-            <div style={{ background: '#fff', border: '1px solid #edf2f7', padding: '12px', borderRadius: '6px', fontSize: '12px' }}>
-              <div style={{ fontWeight: 600, color: '#30456c', marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>Dịch vụ chỉ định & Trạng thái</span>
-                {order ? (() => {
-                  const items = order.items || [];
-                  const paidCount = items.filter(i => i.isPaid).length;
-                  const totalCount = items.length;
-                  const allPaid = totalCount > 0 && paidCount === totalCount;
-                  const partialPaid = paidCount > 0 && paidCount < totalCount;
-                  
-                  const completedCount = items.filter(i => i.status === 'COMPLETED').length;
-                  const allCompleted = totalCount > 0 && completedCount === totalCount;
-                  const partialCompleted = completedCount > 0 && completedCount < totalCount;
-                  return (
-                    <Space size={4}>
-                      <Tag
-                        color={allPaid ? 'green' : paidCount > 0 ? 'blue' : 'orange'}
-                        style={{ margin: 0, fontSize: '10px' }}
-                      >
-                        {allPaid ? 'ĐÃ THANH TOÁN' : `ĐÃ TT ${paidCount}/${totalCount}`}
-                      </Tag>
-                      <Tag
-                        color={allCompleted ? 'green' : partialCompleted ? 'blue' : 'orange'}
-                        style={{ margin: 0, fontSize: '10px' }}
-                      >
-                        {allCompleted ? 'ĐÃ XONG TOÀN BỘ' : `ĐÃ XONG ${completedCount}/${totalCount}`}
-                      </Tag>
-                    </Space>
-                  );
-                })() : (
-                  <Tag color="red" style={{ margin: 0, fontSize: '10px' }}>CHƯA CÓ HÓA ĐƠN</Tag>
-                )}
-              </div>
-              
-              {order && getRoomScopedOrderItems().length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 190, overflowY: 'auto' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 78px 96px', gap: 6, padding: '0 8px', color: '#64748b', fontWeight: 600, fontSize: 11 }}>
-                    <span>Dịch vụ</span>
-                    <span>Thanh toán</span>
-                    <span>Thực hiện</span>
-                  </div>
-                  {getRoomScopedOrderItems().map((item, idx) => (
-                    <div key={item.id || idx} style={{ display: 'grid', gridTemplateColumns: '1fr 78px 96px', gap: 6, alignItems: 'center', background: '#f8fafc', padding: '6px 8px', borderRadius: 4 }}>
-                      <span style={{ fontWeight: 500, color: '#262626', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.service?.name}>{item.service?.name}</span>
-                      <span>{getPaymentStatusTag(item)}</span>
-                      <span title={item.performedBy?.fullName || ''}>{getExecutionStatusTag(item)}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div style={{ color: '#8c8c8c', fontStyle: 'italic', textAlign: 'center', padding: '8px 0' }}>
-                  Chưa có dịch vụ chỉ định thuộc phòng này.
-                </div>
-              )}
-              
-              {order && order.status === 'PENDING' && (
-                <div style={{ marginTop: 10, padding: '8px 10px', background: '#fff2e6', border: '1px solid #ffd8bf', borderRadius: 4, color: '#d46b08', fontSize: '11px', lineHeight: '1.4' }}>
-                  ⚠️ <strong>Cảnh báo:</strong> Bệnh nhân chưa thanh toán. Vui lòng hướng dẫn bệnh nhân qua quầy thu ngân thanh toán trước khi điều phối vào phòng thực hiện CLS!
-                </div>
-              )}
-            </div>
-          </div>
+        {order?.status === 'PENDING' && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            title="Còn dịch vụ chưa thanh toán. Hướng dẫn bệnh nhân qua quầy thu ngân trước khi vào phòng cận lâm sàng."
+          />
         )}
-        <Form form={formTransfer} layout="vertical" size="small">
-          <Form.Item
-            name="roomId"
-            label="Phòng khám / Bộ phận cận lâm sàng đích:"
-            rules={[{ required: true, message: 'Vui lòng chọn phòng điều phối đến' }]}
-          >
-            <Select 
-              placeholder="Chọn phòng khám"
-              onChange={(val) => {
-                setSelectedRoomId(val);
-                formTransfer.setFieldsValue({ doctorId: undefined });
-                fetchDoctorsForRoom(val);
-              }}
-            >
-              {rooms.map((r) => (
-                <Option key={r.id} value={r.id}>{r.name} ({r.type === 'CLINIC' ? 'Phòng khám' : 'Cận lâm sàng'})</Option>
-              ))}
-            </Select>
-          </Form.Item>
-
-          <Form.Item
-            name="doctorId"
-            label="Bác sĩ nhận điều phối:"
-          >
-            <Select 
-              placeholder={
-                !selectedRoomId 
-                  ? "Vui lòng chọn phòng khám trước" 
-                  : (roomDoctors.length === 0 && !loadingRoomDoctors 
-                      ? "Không có bác sĩ trực tại phòng này" 
-                      : "Bác sĩ nhận bệnh (Không bắt buộc)")
-              } 
-              allowClear
-              disabled={!selectedRoomId}
-              loading={loadingRoomDoctors}
-            >
-              {roomDoctors.map((d) => (
-                <Option key={d.id} value={d.id}>{d.fullName} ({d.nickname || 'Không có biệt danh'})</Option>
-              ))}
-            </Select>
-          </Form.Item>
-
-          <Form.Item
-            name="status"
-            label="Trạng thái hàng đợi đích:"
-            initialValue="WAITING"
-          >
-            <Select placeholder="Trạng thái hàng đợi">
-              <Option value="WAITING">Chờ khám / Chờ dịch vụ (Mặc định)</Option>
-              <Option value="WAITING_CLINICAL_EXAM">Chờ khám lâm sàng</Option>
-              <Option value="WAITING_SERVICE">Chờ làm dịch vụ</Option>
-              <Option value="WAITING_CONCLUSION">Chờ kết luận</Option>
-            </Select>
+        <Form form={formTransfer} layout="vertical">
+          <Row gutter={8}>
+            <Col xs={24} sm={12}>
+              <Form.Item name="roomId" label="Phòng đến" rules={[{ required: true, message: 'Chọn phòng' }]}>
+                <Select
+                  placeholder="Chọn phòng"
+                  showSearch
+                  optionFilterProp="label"
+                  onChange={(val) => {
+                    setSelectedRoomId(val);
+                    formTransfer.setFieldsValue({ doctorId: undefined });
+                    fetchDoctorsForRoom(val);
+                  }}
+                  options={[
+                    { label: 'Phòng khám', options: rooms.filter((r) => r.type === 'CLINIC').map((r) => ({ value: r.id, label: r.name })) },
+                    { label: 'Cận lâm sàng', options: rooms.filter((r) => r.type !== 'CLINIC').map((r) => ({ value: r.id, label: r.name })) },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="doctorId"
+                label="Bác sĩ nhận"
+                extra={selectedRoomId && !loadingRoomDoctors && roomDoctors.length === 0 ? 'Phòng này chưa có bác sĩ điểm danh trực.' : undefined}
+              >
+                <Select
+                  placeholder={selectedRoomId ? 'Không bắt buộc' : 'Chọn phòng trước'}
+                  allowClear
+                  disabled={!selectedRoomId}
+                  loading={loadingRoomDoctors}
+                  options={roomDoctors.map((d) => ({ value: d.id, label: d.nickname ? `${d.fullName} (${d.nickname})` : d.fullName }))}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="status" label="Trạng thái tại phòng đến">
+            <Segmented block options={TRANSFER_STATES} />
           </Form.Item>
         </Form>
       </Modal>
 
-      {/* Result Entry Modal */}
       <Modal
-        title={
-          <Title level={4} style={{ margin: 0, paddingBottom: 8, borderBottom: '1px solid #f0f0f0', fontSize: 16 }}>
-            Nhập kết quả dịch vụ cận lâm sàng
-          </Title>
-        }
+        title={selectedOrderItem ? `Kết quả · ${selectedOrderItem.service?.name}` : 'Kết quả dịch vụ'}
         open={resultModalVisible}
         onCancel={() => {
           setResultModalVisible(false);
@@ -1541,26 +1006,20 @@ export default function OrderManagementPage() {
         onOk={handleSaveResultFromModal}
         okText="Lưu kết quả"
         cancelText="Đóng"
-        width={500}
+        width={520}
+        destroyOnHidden
       >
-        {selectedOrderItem && (
-          <div style={{ background: '#f0fdf4', padding: '12px', borderRadius: '6px', marginBottom: '16px', fontSize: '13px', borderLeft: '3px solid #10b981' }}>
-            <div>Dịch vụ: <strong>{selectedOrderItem.service?.name}</strong></div>
-            <div style={{ fontSize: 12, color: '#4b5563', marginTop: 4 }}>
-              Bệnh nhân: {selectedVisit?.patient?.fullName} (STT: {selectedVisit?.queueNumber})
-            </div>
-          </div>
-        )}
-        <div style={{ marginBottom: 12 }}>
-          <Text strong>Nội dung/Kết luận phiếu kết quả:</Text>
-        </div>
+        <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>
+          {selectedVisit?.patient?.fullName} · STT {selectedVisit?.queueNumber}
+        </Text>
         <Input.TextArea
-          rows={5}
+          rows={6}
+          autoFocus
           value={resultNotes}
           onChange={(e) => setResultNotes(e.target.value)}
-          placeholder="Nhập ghi chú kết quả, kết luận hình ảnh, kết quả xét nghiệm..."
+          placeholder="Kết quả xét nghiệm, mô tả hình ảnh, kết luận…"
         />
       </Modal>
-    </div>
+    </PageContainer>
   );
 }

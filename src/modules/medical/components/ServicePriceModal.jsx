@@ -139,7 +139,7 @@ export default function ServicePriceModal({ visible, service, onClose, onRefresh
       dataIndex: 'amount',
       key: 'amount',
       width: '32%',
-      render: (amount) => <strong style={{ color: '#1890ff' }}>{formatCurrency(amount)}</strong>,
+      render: (amount) => <strong style={{ color: '#389e0d' }}>{formatCurrency(amount)}</strong>,
     },
     {
       title: 'Thuế VAT',
@@ -176,7 +176,7 @@ export default function ServicePriceModal({ visible, service, onClose, onRefresh
       onOk={handleSubmit}
       onCancel={onClose}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={600}
       size="small"
       okText="Lưu lại lịch sử"
@@ -192,9 +192,9 @@ export default function ServicePriceModal({ visible, service, onClose, onRefresh
         size="small"
         style={{ marginBottom: 16, background: '#fafafa', padding: '12px 8px', borderRadius: 6, border: '1px dashed #d9d9d9' }}
       >
-        <Space direction="horizontal" style={{ width: '100%', justifyContent: 'space-between' }} align="start">
+        <Space orientation="horizontal" style={{ width: '100%', justifyContent: 'space-between' }} align="start">
           <div style={{ paddingTop: 4, fontWeight: 500, color: '#595959' }}>
-            Ngày áp dụng: <strong style={{ color: '#1890ff' }}>{dayjs().format('DD/MM/YYYY')}</strong>
+            Ngày áp dụng: <strong style={{ color: '#389e0d' }}>{dayjs().format('DD/MM/YYYY')}</strong>
             <span style={{ fontSize: 11, color: '#8c8c8c', marginLeft: 6 }}>(Hôm nay)</span>
           </div>
 

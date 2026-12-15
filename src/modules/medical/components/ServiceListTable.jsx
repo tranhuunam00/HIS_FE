@@ -307,7 +307,7 @@ export default function ServiceListTable() {
       }
       styles={{ body: { padding: '0px' } }}
     >
-      <Table
+      <Table scroll={{ x: "max-content" }}
         dataSource={filteredData}
         columns={columns}
         rowKey="id"

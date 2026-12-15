@@ -80,7 +80,7 @@ export default function MedicationFormModal({ visible, medication, onClose, onRe
       onOk={handleSubmit}
       onCancel={onClose}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={600}
       size="small"
     >

@@ -311,13 +311,15 @@ export default function RoomListTable() {
                 {rooms.map((room) => {
                   const tag = TYPE_TAGS[room.type] || { color: 'default', label: room.type };
                   return (
-                    <Col key={room.id} xs={24} sm={12} md={8} lg={6}>
+                    <Col key={room.id} xs={24} sm={12} xl={8} xxl={6}>
                       <Card
                         size="small"
                         title={
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', width: '100%' }}>
-                            <span style={{ fontWeight: 600, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{room.name}</span>
-                            <Tag color={tag.color} style={{ margin: 0, fontSize: '10px', height: '18px', lineHeight: '16px' }}>{tag.label}</Tag>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '4px 0', minWidth: 0 }}>
+                            <Tooltip title={room.name}>
+                              <span style={{ fontWeight: 600, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{room.name}</span>
+                            </Tooltip>
+                            <Tag color={tag.color} style={{ margin: 0, fontSize: '10px', height: '18px', lineHeight: '16px', width: 'fit-content' }}>{tag.label}</Tag>
                           </div>
                         }
                         extra={

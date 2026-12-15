@@ -156,7 +156,7 @@ export default function Icd10ListTable() {
       }
       styles={{ body: { padding: '0px' } }}
     >
-      <Table
+      <Table scroll={{ x: "max-content" }}
         dataSource={data}
         columns={columns}
         rowKey="id"

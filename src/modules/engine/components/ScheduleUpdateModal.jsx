@@ -213,7 +213,7 @@ export default function ScheduleUpdateModal({
       onCancel={onClose}
       onOk={handleSubmit}
       confirmLoading={submitting}
-      destroyOnClose
+      destroyOnHidden
       width={840}
       size="small"
       okText="Lưu lịch trực"

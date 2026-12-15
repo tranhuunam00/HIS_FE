@@ -1,102 +1,200 @@
-/* ==========================================================================
-   Queue Dashboard & Vitals Modal Custom Styles
-   ========================================================================== */
+/* Bảng điều phối hàng đợi: 5 cột kanban nền trắng, đồng bộ theme */
 
-/* Custom Modal Container */
-.queue-modal .ant-modal-content {
-  border-radius: 16px !important;
-  padding: 0 !important;
+.queue-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(220px, 1fr));
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  align-items: start;
+}
+
+.queue-col {
+  display: flex;
+  flex-direction: column;
+  background: #fafbfa;
+  border: 1px solid #e8ece8;
+  border-radius: 8px;
+  min-width: 0;
+  max-height: calc(100vh - 150px);
+}
+
+.queue-col__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #e8ece8;
+  background: #ffffff;
+  border-radius: 8px 8px 0 0;
+}
+
+.queue-col__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.queue-col__title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f1f1f;
+  white-space: nowrap;
   overflow: hidden;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
-  border: 1px solid #e2e8f0;
+  text-overflow: ellipsis;
 }
 
-.queue-modal .ant-modal-header {
-  padding: 20px 24px !important;
-  margin: 0 !important;
-  background-color: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
+.queue-col__count {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #f0f2f0;
+  color: #595959;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
 }
 
-.queue-modal .ant-modal-title {
-  font-size: 18px !important;
-  font-weight: 700 !important;
-  color: #0f172a !important;
+.queue-col__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  overflow-y: auto;
 }
 
-.queue-modal .ant-modal-body {
-  padding: 24px !important;
+.queue-col__empty {
+  padding: 20px 8px;
+  text-align: center;
+  color: #bfbfbf;
+  font-size: 12px;
 }
 
-.queue-modal .ant-modal-footer {
-  padding: 16px 24px !important;
-  background-color: #f8fafc;
-  border-top: 1px solid #e2e8f0;
-  margin: 0 !important;
+/* Thẻ bệnh nhân */
+.queue-card {
+  background: #ffffff;
+  border: 1px solid #e8ece8;
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #595959;
 }
 
-/* Form Styling */
-.queue-modal .ant-form-item-label > label {
-  font-weight: 600 !important;
-  color: #334155 !important;
-  font-size: 13px !important;
+.queue-card:hover {
+  border-color: #b7eb8f;
 }
 
-.queue-modal .ant-input,
-.queue-modal .ant-input-number,
-.queue-modal .ant-select-selector {
-  border-radius: 8px !important;
-  border-color: #cbd5e1 !important;
-  padding: 6px 12px !important;
-  height: auto !important;
-  transition: all 0.2s ease !important;
-  font-size: 13px !important;
+.queue-card.is-expanded {
+  border-color: #52c41a;
 }
 
-.queue-modal .ant-select-selector {
-  padding: 2px 8px !important;
+.queue-card__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.queue-modal .ant-input:focus,
-.queue-modal .ant-input-focused,
-.queue-modal .ant-input-number-focused,
-.queue-modal .ant-select-focused .ant-select-selector {
-  border-color: #059669 !important;
-  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15) !important;
+.queue-card__num {
+  flex-shrink: 0;
+  min-width: 34px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  text-align: center;
 }
 
-/* Patient info banners */
-.vitals-patient-banner {
-  background-color: #fef2f2 !important;
-  border-left: 4px solid #ef4444 !important;
-  padding: 14px 16px !important;
-  border-radius: 8px !important;
-  font-size: 13px !important;
-  color: #991b1b !important;
-  margin-bottom: 20px !important;
-  box-shadow: 0 1px 2px rgba(239, 68, 68, 0.05) !important;
+.queue-card__name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f1f1f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.transfer-patient-banner {
-  background-color: #f0fdf4 !important;
-  border-left: 4px solid #059669 !important;
-  padding: 14px 16px !important;
-  border-radius: 8px !important;
-  font-size: 13px !important;
-  color: #065f46 !important;
-  margin-bottom: 20px !important;
-  box-shadow: 0 1px 2px rgba(5, 150, 105, 0.05) !important;
+.queue-card__time {
+  flex-shrink: 0;
+  color: #8c8c8c;
+  font-size: 11px;
 }
 
-/* Button override */
-.btn-save-vitals {
-  background-color: #059669 !important;
-  border-color: #059669 !important;
-  font-weight: 500 !important;
-  border-radius: 6px !important;
+.queue-card__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
-.btn-save-vitals:hover {
-  background-color: #047857 !important;
-  border-color: #047857 !important;
+.queue-card__ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.queue-card__vitals {
+  color: #8c8c8c;
+  font-size: 11px;
+}
+
+.queue-card__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid #f0f2f0;
+}
+
+.queue-card__details {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed #e8ece8;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+}
+
+.queue-card__details dt {
+  color: #8c8c8c;
+}
+
+.queue-card__details dd {
+  margin: 0;
+  color: #1f1f1f;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Bảng dịch vụ trong modal điều phối */
+.queue-services {
+  border: 1px solid #f0f2f0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.queue-services__row {
+  display: grid;
+  grid-template-columns: 1fr 96px 110px;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border-top: 1px solid #f0f2f0;
+  font-size: 12px;
+}
+
+.queue-services__row:first-child {
+  border-top: 0;
+  background: #fafbfa;
+  color: #8c8c8c;
+  font-weight: 600;
 }
