@@ -46,7 +46,13 @@ export default function PatientManagementPage() {
   const [resettingPwd, setResettingPwd] = useState(false);
 
   const { can } = usePermissions();
-  const activeBranchId = getActiveBranchId();
+  const [activeBranchId, setActiveBranchId] = useState(getActiveBranchId());
+
+  useEffect(() => {
+    const onBranchChange = () => setActiveBranchId(getActiveBranchId());
+    window.addEventListener('branchChanged', onBranchChange);
+    return () => window.removeEventListener('branchChanged', onBranchChange);
+  }, []);
 
   const fetchPatients = async (query = '') => {
     try {

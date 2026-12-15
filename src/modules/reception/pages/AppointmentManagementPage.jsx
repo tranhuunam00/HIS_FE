@@ -75,7 +75,17 @@ export default function AppointmentManagementPage() {
   const [formSpecialtyId, setFormSpecialtyId] = useState(undefined);
 
   const { can } = usePermissions();
-  const activeBranchId = getActiveBranchId();
+  const [activeBranchId, setActiveBranchId] = useState(getActiveBranchId());
+
+  useEffect(() => {
+    const onBranchChange = () => {
+      setEditorVisible(false);
+      setCheckInVisible(false);
+      setActiveBranchId(getActiveBranchId());
+    };
+    window.addEventListener('branchChanged', onBranchChange);
+    return () => window.removeEventListener('branchChanged', onBranchChange);
+  }, []);
 
   const fetchAppointments = useCallback(async () => {
     if (!activeBranchId) return;
@@ -201,6 +211,7 @@ export default function AppointmentManagementPage() {
   const handlePhoneChange = (e) => {
     const value = e.target.value.replace(/\D/g, '');
     form.setFieldsValue({ patientPhone: value });
+    if (selectedAppointment) return;
     if (value.length !== 10) {
       resetPatientLookup();
       return;
@@ -230,6 +241,8 @@ export default function AppointmentManagementPage() {
           gender: 'OTHER',
         });
         patientId = newPatient.id;
+        setFoundPatientId(patientId);
+        setPatientRegStatus('guest');
         loadMetadata();
       }
 
@@ -265,7 +278,7 @@ export default function AppointmentManagementPage() {
     }
   };
 
-  const filteredServices = services.filter((s) => !formSpecialtyId || s.specialtyId === formSpecialtyId);
+  const filteredServices = services.filter((s) => !formSpecialtyId || !s.specialtyId || s.specialtyId === formSpecialtyId);
   const filteredDoctors = doctors.filter(
     (d) => !formSpecialtyId || d.assignments?.some((a) => a.specialtyId === formSpecialtyId),
   );
@@ -467,7 +480,7 @@ export default function AppointmentManagementPage() {
         width={640}
         okText={selectedAppointment ? 'Lưu thay đổi' : 'Đặt lịch'}
         cancelText="Đóng"
-        destroyOnHidden
+        forceRender
       >
         <Form form={form} layout="vertical">
           <Row gutter={8}>

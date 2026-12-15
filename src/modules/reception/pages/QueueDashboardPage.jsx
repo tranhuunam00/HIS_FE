@@ -14,7 +14,7 @@ import dayjs from 'dayjs';
 import { PageContainer, PageHeader, StatusTag } from '../../../components/Page/Page';
 import usePermissions, { getActiveBranchId } from '../../../hooks/usePermissions';
 import { PRIORITY_META, ORDER_ITEM_STATUS_META, VISIT_STATUS_META } from '../../../constants/status';
-import { formatDate, formatCurrency, GENDER_LABEL, EMPTY_TEXT, getAge } from '../../../utils/format';
+import { formatDate, formatCurrency, GENDER_LABEL, EMPTY_TEXT, getAge, API_DATE_FORMAT } from '../../../utils/format';
 import './QueueDashboard.css';
 
 const { Text } = Typography;
@@ -72,7 +72,18 @@ export default function QueueDashboardPage() {
 
   const [lastUpdated, setLastUpdated] = useState(null);
   const { can } = usePermissions();
-  const activeBranchId = getActiveBranchId();
+  const [activeBranchId, setActiveBranchId] = useState(getActiveBranchId());
+
+  useEffect(() => {
+    const onBranchChange = () => {
+      setSelectedVisit(null);
+      setTransferVisible(false);
+      setVitalsVisible(false);
+      setActiveBranchId(getActiveBranchId());
+    };
+    window.addEventListener('branchChanged', onBranchChange);
+    return () => window.removeEventListener('branchChanged', onBranchChange);
+  }, []);
 
   useEffect(() => {
     fetchVisits();
@@ -90,7 +101,7 @@ export default function QueueDashboardPage() {
     if (!activeBranchId) return;
     try {
       setLoading(true);
-      const today = new Date().toISOString().split('T')[0];
+      const today = dayjs().format(API_DATE_FORMAT);
       const visitList = await visitService.getVisits({ branchId: activeBranchId, date: today });
 
       // Fetch orders to enrich clinical states and calculate service progress
@@ -202,7 +213,7 @@ export default function QueueDashboardPage() {
     }
     try {
       setLoadingRoomDoctors(true);
-      const today = new Date().toISOString().split('T')[0];
+      const today = dayjs().format(API_DATE_FORMAT);
       // 1. Fetch doctors assigned to this room
       const roomStaffList = await staffService.getDoctorsByRoom(activeBranchId, roomId);
 
