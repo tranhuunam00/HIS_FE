@@ -4,7 +4,9 @@ import { ArrowRight, Search } from 'lucide-react';
 import { IconTile, Pill, SectionHead } from '../components/ui';
 import { ScreeningWorkbench } from '../components/Screening';
 import LibraryReader from '../components/LibraryReader';
-import { ARTICLE_TOPICS, ARTICLES, INFOGRAPHICS, LIBRARY_ENTRIES, SEASONS, TOPIC_ICON } from '../data/library';
+import { ARTICLE_TOPICS, LIBRARY_ENTRIES, TOPIC_ICON } from '../data/library';
+import { readerItem, useLibraryContent } from '../libraryContent';
+import { useSiteSettings } from '../hooks';
 import { TOOLS } from '../data/screeningTools';
 import { WEB_ROUTES } from '../data/site';
 
@@ -19,7 +21,7 @@ const fold = (s) =>
     .toLowerCase();
 
 /** Tải ảnh infographic: vẽ 3 bước lên canvas rồi lưu PNG. */
-function downloadInfographic(g) {
+function downloadInfographic(g, hotline) {
   const W = 1080;
   const H = 1080;
   const canvas = document.createElement('canvas');
@@ -66,7 +68,7 @@ function downloadInfographic(g) {
   });
   ctx.fillStyle = '#5b6b7d';
   ctx.font = '500 26px "Be Vietnam Pro", sans-serif';
-  ctx.fillText('Thư viện sức khỏe D-CARE · Tổng đài 1900 89 89 89', 70, H - 60);
+  ctx.fillText(`Thư viện sức khỏe D-CARE${hotline ? ` · Tổng đài ${hotline}` : ''}`, 70, H - 60);
   const a = document.createElement('a');
   a.href = canvas.toDataURL('image/png');
   a.download = `dcare-${g.id}.png`;
@@ -81,6 +83,12 @@ export default function LibraryPage() {
   const [query, setQuery] = useState('');
   const [reader, setReader] = useState(null);
   const month = new Date().getMonth() + 1;
+  const library = useLibraryContent();
+  const hotline = useSiteSettings()?.contact?.hotline;
+  const ARTICLES = library.data?.articles || [];
+  const SEASONS = library.data?.seasons || [];
+  const INFOGRAPHICS = library.data?.infographics || [];
+  const loading = !library.data && !library.error;
 
   const articles = topic === 'Tất cả' ? ARTICLES : ARTICLES.filter((a) => a.topic === topic || a.filterTopic === topic);
   const featured = articles.find((a) => a.featured) || articles[0];
@@ -90,12 +98,13 @@ export default function LibraryPage() {
     const q = fold(query.trim());
     if (q.length < 2) return [];
     const out = [];
-    ARTICLES.forEach((a) => fold(`${a.title} ${a.topic}`).includes(q) && out.push({ key: `a-${a.id}`, title: a.title, sub: `Bài viết · ${a.topic}`, open: { kind: 'article', id: a.id } }));
-    INFOGRAPHICS.forEach((g) => fold(`${g.title} ${g.tag}`).includes(q) && out.push({ key: `g-${g.id}`, title: g.title, sub: `Infographic · ${g.tag}`, open: { kind: 'infographic', id: g.id } }));
+    ARTICLES.forEach((a) => fold(`${a.title} ${a.topic}`).includes(q) && out.push({ key: `a-${a.id}`, title: a.title, sub: `Bài viết · ${a.topic}`, open: readerItem('article', a) }));
+    INFOGRAPHICS.forEach((g) => fold(`${g.title} ${g.tag}`).includes(q) && out.push({ key: `g-${g.id}`, title: g.title, sub: `Infographic · ${g.tag}`, open: readerItem('infographic', g) }));
     SEASONS.forEach((s) => fold(`${s.name} ${s.bullets.join(' ')}`).includes(q) && out.push({ key: `s-${s.key}`, title: `Cẩm nang ${s.name.toLowerCase()}`, sub: s.months, anchor: SECTION_IDS.seasons }));
     TOOLS.forEach((t) => fold(`${t.title} ${t.group}`).includes(q) && out.push({ key: `t-${t.id}`, title: t.title, sub: `Tự sàng lọc · ${t.group}`, tool: t.id }));
     return out.slice(0, 8);
-  }, [query]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, library.data]);
 
   const openResult = (r) => {
     setQuery('');
@@ -105,7 +114,7 @@ export default function LibraryPage() {
   };
 
   const openSeason = (s) => {
-    if (s.articleId) setReader({ kind: 'season', id: s.articleId });
+    if (s.body.length) setReader(readerItem('season', s));
     else toast(`Cẩm nang ${s.name.toLowerCase()} đang được bác sĩ D-CARE biên soạn.`);
   };
 
@@ -156,9 +165,11 @@ export default function LibraryPage() {
             </button>
           ))}
         </div>
+        {library.error && <p className="w-error">{library.error}</p>}
+        {loading && <p className="w-empty">Đang tải bài viết…</p>}
         {featured ? (
           <div className="w-articles">
-            <button type="button" className="w-card w-article-card w-article-card--featured" onClick={() => setReader({ kind: 'article', id: featured.id })}>
+            <button type="button" className="w-card w-article-card w-article-card--featured" onClick={() => setReader(readerItem('article', featured))}>
               <span className="w-article-card__top">
                 <IconTile name={TOPIC_ICON[featured.topic]} size="sm" />
                 <Pill tone="mint">{featured.topic}</Pill>
@@ -167,7 +178,7 @@ export default function LibraryPage() {
               {featured.summary && <p>{featured.summary}</p>}
               <small>
                 {featured.reviewer ? `${featured.reviewer} thẩm định · ` : ''}
-                {featured.minutes} phút đọc
+                {featured.minutes ? `${featured.minutes} phút đọc` : ''}
               </small>
               <span className="w-link">
                 Đọc bài viết <ArrowRight size={15} />
@@ -175,18 +186,18 @@ export default function LibraryPage() {
             </button>
             <div className="w-articles__side">
               {others.map((a) => (
-                <button key={a.id} type="button" className="w-card w-article-card" onClick={() => setReader({ kind: 'article', id: a.id })}>
+                <button key={a.id} type="button" className="w-card w-article-card" onClick={() => setReader(readerItem('article', a))}>
                   <span className="w-article-card__top">
                     <IconTile name={TOPIC_ICON[a.topic]} size="sm" />
                     <Pill tone="mint">{a.topic}</Pill>
                   </span>
                   <h3>{a.title}</h3>
-                  <small>{a.minutes} phút đọc</small>
+                  {a.minutes && <small>{a.minutes} phút đọc</small>}
                 </button>
               ))}
             </div>
           </div>
-        ) : (
+        ) : library.data && (
           <div className="w-card" style={{ marginTop: 20, padding: 28, color: 'var(--text-2)' }}>
             Chủ đề “{topic}” đang được bác sĩ D-CARE biên soạn. Mời bạn xem các chủ đề khác.
           </div>
@@ -246,10 +257,10 @@ export default function LibraryPage() {
                 ))}
               </ol>
               <div className="w-info__actions">
-                <button type="button" className="w-btn w-btn--primary w-btn--sm" onClick={() => setReader({ kind: 'infographic', id: g.id })}>
+                <button type="button" className="w-btn w-btn--primary w-btn--sm" onClick={() => setReader(readerItem('infographic', g))}>
                   Xem đầy đủ
                 </button>
-                <button type="button" className="w-btn w-btn--outline w-btn--sm" onClick={() => downloadInfographic(g)}>
+                <button type="button" className="w-btn w-btn--outline w-btn--sm" onClick={() => downloadInfographic(g, hotline)}>
                   Tải ảnh
                 </button>
               </div>
@@ -267,7 +278,7 @@ export default function LibraryPage() {
         <ScreeningWorkbench initialId={params.get('tool')} />
       </section>
 
-      {reader && <LibraryReader kind={reader.kind} id={reader.id} onClose={() => setReader(null)} />}
+      {reader && <LibraryReader item={reader} onClose={() => setReader(null)} />}
     </div>
   );
 }

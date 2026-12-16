@@ -1,11 +1,9 @@
 import { Link } from 'react-router-dom';
 import { ArticleBody, Modal } from './ui';
-import { findLibraryItem } from '../data/libraryLookup';
 import { WEB_ROUTES } from '../data/site';
 
-/** Hộp thoại đọc bài viết / cẩm nang / infographic. */
-export default function LibraryReader({ kind, id, onClose }) {
-  const item = findLibraryItem(kind, id);
+/** Hộp thoại đọc bài viết / cẩm nang / infographic. item = readerItem(...) ở libraryContent.js. */
+export default function LibraryReader({ item, onClose }) {
   if (!item) return null;
   return (
     <Modal title={item.title} onClose={onClose}>

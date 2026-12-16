@@ -8,7 +8,8 @@ import '@fontsource/be-vietnam-pro/700.css';
 import '@fontsource/be-vietnam-pro/800.css';
 import './website.css';
 import { BrandLockup, Toast } from './components/ui';
-import { CONTACT, FOOTER_COLUMNS, MAIN_NAV, TOP_LINKS, WEB_ROUTES } from './data/site';
+import { useContact } from './hooks';
+import { FOOTER_COLUMNS, MAIN_NAV, TOP_LINKS, WEB_ROUTES } from './data/site';
 import { webApi } from './services/webApi';
 import { useWebSession, useWebTheme } from './utils';
 
@@ -42,6 +43,7 @@ function NavDropdown({ item }) {
 }
 
 export default function WebLayout() {
+  const CONTACT = useContact();
   const session = useWebSession();
   const [theme, toggleTheme] = useWebTheme();
   const [toast, setToast] = useState('');
@@ -72,7 +74,12 @@ export default function WebLayout() {
       <div className="w-topbar">
         <div className="w-container w-topbar__inner">
           <span>
-            Tổng đài <a href={`tel:${CONTACT.hotlineTel}`}>{CONTACT.hotline}</a> · {CONTACT.hours}
+            {CONTACT.hotline && (
+              <>
+                Tổng đài <a href={`tel:${CONTACT.hotlineTel}`}>{CONTACT.hotline}</a>
+                {CONTACT.hours && ` · ${CONTACT.hours}`}
+              </>
+            )}
           </span>
           <nav aria-label="Chính sách">
             {TOP_LINKS.map((l) => (
@@ -147,9 +154,13 @@ export default function WebLayout() {
             <div className="w-footer__col">
               <h4>Liên hệ</h4>
               <span>
-                Tổng đài: <a href={`tel:${CONTACT.hotlineTel}`}><b>{CONTACT.hotline}</b></a>
+                {CONTACT.hotline && (
+                  <>
+                    Tổng đài: <a href={`tel:${CONTACT.hotlineTel}`}><b>{CONTACT.hotline}</b></a>
+                  </>
+                )}
               </span>
-              <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
+              {CONTACT.email && <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>}
               <span>{CONTACT.hours}</span>
             </div>
           </div>

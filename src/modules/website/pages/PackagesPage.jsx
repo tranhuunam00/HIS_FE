@@ -127,7 +127,7 @@ export default function PackagesPage() {
   const packages = useMemo(() => catalog.data?.packages || [], [catalog.data]);
   const benefits = catalog.data?.benefits || [];
 
-  const [pickedId, setPickedId] = useState(null);
+  const [pickedId, setPickedId] = useState(params.get('package'));
   const [doctorId, setDoctorId] = useState(params.get('doctorId') || '');
   const [members, setMembers] = useState(null);
   const [modal, setModal] = useState(null);

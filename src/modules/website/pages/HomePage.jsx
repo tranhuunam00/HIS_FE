@@ -4,14 +4,16 @@ import { ArrowRight, Check, MapPin } from 'lucide-react';
 import { IconTile, Pill, SectionHead } from '../components/ui';
 import { HomeScreening } from '../components/Screening';
 import LibraryReader from '../components/LibraryReader';
-import { HOME_LIBRARY } from '../data/library';
+import { TOPIC_ICON } from '../data/library';
+import { readerItem, toArticle, toInfographic, toSeason } from '../libraryContent';
+import { LiveStatus } from '../components/BranchLiveTable';
+import { provinceKey } from '../data/regions';
+import { doctorArtOf, doctorLine, primaryAssignment } from '../doctorUtils';
+import { useAsync, useSiteSettings } from '../hooks';
 import { QUICK_NEEDS, QUICK_TIMES } from '../data/booking';
 import {
-  CONTACT,
-  DOCTOR_ART,
   FAMILY_DOCTOR_STEPS,
   HERO_BULLETS,
-  PACKAGES,
   PILLARS,
   REFERRAL_STEPS,
   WEB_ROUTES,
@@ -19,30 +21,19 @@ import {
 import { webApi } from '../services/webApi';
 import { addDays, branchAddress, toDateKey, toMinutes } from '../utils';
 
-/** Ảnh minh họa theo giới tính, xoay vòng để các thẻ không trùng nhau. */
-const doctorArt = (doctor, i) => {
-  const list = DOCTOR_ART[doctor.gender] || [...DOCTOR_ART.FEMALE, ...DOCTOR_ART.MALE];
-  return list[i % list.length];
-};
-
-/** Chi nhánh đang trong giờ tiếp nhận không. */
-const openNow = (b) => {
-  const now = new Date();
-  const mins = now.getHours() * 60 + now.getMinutes();
-  const o = toMinutes(b.openTime);
-  const c = toMinutes(b.closeTime);
-  return o != null && c != null && mins >= o && mins < c;
-};
-
-/** Tên tỉnh để gộp chi nhánh: bỏ dấu, bỏ tiền tố TP., để "Ho Chi Minh" và "TP. Hồ Chí Minh" là một. */
-const provinceKey = (p) =>
-  String(p || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/gi, 'd')
-    .replace(/^(tp\.?|thanh pho)\s*/i, '')
-    .trim()
-    .toLowerCase();
+/** Thẻ thư viện ở trang chủ từ nội dung đánh dấu "hiện ở trang chủ". */
+function homeCard(c) {
+  if (c.kind === 'SEASON') {
+    const s = toSeason(c);
+    return { id: c.id, tag: 'Cẩm nang theo mùa', icon: 'calendar', title: s.title, meta: readerItem('season', s).meta, reader: s.body.length ? readerItem('season', s) : null };
+  }
+  if (c.kind === 'INFOGRAPHIC') {
+    const g = toInfographic(c);
+    return { id: c.id, tag: 'Infographic', icon: 'file', title: g.title, meta: `Hướng dẫn tại nhà · ${g.full.length} bước`, reader: readerItem('infographic', g) };
+  }
+  const a = toArticle(c);
+  return { id: c.id, tag: a.topic, icon: TOPIC_ICON[a.topic] || 'book', title: a.title, meta: readerItem('article', a).meta, reader: readerItem('article', a) };
+}
 
 /** Số liệu hệ thống tính từ danh sách chi nhánh thật. */
 function branchStats(branches) {
@@ -66,24 +57,22 @@ function useHomeData() {
   const [branches, setBranches] = useState(null);
   const [doctors, setDoctors] = useState(null);
   const [nurses, setNurses] = useState([]);
-  const [specialties, setSpecialties] = useState([]);
   useEffect(() => {
     let alive = true;
     webApi
-      .getBranches()
+      .getPublicBranches()
       .then((l) => alive && setBranches(l))
       .catch(() => alive && setBranches([]));
     webApi.getNurses().then((l) => alive && setNurses(l)).catch(() => {});
-    webApi.getSpecialties().then((l) => alive && setSpecialties(l)).catch(() => {});
     webApi
-      .getDoctors()
+      .getPublicDoctors()
       .then((l) => alive && setDoctors(l))
       .catch(() => alive && setDoctors([]));
     return () => {
       alive = false;
     };
   }, []);
-  return { branches: branches || [], branchesLoaded: branches !== null, doctors, nurses, specialties };
+  return { branches: branches || [], branchesLoaded: branches !== null, doctors, nurses };
 }
 
 function QuickBooking({ branches }) {
@@ -149,8 +138,8 @@ function QuickBooking({ branches }) {
 /** Minh hoạ màn hình app. Tên nhóm chăm sóc lấy từ bác sĩ, điều dưỡng thật; không hiện chỉ số hay thuốc bịa. */
 function CareAppMock({ doctor, nurse }) {
   const team = [
-    doctor && { key: 'd', name: doctor.fullName, role: 'Bác sĩ gia đình chính', art: doctorArt(doctor, 0) },
-    nurse && { key: 'n', name: nurse.fullName, role: 'Điều dưỡng điều phối', art: doctorArt(nurse, 1) },
+    doctor && { key: 'd', name: doctor.fullName, role: 'Bác sĩ gia đình chính', art: doctorArtOf(doctor, 0) },
+    nurse && { key: 'n', name: nurse.fullName, role: 'Điều dưỡng điều phối', art: doctorArtOf(nurse, 1) },
   ].filter(Boolean);
   return (
     <div className="w-care__mock">
@@ -196,20 +185,27 @@ function CareAppMock({ doctor, nurse }) {
 export default function HomePage() {
   const { toast } = useOutletContext();
   const navigate = useNavigate();
-  const { branches, branchesLoaded, doctors, nurses, specialties } = useHomeData();
+  const { branches, branchesLoaded, doctors, nurses } = useHomeData();
   const { provinces, hours } = useMemo(() => branchStats(branches), [branches]);
   const [reader, setReader] = useState(null);
+  const hotline = useSiteSettings()?.contact?.hotline;
+  const catalog = useAsync(() => webApi.getCatalog());
+  const homeLibrary = useAsync(() => webApi.getContents({ home: 'true' }));
+  const packages = catalog.data?.packages || [];
 
-  const doctorCards = useMemo(() => {
-    if (!doctors) return [];
-    const branchName = (id) => branches.find((b) => b.id === id)?.name;
-    const specName = (id) => specialties.find((s) => s.id === id)?.name;
-    return doctors.slice(0, 3).map((d) => {
-      const a = (d.assignments || []).find((x) => x.isPrimary) || d.assignments?.[0];
-      const line = [specName(a?.specialtyId) || 'Y học gia đình', branchName(a?.branchId)].filter(Boolean).join(' · ');
-      return { id: d.id, fullName: d.fullName, gender: d.gender, line, branchId: a?.branchId };
-    });
-  }, [doctors, branches, specialties]);
+  const doctorCards = useMemo(
+    () =>
+      (doctors || []).slice(0, 3).map((d) => ({
+        id: d.id,
+        fullName: d.fullName,
+        gender: d.gender,
+        avatarUrl: d.avatarUrl,
+        line: doctorLine(d),
+        branchId: primaryAssignment(d)?.branchId,
+        accepting: d.acceptingFamilies,
+      })),
+    [doctors],
+  );
 
   const nearby = branches.slice(0, 4);
 
@@ -356,7 +352,7 @@ export default function HomePage() {
           {doctorCards.map((d, i) => (
             <div key={d.id} className="w-card w-doctor">
               <div className="w-doctor__art">
-                <img src={doctorArt(d, i)} alt="" />
+                <img src={doctorArtOf(d, i)} alt="" />
               </div>
               <div>
                 <b>{d.fullName}</b>
@@ -383,19 +379,27 @@ export default function HomePage() {
           }
         />
         <div className="w-packages">
-          {PACKAGES.map((p) => (
-            <div key={p.key} className={`w-card w-package${p.featured ? ' w-package--featured' : ''}`}>
+          {catalog.error && <p className="w-error">{catalog.error}</p>}
+          {!catalog.data && !catalog.error && <p className="w-empty">Đang tải các gói thành viên…</p>}
+          {packages.map((p) => (
+            <div key={p.id} className={`w-card w-package${p.isFeatured ? ' w-package--featured' : ''}`}>
               <div className="w-package__head">
                 <div>
                   <h3>{p.name}</h3>
-                  <p className="w-package__sub">{p.sub}</p>
+                  {p.subtitle && <p className="w-package__sub">{p.subtitle}</p>}
                 </div>
                 {p.badge && <Pill tone="mint-solid">{p.badge}</Pill>}
               </div>
-              <div className="w-package__price w-package__price--ask">
-                Giá theo tư vấn
-                <small>Tổng đài {CONTACT.hotline}</small>
-              </div>
+              {p.priceAmount != null ? (
+                <div className="w-package__price">
+                  {Number(p.priceAmount).toLocaleString('vi-VN')}đ<small>/năm</small>
+                </div>
+              ) : (
+                <div className="w-package__price w-package__price--ask">
+                  Giá theo tư vấn
+                  {hotline && <small>Tổng đài {hotline}</small>}
+                </div>
+              )}
               <ul>
                 {p.perks.map((x) => (
                   <li key={x}>
@@ -403,13 +407,9 @@ export default function HomePage() {
                   </li>
                 ))}
               </ul>
-              <button
-                type="button"
-                className={`w-btn w-btn--block ${p.featured ? 'w-btn--mint' : 'w-btn--outline'}`}
-                onClick={() => toast(`Gọi ${CONTACT.hotline} để được tư vấn gói “${p.name}”.`)}
-              >
-                Tư vấn gói
-              </button>
+              <Link to={`${WEB_ROUTES.PACKAGES}?package=${p.id}`} className={`w-btn w-btn--block ${p.isFeatured ? 'w-btn--mint' : 'w-btn--outline'}`}>
+                Chọn gói
+              </Link>
             </div>
           ))}
         </div>
@@ -449,7 +449,7 @@ export default function HomePage() {
                       {branchAddress(b)} · {b.openTime?.slice(0, 5)}–{b.closeTime?.slice(0, 5)}
                     </small>
                   </span>
-                  {openNow(b) ? <Pill tone="green">Đang tiếp nhận</Pill> : <Pill tone="amber">Ngoài giờ · mở {b.openTime?.slice(0, 5)}</Pill>}
+                  <LiveStatus branch={b} />
                 </Link>
               ))}
             </div>
@@ -500,8 +500,8 @@ export default function HomePage() {
           }
         />
         <div className="w-lib-cards">
-          {HOME_LIBRARY.map((c) => (
-            <button key={c.id} type="button" className="w-card w-lib-card" onClick={() => setReader({ kind: c.kind, id: c.id })}>
+          {(homeLibrary.data || []).map(homeCard).map((c) => (
+            <button key={c.id} type="button" className="w-card w-lib-card" onClick={() => (c.reader ? setReader(c.reader) : navigate(WEB_ROUTES.LIBRARY))}>
               <span className="w-lib-card__top">
                 <IconTile name={c.icon} size="sm" />
                 <Pill tone="mint">{c.tag}</Pill>
@@ -540,7 +540,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {reader && <LibraryReader kind={reader.kind} id={reader.id} onClose={() => setReader(null)} />}
+      {reader && <LibraryReader item={reader} onClose={() => setReader(null)} />}
     </div>
   );
 }

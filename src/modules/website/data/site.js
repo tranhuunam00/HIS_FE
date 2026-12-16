@@ -1,14 +1,7 @@
 /**
  * Nội dung tĩnh của website D-CARE (theo thiết kế PDF trang 1–5).
- * Phần chưa có backend (gói, giá, danh sách 34 chi nhánh theo vùng) để ở đây cho đến khi có API.
+ * Liên hệ, gói, nội dung thư viện… lấy từ API /website/* (quản trị nhập ở /admin).
  */
-
-export const CONTACT = {
-  hotline: '1900 89 89 89',
-  hotlineTel: '1900898989',
-  hours: '07:00 – 21:00 mỗi ngày',
-  email: 'info@bsgiadinh.vn',
-};
 
 /** Đường dẫn các trang website. */
 export const WEB_ROUTES = {
@@ -125,30 +118,6 @@ export const DOCTOR_ART = {
   FEMALE: ['/website/doctor-1.webp', '/website/doctor-3.webp'],
   MALE: ['/website/doctor-2.webp'],
 };
-
-/** Gói thành viên theo năm (nội dung theo thiết kế). Backend chưa có bảng giá gói nên không hiển thị giá. */
-export const PACKAGES = [
-  {
-    key: 'family',
-    name: 'Gia đình đa thế hệ',
-    sub: 'Tối đa 4 thành viên: ông bà, bố mẹ, con nhỏ',
-    featured: true,
-    badge: 'Phổ biến nhất',
-    perks: ['Nhóm chăm sóc cố định: 1 BSGĐ + 1 Điều dưỡng', 'Sổ tiêm chủng & nhắc lịch cả nhà', 'Khám, lấy mẫu xét nghiệm tại nhà', 'Chuyển tuyến & theo dõi hồi chuyển'],
-  },
-  {
-    key: 'personal',
-    name: 'Cá nhân',
-    sub: 'Người trưởng thành, 1 hồ sơ',
-    perks: ['Bác sĩ gia đình cố định', 'Tư vấn từ xa chat / video', 'Tầm soát theo nguy cơ'],
-  },
-  {
-    key: 'elderly',
-    name: 'Người cao tuổi',
-    sub: 'Theo dõi bệnh mạn tính chủ động',
-    perks: ['Cảnh báo chỉ số vượt ngưỡng', 'Phục hồi chức năng tại nhà', 'Theo dõi sau ra viện'],
-  },
-];
 
 /** Vòng chuyển tuyến 4 bước. */
 export const REFERRAL_STEPS = [

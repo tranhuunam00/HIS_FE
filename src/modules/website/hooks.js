@@ -23,3 +23,9 @@ export function useAsync(load, deps = []) {
 
 /** Thông tin liên hệ, giới thiệu, pháp lý… do quản trị nhập. */
 export const useSiteSettings = () => useAsync(() => webApi.getSettings()).data;
+
+/** Tổng đài, email, giờ làm việc (cấu hình "contact"); các trường rỗng khi đang tải. */
+export function useContact() {
+  const c = useSiteSettings()?.contact || {};
+  return { ...c, hotlineTel: c.hotline ? c.hotline.replace(/\s/g, '') : '' };
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import { CONTACT, WEB_ROUTES } from '../data/site';
+import { WEB_ROUTES } from '../data/site';
+import { useContact } from '../hooks';
 import { webApi } from '../services/webApi';
 import { Eyebrow } from '../components/ui';
 
@@ -8,6 +9,7 @@ import { Eyebrow } from '../components/ui';
 const safeNext = (value) => (value && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/admin') ? value : WEB_ROUTES.HOME);
 
 export default function WebLoginPage() {
+  const CONTACT = useContact();
   const { toast } = useOutletContext();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -67,7 +69,11 @@ export default function WebLoginPage() {
           Đặt lịch không cần tài khoản
         </Link>
         <p className="w-auth__hint">
-          Quên mật khẩu? Gọi tổng đài <a href={`tel:${CONTACT.hotlineTel}`}><b>{CONTACT.hotline}</b></a> để được cấp lại.
+          Quên mật khẩu? Gọi tổng đài{' '}
+          <a href={`tel:${CONTACT.hotlineTel}`}>
+            <b>{CONTACT.hotline || '…'}</b>
+          </a>{' '}
+          để được cấp lại.
         </p>
       </form>
     </div>
