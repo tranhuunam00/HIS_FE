@@ -3,6 +3,7 @@ import { Table, Button, Tag, Switch, Avatar, Card, message } from 'antd';
 import { PlusOutlined, EditOutlined, PictureOutlined } from '@ant-design/icons';
 import { medicalService } from '../../../services/medicalService';
 import SpecialtyFormModal from './SpecialtyFormModal';
+import { toDisplayUrl } from '../../../utils/fileUrl';
 
 export default function SpecialtyListTable() {
   const [loading, setLoading] = useState(false);
@@ -58,7 +59,7 @@ export default function SpecialtyListTable() {
       render: (iconUrl, record) => (
         iconUrl ? (
           <Avatar 
-            src={iconUrl} 
+            src={toDisplayUrl(iconUrl)} 
             size="small" 
             shape="square" 
             style={{ border: '1px solid #f0f0f0', background: '#fff' }}

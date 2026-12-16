@@ -28,6 +28,7 @@ import { medicalService } from '../../../services/medicalService';
 import { roomService } from '../../../services/roomService';
 import { orgService } from '../../../services/orgService';
 import { authAdminService } from '../../../services/authAdminService';
+import { MAX_UPLOAD_MB, isWithinUploadLimit, toDisplayUrl } from '../../../utils/fileUrl';
 
 const { Option } = Select;
 const { TextArea } = Input;
@@ -220,9 +221,8 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
       message.error('Bạn chỉ có thể tải lên tệp ảnh!');
       return Upload.LIST_IGNORE;
     }
-    const isLt2M = file.size / 1024 / 1024 < 2;
-    if (!isLt2M) {
-      message.error('Ảnh phải nhỏ hơn 2MB!');
+    if (!isWithinUploadLimit(file)) {
+      message.error(`Ảnh tối đa ${MAX_UPLOAD_MB}MB!`);
       return Upload.LIST_IGNORE;
     }
 
@@ -247,6 +247,10 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
     const isImage = file.type.startsWith('image/');
     if (!isImage) {
       message.error('Bạn chỉ có thể tải lên tệp ảnh chữ ký!');
+      return Upload.LIST_IGNORE;
+    }
+    if (!isWithinUploadLimit(file)) {
+      message.error(`Ảnh chữ ký tối đa ${MAX_UPLOAD_MB}MB!`);
       return Upload.LIST_IGNORE;
     }
     try {
@@ -651,7 +655,7 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
                   {avatarUploading ? (
                     <LoadingOutlined style={{ fontSize: 36, color: '#389e0d' }} />
                   ) : avatarUrl ? (
-                    <img src={avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <img src={toDisplayUrl(avatarUrl)} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : (
                     <UserOutlined style={{ fontSize: 72, color: '#d9d9d9' }} />
                   )}
@@ -1001,7 +1005,7 @@ export default function StaffFormModal({ visible, staff, onClose, onRefresh }) {
                 {sigUploading ? (
                   <LoadingOutlined style={{ fontSize: 32, color: '#389e0d' }} />
                 ) : signatureScanUrl ? (
-                  <img src={signatureScanUrl} alt="Chữ ký" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                  <img src={toDisplayUrl(signatureScanUrl)} alt="Chữ ký" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
                 ) : (
                   <span style={{ fontSize: 13, color: '#bfbfbf' }}>Chưa cập nhật ảnh chữ ký</span>
                 )}

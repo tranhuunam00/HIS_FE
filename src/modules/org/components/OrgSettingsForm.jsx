@@ -16,6 +16,7 @@ import {
 } from '@ant-design/icons';
 import { orgService } from '../../../services/orgService';
 import { medicalService } from '../../../services/medicalService';
+import { MAX_UPLOAD_MB, isWithinUploadLimit, toDisplayUrl } from '../../../utils/fileUrl';
 
 export default function OrgSettingsForm() {
   const [form] = Form.useForm();
@@ -63,9 +64,8 @@ export default function OrgSettingsForm() {
       message.error('Bạn chỉ có thể tải lên tệp ảnh JPG/PNG/GIF/WEBP!');
       return Upload.LIST_IGNORE;
     }
-    const isLt2M = file.size / 1024 / 1024 < 2;
-    if (!isLt2M) {
-      message.error('Kích thước ảnh phải nhỏ hơn 2MB!');
+    if (!isWithinUploadLimit(file)) {
+      message.error(`Kích thước ảnh tối đa ${MAX_UPLOAD_MB}MB!`);
       return Upload.LIST_IGNORE;
     }
 
@@ -148,7 +148,7 @@ export default function OrgSettingsForm() {
                     <LoadingOutlined style={{ fontSize: 32, color: orgData.logoUrl ? '#389e0d' : '#fff' }} />
                   ) : orgData.logoUrl ? (
                     <img 
-                      src={orgData.logoUrl} 
+                      src={toDisplayUrl(orgData.logoUrl)} 
                       alt="Clinic Logo" 
                       style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
                     />

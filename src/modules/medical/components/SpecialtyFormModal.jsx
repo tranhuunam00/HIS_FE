@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Form, Input, Row, Col, Avatar, Upload, Button, message } from 'antd';
 import { PictureOutlined, UploadOutlined, LoadingOutlined } from '@ant-design/icons';
 import { medicalService } from '../../../services/medicalService';
+import { MAX_UPLOAD_MB, isWithinUploadLimit, toDisplayUrl } from '../../../utils/fileUrl';
 
 const { TextArea } = Input;
 
@@ -128,6 +129,10 @@ export default function SpecialtyFormModal({ visible, specialty, onClose, onRefr
                     accept="image/*"
                     showUploadList={false}
                     beforeUpload={async (file) => {
+                      if (!isWithinUploadLimit(file)) {
+                        message.error(`Ảnh tối đa ${MAX_UPLOAD_MB}MB!`);
+                        return Upload.LIST_IGNORE;
+                      }
                       try {
                         setUploading(true);
                         const res = await medicalService.uploadFile(file);
@@ -161,7 +166,7 @@ export default function SpecialtyFormModal({ visible, specialty, onClose, onRefr
             <span style={{ fontSize: 11, color: '#8c8c8c', marginBottom: 4 }}>Xem trước</span>
             {previewUrl ? (
               <Avatar 
-                src={previewUrl} 
+                src={toDisplayUrl(previewUrl)} 
                 size={40} 
                 shape="square" 
                 style={{ border: '1px solid #d9d9d9', background: '#fff' }}
