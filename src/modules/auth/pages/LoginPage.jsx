@@ -23,6 +23,12 @@ const MODULE_HIGHLIGHTS = [
   { key: 'schedule', icon: <CalendarOutlined />, label: 'Lịch làm việc' },
 ];
 
+const clearLoginTokens = () => {
+  localStorage.removeItem('accessToken');
+  localStorage.removeItem('refreshToken');
+  clearCurrentUserCache();
+};
+
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -44,11 +50,18 @@ export default function LoginPage() {
       clearCurrentUserCache();
 
       // Phản hồi đăng nhập không kèm vai trò → hỏi /auth/me để chặn tài khoản bệnh nhân
-      const me = await loadCurrentUser(true);
+      let me;
+      try {
+        me = await loadCurrentUser(true);
+      } catch (meErr) {
+        // Đăng nhập đúng nhưng chưa đọc được hồ sơ (mạng chập chờn): không để lại phiên dở dang
+        console.error(meErr);
+        clearLoginTokens();
+        message.error('Đăng nhập thành công nhưng không tải được thông tin tài khoản. Vui lòng thử lại.');
+        return;
+      }
       if (me?.roleName === PATIENT_ROLE) {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        clearCurrentUserCache();
+        clearLoginTokens();
         message.error('Tài khoản bệnh nhân vui lòng dùng ứng dụng D-CARE dành cho bệnh nhân.');
         return;
       }

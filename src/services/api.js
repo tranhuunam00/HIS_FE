@@ -1,6 +1,11 @@
 import axios from 'axios';
 import { message } from 'antd';
 
+/** Header gửi chi nhánh đang chọn (khớp ACTIVE_BRANCH_HEADER ở backend). */
+const ACTIVE_BRANCH_HEADER = 'X-Branch-Id';
+/** Mã lỗi 403 theo chi nhánh do backend trả về. */
+const BRANCH_ERROR_CODES = ['BRANCH_OUT_OF_SCOPE', 'BRANCH_PERMISSION_DENIED'];
+
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1',
   headers: {
@@ -14,6 +19,11 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    // Chi nhánh đang chọn: backend dùng để kiểm bảng quyền với dữ liệu không gắn chi nhánh (hồ sơ bệnh nhân...)
+    const activeBranchId = localStorage.getItem('activeBranchId');
+    if (activeBranchId) {
+      config.headers[ACTIVE_BRANCH_HEADER] = activeBranchId;
+    }
     return config;
   },
   (error) => {
@@ -25,10 +35,11 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    // Chi nhánh ngoài phạm vi tài khoản: báo rõ (gộp thành 1 thông báo) thay vì để trang hiện danh sách trống
-    const errorMessage = error.response?.data?.message;
-    if (error.response?.status === 403 && typeof errorMessage === 'string' && errorMessage.includes('chi nhánh')) {
-      message.error({ key: 'branch-scope-403', content: `${errorMessage}. Hãy chọn chi nhánh khác hoặc liên hệ quản trị viên.`, duration: 6 });
+    // Chặn theo chi nhánh (ngoài phạm vi tài khoản / thiếu quyền ở bảng quyền): báo rõ, gộp thành 1 thông báo,
+    // thay vì để trang hiện danh sách trống. Nhận diện theo mã lỗi backend, không dò câu chữ.
+    const { code, message: errorMessage } = error.response?.data || {};
+    if (error.response?.status === 403 && BRANCH_ERROR_CODES.includes(code)) {
+      message.error({ key: 'branch-403', content: `${errorMessage}. Hãy chọn chi nhánh khác hoặc liên hệ quản trị viên.`, duration: 6 });
     }
     // Handle token refresh logic if needed
     if (error.response?.status === 401 && !originalRequest._retry) {

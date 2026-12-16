@@ -317,7 +317,7 @@ function AdminLayout() {
                 element={
                   hasBranchPermission('canConfigureSystem') ? (
                     <OrgManagementPage />
-                  ) : !activeBranchId && currentUser.scopedPermissions?.length ? (
+                  ) : !activeBranchId && branches.length > 0 ? (
                     // Chi nhánh đang được chọn sau đăng nhập: chờ, kẻo điều hướng nhầm về trang điểm danh
                     null
                   ) : homePath ? (
@@ -327,7 +327,11 @@ function AdminLayout() {
                     <Result
                       status="403"
                       title="Chưa được cấp quyền"
-                      subTitle="Tài khoản chưa có quyền ở chi nhánh này. Hãy chọn chi nhánh khác hoặc liên hệ quản trị viên."
+                      subTitle={
+                        branches.length === 0
+                          ? 'Tài khoản chưa được gán chi nhánh nào đang hoạt động. Vui lòng liên hệ quản trị viên.'
+                          : 'Tài khoản chưa có quyền ở chi nhánh này. Hãy chọn chi nhánh khác hoặc liên hệ quản trị viên.'
+                      }
                       extra={<Button onClick={handleLogout}>Đăng xuất</Button>}
                     />
                   )
