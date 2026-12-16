@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Layout, Menu, Dropdown, Avatar, Space, Button, Select, ConfigProvider, Modal, Form, Input, Divider, Typography, Result, message, App as AntdApp } from 'antd';
 import {
@@ -18,6 +18,8 @@ import {
   TeamOutlined,
   DownOutlined,
   ApartmentOutlined,
+  GlobalOutlined,
+  InboxOutlined,
 } from '@ant-design/icons';
 import LoginPage from './modules/auth/pages/LoginPage';
 import BrandLogo from './components/Brand/BrandLogo';
@@ -25,7 +27,6 @@ import { appTheme, UI_LAYOUT } from './theme/theme';
 import viVN from 'antd/locale/vi_VN';
 import OrgManagementPage from './modules/org/pages/OrgManagementPage';
 import MedicalCatalogPage from './modules/medical/pages/MedicalCatalogPage';
-import UserManagementPage from './modules/auth/pages/UserManagementPage';
 import ScheduleManagementPage from './modules/engine/pages/ScheduleManagementPage';
 import DoctorAttendancePage from './modules/engine/pages/DoctorAttendancePage';
 import FormManagementPage from './modules/forms/pages/FormManagementPage';
@@ -35,6 +36,8 @@ import QueueDashboardPage from './modules/reception/pages/QueueDashboardPage';
 import OrderManagementPage from './modules/billing/pages/OrderManagementPage';
 import CashierPage from './modules/billing/pages/CashierPage';
 import AuditLogsPage from './modules/auth/pages/AuditLogsPage';
+import WebsiteContentPage from './modules/websiteAdmin/pages/WebsiteContentPage';
+import WebsiteRequestsPage from './modules/websiteAdmin/pages/WebsiteRequestsPage';
 import { clearCurrentUserCache, isSuperUser, checkBranchPermission } from './hooks/usePermissions';
 import { PATIENT_ROLE } from './constants/app';
 import { staffService } from './services/staffService';
@@ -194,6 +197,7 @@ function AdminLayout() {
         { key: '/admin/patients', icon: <TeamOutlined />, label: menuLink('/admin/patients', 'Hồ sơ bệnh nhân'), permissionField: 'canRegisterPatient' },
         { key: '/admin/appointments', icon: <CalendarOutlined />, label: menuLink('/admin/appointments', 'Lịch hẹn khám'), permissionField: 'canManageAppointment' },
         { key: '/admin/queue', icon: <ApartmentOutlined />, label: menuLink('/admin/queue', 'Điều phối & hàng đợi'), permissionField: 'canCheckIn' },
+        { key: '/admin/website-requests', icon: <InboxOutlined />, label: menuLink('/admin/website-requests', 'Yêu cầu từ website'), permissionField: 'canRegisterPatient' },
       ],
     },
     {
@@ -218,6 +222,7 @@ function AdminLayout() {
       children: [
         { key: '/admin/org', icon: <SettingOutlined />, label: menuLink('/admin/org', 'Tổ chức & cơ sở'), permissionField: 'canConfigureSystem' },
         { key: '/admin/medical', icon: <MedicineBoxOutlined />, label: menuLink('/admin/medical', 'Danh mục y tế'), permissionField: 'canConfigureCatalog' },
+        { key: '/admin/website', icon: <GlobalOutlined />, label: menuLink('/admin/website', 'Nội dung website'), permissionField: 'canConfigureSystem' },
         { key: '/admin/forms', icon: <FileTextOutlined />, label: menuLink('/admin/forms', 'Biểu mẫu'), permissionField: 'canConfigureSystem' },
         { key: '/admin/audit-logs', icon: <HistoryOutlined />, label: menuLink('/admin/audit-logs', 'Nhật ký hệ thống'), permissionField: 'canConfigureSystem' },
       ],
@@ -349,6 +354,8 @@ function AdminLayout() {
               <Route path="billing/orders" element={hasBranchPermission('canPerformExam') ? <OrderManagementPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="billing/cashier" element={hasBranchPermission('canCollectPayment') ? <CashierPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="audit-logs" element={hasBranchPermission('canConfigureSystem') ? <AuditLogsPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="website" element={hasBranchPermission('canConfigureSystem') ? <WebsiteContentPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="website-requests" element={hasBranchPermission('canRegisterPatient') ? <WebsiteRequestsPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="*" element={<Navigate to="/admin/org" replace />} />
             </Routes>
           )}

@@ -72,3 +72,18 @@ export function compareVisitQueue(a, b) {
   const rank = (PRIORITY_RANK[a.priorityLevel] ?? PRIORITY_RANK.REGULAR) - (PRIORITY_RANK[b.priorityLevel] ?? PRIORITY_RANK.REGULAR);
   return rank || (a.queueNumber || 0) - (b.queueNumber || 0);
 }
+
+/** Đăng ký gói thành viên từ website (khớp REGISTRATION_STATUS backend). */
+export const REGISTRATION_STATUS_META = {
+  NEW: { label: 'Mới', color: 'blue' },
+  CONTACTED: { label: 'Đã liên hệ', color: 'gold' },
+  ACTIVE: { label: 'Đang phụ trách', color: 'green' },
+  CANCELLED: { label: 'Đã hủy', color: 'default' },
+};
+
+/** Yêu cầu hỗ trợ từ website (khớp SUPPORT_STATUS backend). */
+export const SUPPORT_STATUS_META = {
+  NEW: { label: 'Mới', color: 'blue' },
+  IN_PROGRESS: { label: 'Đang xử lý', color: 'gold' },
+  RESOLVED: { label: 'Đã xử lý', color: 'green' },
+};

@@ -47,6 +47,9 @@ const PROVINCES = [
   ['Cà Mau', 'SOUTH', ['Bạc Liêu']],
 ];
 
+/** Tên 34 tỉnh, thành phố hiện hành (dùng cho ô chọn tỉnh). */
+export const PROVINCE_NAMES = PROVINCES.map(([name]) => name);
+
 /** Tên tỉnh để so khớp: bỏ dấu, bỏ tiền tố TP./Tỉnh, gộp khoảng trắng và gạch nối. */
 export const provinceKey = (p) =>
   String(p || '')
