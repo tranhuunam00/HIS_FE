@@ -2,17 +2,18 @@ import { BRAND_COLORS } from '../constants/brand';
 
 /** Bảng màu trung tính dùng chung cho mọi màn hình (không hard-code trong từng file). */
 export const UI_COLORS = {
-  PAGE_BG: '#f5f7f5',
+  PAGE_BG: '#f2f6f9',
   SURFACE: '#ffffff',
-  BORDER: '#e8ece8',
-  BORDER_SOFT: '#f0f2f0',
-  TEXT: '#1f1f1f',
-  TEXT_SECONDARY: '#595959',
-  TEXT_MUTED: '#8c8c8c',
+  BORDER: '#e1e7eb',
+  BORDER_SOFT: '#edf1f4',
+  TEXT: '#0d223a',
+  TEXT_SECONDARY: '#5b6b7d',
+  TEXT_MUTED: '#8a97a6',
   INFO: '#1677ff',
   WARNING: '#faad14',
   ERROR: '#ff4d4f',
-  SELECTED_BG: '#f0f9eb',
+  SELECTED_BG: '#ddf3f1',
+  SIDER_TEXT: 'rgba(255, 255, 255, 0.78)',
 };
 
 export const UI_SPACING = {
@@ -23,11 +24,11 @@ export const UI_SPACING = {
 
 export const UI_LAYOUT = {
   HEADER_HEIGHT: 48,
-  SIDER_WIDTH: 224,
+  SIDER_WIDTH: 232,
   SIDER_COLLAPSED_WIDTH: 56,
 };
 
-/** Theme antd: trắng + xanh lá, mật độ cao (compact) theo skill.md. */
+/** Theme antd D-CARE Pro: sidebar navy, nhấn teal, mật độ cao (compact) theo skill.md. */
 export const appTheme = {
   token: {
     colorPrimary: BRAND_COLORS.PRIMARY,
@@ -39,15 +40,15 @@ export const appTheme = {
     colorText: UI_COLORS.TEXT,
     colorTextSecondary: UI_COLORS.TEXT_SECONDARY,
     colorTextTertiary: UI_COLORS.TEXT_MUTED,
-    colorBorder: '#d9dfd9',
+    colorBorder: '#d5dee5',
     colorBorderSecondary: UI_COLORS.BORDER_SOFT,
     colorBgLayout: UI_COLORS.PAGE_BG,
     fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif",
     fontSize: 13,
     fontSizeSM: 12,
-    borderRadius: 6,
-    borderRadiusSM: 4,
-    borderRadiusLG: 8,
+    borderRadius: 8,
+    borderRadiusSM: 6,
+    borderRadiusLG: 12,
     controlHeightSM: 26,
     padding: 12,
     paddingSM: 8,
@@ -55,34 +56,37 @@ export const appTheme = {
     margin: 12,
     marginSM: 8,
     marginXS: 4,
-    boxShadowTertiary: '0 1px 2px rgba(0, 0, 0, 0.04)',
+    boxShadowTertiary: '0 1px 2px rgba(13, 34, 58, 0.04)',
   },
   components: {
     Layout: {
       headerBg: UI_COLORS.SURFACE,
       headerHeight: UI_LAYOUT.HEADER_HEIGHT,
       headerPadding: '0 12px',
-      siderBg: UI_COLORS.SURFACE,
+      siderBg: BRAND_COLORS.NAVY,
       bodyBg: UI_COLORS.PAGE_BG,
     },
     Menu: {
-      itemBg: UI_COLORS.SURFACE,
-      itemColor: UI_COLORS.TEXT_SECONDARY,
-      itemHoverBg: '#f6f8f6',
-      itemSelectedBg: UI_COLORS.SELECTED_BG,
-      itemSelectedColor: BRAND_COLORS.PRIMARY_DARK,
-      itemHeight: 34,
-      itemMarginInline: 6,
-      itemBorderRadius: 6,
+      darkItemBg: BRAND_COLORS.NAVY,
+      darkSubMenuItemBg: BRAND_COLORS.NAVY,
+      darkItemColor: UI_COLORS.SIDER_TEXT,
+      darkItemHoverBg: BRAND_COLORS.NAVY_LIGHT,
+      darkItemHoverColor: BRAND_COLORS.WHITE,
+      darkItemSelectedBg: BRAND_COLORS.NAVY_LIGHT,
+      darkItemSelectedColor: BRAND_COLORS.WHITE,
+      darkGroupTitleColor: BRAND_COLORS.NAVY_MUTED,
+      itemHeight: 36,
+      itemMarginInline: 8,
+      itemBorderRadius: 8,
       groupTitleColor: UI_COLORS.TEXT_MUTED,
       groupTitleFontSize: 11,
       activeBarBorderWidth: 0,
     },
     Table: {
-      headerBg: '#fafbfa',
+      headerBg: '#f7f9fb',
       headerColor: UI_COLORS.TEXT_SECONDARY,
       headerSplitColor: 'transparent',
-      rowHoverBg: '#f6faf4',
+      rowHoverBg: '#eef6f5',
       cellPaddingBlockSM: 6,
       cellPaddingInlineSM: 8,
       borderColor: UI_COLORS.BORDER_SOFT,

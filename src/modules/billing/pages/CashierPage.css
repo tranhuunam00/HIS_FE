@@ -16,7 +16,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 8px;
-  border-bottom: 1px solid #f0f2f0;
+  border-bottom: 1px solid #edf1f4;
 }
 
 .cashier-list__items {
@@ -39,16 +39,16 @@
 }
 
 .cashier-order:hover {
-  background: #f6f8f6;
+  background: #f3f7f9;
 }
 
 .cashier-order.is-active {
-  background: #f6ffed;
-  border-color: #b7eb8f;
+  background: #eef8f6;
+  border-color: #9fd9cf;
 }
 
 .cashier-order:focus-visible {
-  outline: 2px solid #52c41a;
+  outline: 2px solid #057f71;
   outline-offset: 1px;
 }
 
@@ -103,9 +103,9 @@
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-  border: 1px solid #e8ece8;
+  border: 1px solid #e1e7eb;
   border-radius: 8px;
-  background: #fafbfa;
+  background: #f7f9fb;
 }
 
 .cashier-summary__row {
@@ -121,14 +121,14 @@
   align-items: baseline;
   padding-top: 6px;
   margin-top: 2px;
-  border-top: 1px solid #e8ece8;
+  border-top: 1px solid #e1e7eb;
   font-weight: 600;
   color: #1f1f1f;
 }
 
 .cashier-summary__due-value {
   font-size: 22px;
-  color: #237804;
+  color: #046b5f;
 }
 
 .cashier-qr {
@@ -136,7 +136,7 @@
   gap: 12px;
   align-items: center;
   padding: 8px;
-  border: 1px solid #e8ece8;
+  border: 1px solid #e1e7eb;
   border-radius: 8px;
   font-size: 12px;
   line-height: 1.6;

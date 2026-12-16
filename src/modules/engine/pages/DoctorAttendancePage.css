@@ -7,7 +7,7 @@
 .attend-clock__time {
   font-size: 20px;
   font-weight: 700;
-  color: #237804;
+  color: #046b5f;
   font-variant-numeric: tabular-nums;
 }
 .attend-clock__date {
@@ -23,13 +23,13 @@
 
 .attend-card {
   background: #fff;
-  border: 1px solid #e8ece8;
+  border: 1px solid #e1e7eb;
   border-left: 4px solid #d9d9d9;
   border-radius: 8px;
   display: flex;
   flex-direction: column;
 }
-.attend-card--on { border-left-color: #52c41a; }
+.attend-card--on { border-left-color: #057f71; }
 .attend-card--ready { border-left-color: #1677ff; }
 .attend-card--done { border-left-color: #bfbfbf; }
 
@@ -39,7 +39,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 10px 12px;
-  border-bottom: 1px solid #f0f2f0;
+  border-bottom: 1px solid #edf1f4;
 }
 .attend-card__kind {
   font-size: 12px;
@@ -70,5 +70,5 @@
 .attend-row--box {
   padding: 8px 10px;
   border-radius: 6px;
-  background: #f6ffed;
+  background: #eef8f6;
 }

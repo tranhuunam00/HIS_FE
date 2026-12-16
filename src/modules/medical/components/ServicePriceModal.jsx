@@ -139,7 +139,7 @@ export default function ServicePriceModal({ visible, service, onClose, onRefresh
       dataIndex: 'amount',
       key: 'amount',
       width: '32%',
-      render: (amount) => <strong style={{ color: '#389e0d' }}>{formatCurrency(amount)}</strong>,
+      render: (amount) => <strong style={{ color: '#046b5f' }}>{formatCurrency(amount)}</strong>,
     },
     {
       title: 'Thuế VAT',
@@ -194,7 +194,7 @@ export default function ServicePriceModal({ visible, service, onClose, onRefresh
       >
         <Space orientation="horizontal" style={{ width: '100%', justifyContent: 'space-between' }} align="start">
           <div style={{ paddingTop: 4, fontWeight: 500, color: '#595959' }}>
-            Ngày áp dụng: <strong style={{ color: '#389e0d' }}>{dayjs().format('DD/MM/YYYY')}</strong>
+            Ngày áp dụng: <strong style={{ color: '#046b5f' }}>{dayjs().format('DD/MM/YYYY')}</strong>
             <span style={{ fontSize: 11, color: '#8c8c8c', marginLeft: 6 }}>(Hôm nay)</span>
           </div>
 

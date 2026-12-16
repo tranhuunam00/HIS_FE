@@ -313,7 +313,7 @@ export default function RoomListTable() {
           {floorEntries.map(([floor, rooms]) => (
             <div key={floor} style={{ marginBottom: '16px' }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: '#262626', marginBottom: '8px', borderBottom: '1px solid #e8e8e8', paddingBottom: '4px' }}>
-                <span style={{ borderLeft: '3px solid #52c41a', paddingLeft: '8px' }}>{floor}</span>
+                <span style={{ borderLeft: '3px solid #057f71', paddingLeft: '8px' }}>{floor}</span>
               </div>
               <Row gutter={[8, 8]}>
                 {rooms.map((room) => {

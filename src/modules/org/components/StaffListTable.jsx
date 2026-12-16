@@ -296,7 +296,7 @@ export default function StaffListTable() {
               icon={<SafetyCertificateOutlined />}
               onClick={() => handleOpenCertModal(record)}
               size="small"
-              style={{ color: record.certificate ? '#52c41a' : '#8c8c8c' }}
+              style={{ color: record.certificate ? '#057f71' : '#8c8c8c' }}
             />
           </Tooltip>
 
@@ -306,7 +306,7 @@ export default function StaffListTable() {
               icon={<DeploymentUnitOutlined />}
               onClick={() => handleOpenAssignModal(record)}
               size="small"
-              style={{ color: record.assignments?.length > 0 ? '#389e0d' : '#8c8c8c' }}
+              style={{ color: record.assignments?.length > 0 ? '#046b5f' : '#8c8c8c' }}
             />
           </Tooltip>
         </Space>

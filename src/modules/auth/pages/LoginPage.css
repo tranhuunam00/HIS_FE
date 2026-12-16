@@ -11,7 +11,7 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 32px;
-  background: #237804;
+  background: #0c3060;
   color: #ffffff;
   position: relative;
   overflow: hidden;
@@ -70,7 +70,7 @@
 }
 
 .login-modules li .anticon {
-  color: #95de64;
+  color: #43d5a1;
 }
 
 .login-brand-foot {
@@ -84,7 +84,7 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: #fafafa;
+  background: #f2f6f9;
 }
 
 .login-card {

@@ -233,7 +233,7 @@ export default function PrintPreviewModal({ visible, onCancel, record }) {
             type="primary"
             icon={<PrinterOutlined />}
             size="small"
-            style={{ backgroundColor: '#237804', borderColor: '#237804' }}
+            style={{ backgroundColor: '#046b5f', borderColor: '#046b5f' }}
             onClick={handlePrint}
             disabled={!renderedHtml}
           >
@@ -252,7 +252,7 @@ export default function PrintPreviewModal({ visible, onCancel, record }) {
           type="primary"
           icon={<PrinterOutlined />}
           size="small"
-          style={{ backgroundColor: '#237804', borderColor: '#237804' }}
+          style={{ backgroundColor: '#046b5f', borderColor: '#046b5f' }}
           onClick={handlePrint}
           disabled={!renderedHtml}
         >
@@ -289,7 +289,7 @@ export default function PrintPreviewModal({ visible, onCancel, record }) {
           <div style={{ fontSize: '12px' }}>
             <span style={{ fontWeight: 'bold' }}>Thông tin địa điểm:</span> Địa chỉ chi nhánh in ấn (
             <Text code>{"{{branchAddress}}"}</Text>) được liên kết tự động với chi nhánh hiện tại của bạn: 
-            <span style={{ fontWeight: 600, color: '#237804' }}> {activeBranch?.name || 'Chưa chọn'}</span>
+            <span style={{ fontWeight: 600, color: '#046b5f' }}> {activeBranch?.name || 'Chưa chọn'}</span>
             {activeBranch && ` - Địa chỉ: ${activeBranch.addressDetail || ''}, ${activeBranch.district || ''}, ${activeBranch.province || ''}`}
           </div>
         }

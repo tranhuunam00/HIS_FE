@@ -28,7 +28,7 @@ const QUEUE_STAGES = [
   { key: 'CLINICAL', title: 'Khám lâm sàng', color: '#1677ff' },
   { key: 'PAYMENT', title: 'Chờ thanh toán', color: '#fa8c16' },
   { key: 'SERVICES', title: 'Thực hiện CLS', color: '#722ed1' },
-  { key: 'CONCLUSION', title: 'Kết quả & kết luận', color: '#52c41a' },
+  { key: 'CONCLUSION', title: 'Kết quả & kết luận', color: '#057f71' },
 ];
 
 /** Lựa chọn trạng thái khi điều phối; quy đổi sang trạng thái backend theo loại phòng. */

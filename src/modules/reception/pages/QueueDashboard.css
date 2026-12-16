@@ -12,8 +12,8 @@
 .queue-col {
   display: flex;
   flex-direction: column;
-  background: #fafbfa;
-  border: 1px solid #e8ece8;
+  background: #f7f9fb;
+  border: 1px solid #e1e7eb;
   border-radius: 8px;
   min-width: 0;
   max-height: calc(100vh - 150px);
@@ -24,7 +24,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 10px;
-  border-bottom: 1px solid #e8ece8;
+  border-bottom: 1px solid #e1e7eb;
   background: #ffffff;
   border-radius: 8px 8px 0 0;
 }
@@ -50,7 +50,7 @@
   min-width: 22px;
   padding: 0 6px;
   border-radius: 10px;
-  background: #f0f2f0;
+  background: #edf1f4;
   color: #595959;
   font-size: 12px;
   font-weight: 600;
@@ -75,7 +75,7 @@
 /* Thẻ bệnh nhân */
 .queue-card {
   background: #ffffff;
-  border: 1px solid #e8ece8;
+  border: 1px solid #e1e7eb;
   border-radius: 8px;
   padding: 8px;
   display: flex;
@@ -86,11 +86,11 @@
 }
 
 .queue-card:hover {
-  border-color: #b7eb8f;
+  border-color: #9fd9cf;
 }
 
 .queue-card.is-expanded {
-  border-color: #52c41a;
+  border-color: #057f71;
 }
 
 .queue-card__top {
@@ -152,13 +152,13 @@
   gap: 4px;
   padding-top: 6px;
   margin-top: 2px;
-  border-top: 1px solid #f0f2f0;
+  border-top: 1px solid #edf1f4;
 }
 
 .queue-card__details {
   margin-top: 4px;
   padding-top: 6px;
-  border-top: 1px dashed #e8ece8;
+  border-top: 1px dashed #e1e7eb;
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 2px 8px;
@@ -177,7 +177,7 @@
 
 /* Bảng dịch vụ trong modal điều phối */
 .queue-services {
-  border: 1px solid #f0f2f0;
+  border: 1px solid #edf1f4;
   border-radius: 6px;
   overflow: hidden;
 }
@@ -188,13 +188,13 @@
   gap: 8px;
   align-items: center;
   padding: 6px 10px;
-  border-top: 1px solid #f0f2f0;
+  border-top: 1px solid #edf1f4;
   font-size: 12px;
 }
 
 .queue-services__row:first-child {
   border-top: 0;
-  background: #fafbfa;
+  background: #f7f9fb;
   color: #8c8c8c;
   font-weight: 600;
 }

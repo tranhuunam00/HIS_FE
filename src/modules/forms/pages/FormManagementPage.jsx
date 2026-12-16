@@ -174,7 +174,7 @@ export default function FormManagementPage() {
             <Tooltip title="In thử nghiệm">
               <Button
                 type="text"
-                icon={<PrinterOutlined style={{ color: '#237804' }} />}
+                icon={<PrinterOutlined style={{ color: '#046b5f' }} />}
                 onClick={() => handlePrintPreview(record)}
                 size="small"
               />

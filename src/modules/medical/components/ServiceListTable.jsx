@@ -242,7 +242,7 @@ export default function ServiceListTable() {
               icon={<DollarOutlined />}
               onClick={() => handleEditPrice(record)}
               size="small"
-              style={{ color: '#52c41a' }}
+              style={{ color: '#057f71' }}
             />
           </Tooltip>
         </Space>

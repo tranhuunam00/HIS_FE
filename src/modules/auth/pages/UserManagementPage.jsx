@@ -505,7 +505,7 @@ export default function UserManagementPage({ isSubComponent = false, permissions
             dataIndex: 'username',
             key: 'username',
             width: '30%',
-            render: (text) => <strong style={{ color: '#389e0d' }}>{text}</strong>,
+            render: (text) => <strong style={{ color: '#046b5f' }}>{text}</strong>,
           },
           {
             title: 'Email',

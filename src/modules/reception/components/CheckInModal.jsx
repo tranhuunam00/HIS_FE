@@ -22,7 +22,7 @@ const printTicket = (visit, patientName) => {
     <style>
       body{font-family:Arial,sans-serif;text-align:center;padding:16px;width:280px;margin:0 auto;color:#1f1f1f}
       .t{border:1px dashed #999;padding:14px;border-radius:8px}
-      h3{margin:0;font-size:16px;color:#237804}
+      h3{margin:0;font-size:16px;color:#046b5f}
       .sub{margin:2px 0 8px;font-size:12px;color:#595959}
       .badge{display:inline-block;padding:2px 10px;border-radius:10px;font-size:11px;font-weight:700;color:#fff;background:${meta.hex}}
       .num{font-size:56px;font-weight:700;margin:8px 0;color:${meta.hex}}
@@ -121,11 +121,11 @@ export default function CheckInModal({ visible, onCancel, onSuccess, appointment
           padding: '8px 10px',
           marginBottom: 12,
           borderRadius: 6,
-          background: '#f6ffed',
-          border: '1px solid #d9f7be',
+          background: '#eef8f6',
+          border: '1px solid #bfe7e0',
         }}
       >
-        <UserOutlined style={{ color: '#237804' }} />
+        <UserOutlined style={{ color: '#046b5f' }} />
         <div style={{ lineHeight: 1.3 }}>
           <div style={{ fontWeight: 600 }}>{p.fullName}</div>
           <Text type="secondary" style={{ fontSize: 12 }}>

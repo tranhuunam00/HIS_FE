@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Table, Button, Input, Space, Modal, Form, Select, DatePicker, message, Row, Col, Divider, Tabs, Dropdown, Alert, Typography } from 'antd';
 import {
   PlusOutlined,
@@ -30,7 +31,10 @@ const isIncompleteProfile = (p) => p?.phone?.startsWith(GOOGLE_PHONE_PREFIX) || 
 export default function PatientManagementPage() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState([]);
-  const [searchText, setSearchText] = useState('');
+  // Ô tìm kiếm trên header chuyển sang đây với ?q= (trang được mount lại theo query)
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') || '';
+  const [searchText, setSearchText] = useState(initialQuery);
 
   const [formVisible, setFormVisible] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState(null);
@@ -69,10 +73,12 @@ export default function PatientManagementPage() {
 
   useEffect(() => {
     patientService
-      .getPatients('')
+      .getPatients(initialQuery)
       .then(setData)
       .catch(() => message.error('Không tải được danh sách bệnh nhân'))
       .finally(() => setLoading(false));
+    // Chỉ tải lần đầu; tìm kiếm sau đó đi qua fetchPatients
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleAdd = () => {

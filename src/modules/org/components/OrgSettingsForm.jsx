@@ -118,7 +118,7 @@ export default function OrgSettingsForm() {
             variant="borderless"
             style={{
               height: '100%',
-              background: '#f6ffed',
+              background: '#eef8f6',
               boxShadow: '0 4px 15px rgba(0,0,0,0.05)',
               borderRadius: '12px',
               textAlign: 'center',
@@ -134,7 +134,7 @@ export default function OrgSettingsForm() {
                     width: 100, 
                     height: 100, 
                     borderRadius: '24px', 
-                    background: orgData.logoUrl ? '#fff' : '#52c41a',
+                    background: orgData.logoUrl ? '#fff' : '#057f71',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -145,7 +145,7 @@ export default function OrgSettingsForm() {
                   }}
                 >
                   {uploading ? (
-                    <LoadingOutlined style={{ fontSize: 32, color: orgData.logoUrl ? '#389e0d' : '#fff' }} />
+                    <LoadingOutlined style={{ fontSize: 32, color: orgData.logoUrl ? '#046b5f' : '#fff' }} />
                   ) : orgData.logoUrl ? (
                     <img 
                       src={toDisplayUrl(orgData.logoUrl)} 
@@ -171,7 +171,7 @@ export default function OrgSettingsForm() {
                       width: 32,
                       height: 32,
                       borderRadius: '50%',
-                      background: '#52c41a',
+                      background: '#057f71',
                       color: '#fff',
                       display: 'flex',
                       alignItems: 'center',
@@ -208,7 +208,7 @@ export default function OrgSettingsForm() {
 
               <div style={{ textAlign: 'left', padding: '0 16px' }}>
                 <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center' }}>
-                  <PhoneOutlined style={{ color: '#389e0d', marginRight: 10, fontSize: 16 }} />
+                  <PhoneOutlined style={{ color: '#046b5f', marginRight: 10, fontSize: 16 }} />
                   <div>
                     <div style={{ fontSize: 11, color: '#bfbfbf', lineHeight: 1 }}>Hotline hỗ trợ</div>
                     <div style={{ fontSize: 13, fontWeight: 500, color: '#595959' }}>{orgData.hotline || '-'}</div>
@@ -216,7 +216,7 @@ export default function OrgSettingsForm() {
                 </div>
 
                 <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center' }}>
-                  <MailOutlined style={{ color: '#389e0d', marginRight: 10, fontSize: 16 }} />
+                  <MailOutlined style={{ color: '#046b5f', marginRight: 10, fontSize: 16 }} />
                   <div>
                     <div style={{ fontSize: 11, color: '#bfbfbf', lineHeight: 1 }}>Email chính thức</div>
                     <div style={{ fontSize: 13, fontWeight: 500, color: '#595959', wordBreak: 'break-all' }}>{orgData.email || '-'}</div>
@@ -224,7 +224,7 @@ export default function OrgSettingsForm() {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <GlobalOutlined style={{ color: '#389e0d', marginRight: 10, fontSize: 16 }} />
+                  <GlobalOutlined style={{ color: '#046b5f', marginRight: 10, fontSize: 16 }} />
                   <div>
                     <div style={{ fontSize: 11, color: '#bfbfbf', lineHeight: 1 }}>Trang web</div>
                     <div style={{ fontSize: 13, fontWeight: 500, color: '#595959' }}>{orgData.website || '-'}</div>
@@ -244,7 +244,7 @@ export default function OrgSettingsForm() {
               variant="borderless"
               title={
                 <span style={{ fontSize: '15px', fontWeight: 600, color: '#262626' }}>
-                  <SafetyCertificateOutlined style={{ color: '#389e0d', marginRight: 8 }} />
+                  <SafetyCertificateOutlined style={{ color: '#046b5f', marginRight: 8 }} />
                   Thông tin pháp lý doanh nghiệp
                 </span>
               }
@@ -291,7 +291,7 @@ export default function OrgSettingsForm() {
               variant="borderless"
               title={
                 <span style={{ fontSize: '15px', fontWeight: 600, color: '#262626' }}>
-                  <InfoCircleOutlined style={{ color: '#389e0d', marginRight: 8 }} />
+                  <InfoCircleOutlined style={{ color: '#046b5f', marginRight: 8 }} />
                   Thông tin liên hệ & Địa chỉ
                 </span>
               }
@@ -333,7 +333,7 @@ export default function OrgSettingsForm() {
                   borderRadius: '8px',
                   boxShadow: '0 4px 10px rgba(24,144,255,0.3)',
                   fontWeight: 500,
-                  background: '#52c41a',
+                  background: '#057f71',
                   border: 'none',
                   height: '40px'
                 }}

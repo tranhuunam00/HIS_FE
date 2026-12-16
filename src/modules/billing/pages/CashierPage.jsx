@@ -187,7 +187,7 @@ export default function CashierPage() {
     win.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Hóa đơn ${escapeHtml(orderData.orderCode)}</title>
 <style>
 body{font-family:Inter,Arial,sans-serif;width:300px;margin:0 auto;padding:16px;color:#1f1f1f;font-size:11px}
-h2{margin:0;text-align:center;color:#237804;font-size:15px}.t{text-align:center;font-weight:700;margin:8px 0;font-size:12px}
+h2{margin:0;text-align:center;color:#046b5f;font-size:15px}.t{text-align:center;font-weight:700;margin:8px 0;font-size:12px}
 .info div,.tot div{display:flex;justify-content:space-between;line-height:1.5}.info{border-bottom:1px dashed #ccc;padding-bottom:6px}
 table{width:100%;border-collapse:collapse;margin:6px 0}th{text-align:left;border-bottom:1px dashed #ccc;padding:3px 0}td{padding:4px 0;border-bottom:1px dashed #eee}
 .c{text-align:center}.r{text-align:right}.tot{border-top:1px dashed #ccc;padding-top:6px}.f{text-align:center;color:#8c8c8c;margin-top:16px;font-size:10px}

@@ -19,10 +19,12 @@ import {
   DownOutlined,
   ApartmentOutlined,
   GlobalOutlined,
+  SearchOutlined,
   InboxOutlined,
 } from '@ant-design/icons';
 import LoginPage from './modules/auth/pages/LoginPage';
 import BrandLogo from './components/Brand/BrandLogo';
+import { ADMIN_PRODUCT } from './constants/brand';
 import { appTheme, UI_LAYOUT } from './theme/theme';
 import viVN from 'antd/locale/vi_VN';
 import OrgManagementPage from './modules/org/pages/OrgManagementPage';
@@ -270,14 +272,29 @@ function AdminLayout() {
         className="app-sider"
       >
         <div className={`app-sider__brand${collapsed ? ' is-collapsed' : ''}`}>
-          <BrandLogo size={28} showText={!collapsed} />
+          <BrandLogo size={30} variant="light" showText={!collapsed} subtitle={`${ADMIN_PRODUCT.NAME} · ${ADMIN_PRODUCT.TAGLINE}`} />
         </div>
         <Menu
           mode="inline"
+          theme="dark"
           selectedKeys={[location.pathname]}
           items={filteredMenuItems}
           className="app-sider__menu"
         />
+        {branches.length > 0 && !collapsed && (
+          <div className="app-sider__branch">
+            <div className="app-sider__branch-label">Chi nhánh đang làm việc</div>
+            <Select
+              size="small"
+              style={{ width: '100%' }}
+              placeholder="Chọn chi nhánh làm việc"
+              value={activeBranchId || undefined}
+              onChange={handleBranchChange}
+              options={branches.map((b) => ({ value: b.id, label: [b.code, b.name].filter(Boolean).join(' · ') }))}
+              popupMatchSelectWidth={false}
+            />
+          </div>
+        )}
       </Sider>
       <Layout>
         <Header className="app-header">
@@ -288,21 +305,22 @@ function AdminLayout() {
               icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
               onClick={() => setCollapsed(!collapsed)}
             />
-            {branches.length > 0 && (
-              <Select
-                variant="filled"
-                style={{ width: 240 }}
-                placeholder="Chọn chi nhánh làm việc"
-                value={activeBranchId || undefined}
-                onChange={handleBranchChange}
-                options={branches.map((b) => ({ value: b.id, label: b.name }))}
-                prefix={<ApartmentOutlined style={{ color: '#52c41a' }} />}
+            {hasBranchPermission('canRegisterPatient') && (
+              <Input
+                allowClear
+                className="app-header__search"
+                prefix={<SearchOutlined />}
+                placeholder="Tìm người bệnh theo tên, mã, số điện thoại…"
+                onPressEnter={(e) => {
+                  const q = e.currentTarget.value.trim();
+                  navigate(q ? `/admin/patients?q=${encodeURIComponent(q)}` : '/admin/patients');
+                }}
               />
             )}
           </Space>
           <Dropdown menu={{ items: userMenuItems, onClick: handleMenuClick }} placement="bottomRight" trigger={['click']}>
             <button type="button" className="app-header__user">
-              <Avatar size={26} style={{ backgroundColor: '#f0f9eb', color: '#237804', fontWeight: 600 }}>
+              <Avatar size={30} style={{ backgroundColor: '#ddf3f1', color: '#046b5f', fontWeight: 600 }}>
                 {(displayName || '?').charAt(0).toUpperCase()}
               </Avatar>
               <span className="app-header__user-text">
@@ -348,7 +366,7 @@ function AdminLayout() {
               <Route path="schedules" element={hasBranchPermission('canManageSchedules') ? <ScheduleManagementPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="schedules/attendance" element={hasRole(['DOCTOR', 'NURSE', 'TECHNICIAN', 'RECEPTION', 'ACCOUNTANT', 'ADMIN']) ? <DoctorAttendancePage /> : <Navigate to="/admin/org" replace />} />
               <Route path="forms" element={hasBranchPermission('canConfigureSystem') ? <FormManagementPage /> : <Navigate to="/admin/org" replace />} />
-              <Route path="patients" element={hasBranchPermission('canRegisterPatient') ? <PatientManagementPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="patients" element={hasBranchPermission('canRegisterPatient') ? <PatientManagementPage key={location.search} /> : <Navigate to="/admin/org" replace />} />
               <Route path="appointments" element={hasBranchPermission('canManageAppointment') ? <AppointmentManagementPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="queue" element={hasBranchPermission('canCheckIn') ? <QueueDashboardPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="billing/orders" element={hasBranchPermission('canPerformExam') ? <OrderManagementPage /> : <Navigate to="/admin/org" replace />} />

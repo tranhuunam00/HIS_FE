@@ -287,7 +287,7 @@ export default function RolePermissionMatrixModal({
           <Tooltip title="Tích chọn tất cả các quyền">
             <Button
               type="text"
-              icon={<CheckCircleOutlined style={{ color: '#52c41a' }} />}
+              icon={<CheckCircleOutlined style={{ color: '#057f71' }} />}
               onClick={() => handleSelectAllForRow(record)}
               size="small"
             />
@@ -309,7 +309,7 @@ export default function RolePermissionMatrixModal({
     <Modal
       title={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <GroupOutlined style={{ color: '#389e0d' }} />
+          <GroupOutlined style={{ color: '#046b5f' }} />
           <span>Cấu hình Phân quyền theo Nhóm (Role matrix)</span>
         </div>
       }

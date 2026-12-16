@@ -4,8 +4,8 @@
   padding: 0 4px;
   margin-right: 4px;
   border-radius: 4px;
-  background: #f0f9eb;
-  color: #237804;
+  background: #ddf3f1;
+  color: #046b5f;
   font-size: 11px;
   font-weight: 700;
   text-align: center;
@@ -25,8 +25,8 @@
 .order-result-note {
   margin-top: 4px;
   padding: 4px 8px;
-  border-left: 3px solid #52c41a;
-  background: #f6ffed;
+  border-left: 3px solid #057f71;
+  background: #eef8f6;
   border-radius: 0 4px 4px 0;
   font-size: 12px;
   white-space: pre-wrap;
@@ -36,7 +36,7 @@
   padding: 8px 10px 0;
   border: 1px dashed #d9e3d9;
   border-radius: 8px;
-  background: #fafbfa;
+  background: #f7f9fb;
 }
 
 .order-add-form .ant-form-item {
