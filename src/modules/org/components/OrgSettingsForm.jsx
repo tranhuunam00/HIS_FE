@@ -190,10 +190,10 @@ export default function OrgSettingsForm() {
               </div>
 
               <h2 style={{ margin: '8px 0 4px 0', fontSize: '18px', fontWeight: 600, color: '#262626' }}>
-                {orgData.shortName || 'DAO CARE'}
+                {orgData.shortName || 'D-CARE'}
               </h2>
               <p style={{ margin: '0 0 16px 0', fontSize: '12px', color: '#8c8c8c', padding: '0 8px' }}>
-                {orgData.name || 'Hệ thống Phòng khám DAO CARE'}
+                {orgData.name || 'Hệ thống Phòng khám D-CARE'}
               </p>
               
               <div style={{ display: 'inline-block', marginBottom: 24 }}>
@@ -262,7 +262,7 @@ export default function OrgSettingsForm() {
                 </Col>
                 <Col xs={24} sm={8}>
                   <Form.Item label={<span style={{ fontWeight: 500 }}>Tên viết tắt</span>} name="shortName">
-                    <Input placeholder="Ví dụ: DAO CARE" />
+                    <Input placeholder="Ví dụ: D-CARE" />
                   </Form.Item>
                 </Col>
               </Row>

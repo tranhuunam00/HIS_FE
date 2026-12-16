@@ -1,5 +1,5 @@
 export const BRAND = {
-  NAME: 'DAO CARE',
+  NAME: 'D-CARE',
   SHORT_NAME: 'DC',
   PRODUCT: 'HIS',
   TAGLINE: 'Hệ thống quản lý phòng khám',
