@@ -6,10 +6,14 @@ export const STORAGE_KEYS = {
 
 /** Tài khoản được toàn quyền (giữ nguyên quy tắc cũ của hệ thống). */
 export const SUPER_USER = {
-  ROLE: 'SUPER_ADMIN',
+  /** ADMIN cũng toàn quyền, khớp với PermissionsGuard ở backend */
+  ROLES: ['SUPER_ADMIN', 'ADMIN'],
   USERNAME: 'admin',
   EMAIL: 'admin@hisdaocare.com',
 };
+
+/** Tài khoản bệnh nhân chỉ dùng app bệnh nhân, không vào cổng nhân viên. */
+export const PATIENT_ROLE = 'PATIENT';
 
 /** Tắt tạm chức năng hoàn tiền theo yêu cầu (bật lại khi backend sẵn sàng). */
 export const FEATURE_FLAGS = {

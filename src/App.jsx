@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Layout, Menu, Dropdown, Avatar, Space, Button, Select, ConfigProvider, Modal, Form, Input, Divider, Typography, message, App as AntdApp } from 'antd';
+import { Layout, Menu, Dropdown, Avatar, Space, Button, Select, ConfigProvider, Modal, Form, Input, Divider, Typography, Result, message, App as AntdApp } from 'antd';
 import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -35,7 +35,8 @@ import QueueDashboardPage from './modules/reception/pages/QueueDashboardPage';
 import OrderManagementPage from './modules/billing/pages/OrderManagementPage';
 import CashierPage from './modules/billing/pages/CashierPage';
 import AuditLogsPage from './modules/auth/pages/AuditLogsPage';
-import { clearCurrentUserCache } from './hooks/usePermissions';
+import { clearCurrentUserCache, isSuperUser, checkBranchPermission } from './hooks/usePermissions';
+import { PATIENT_ROLE } from './constants/app';
 import { staffService } from './services/staffService';
 import { orgService, BRANCHES_UPDATED_EVENT } from './services/orgService';
 import { authAdminService } from './services/authAdminService';
@@ -51,6 +52,14 @@ ConfigProvider.config({
     </ConfigProvider>
   ),
 });
+
+/** Xoá token, chi nhánh đang chọn và thông tin người dùng đã nhớ của phiên hiện tại. */
+function clearSession() {
+  localStorage.removeItem('accessToken');
+  localStorage.removeItem('refreshToken');
+  localStorage.removeItem('activeBranchId');
+  clearCurrentUserCache();
+}
 
 function AdminLayout() {
   const [collapsed, setCollapsed] = useState(false);
@@ -71,18 +80,30 @@ function AdminLayout() {
           orgService.getBranches(),
           authAdminService.getCurrentUser()
         ]);
+        // Tài khoản bệnh nhân không dùng cổng nhân viên
+        if (user?.roleName === PATIENT_ROLE) {
+          message.error('Tài khoản bệnh nhân vui lòng dùng ứng dụng D-CARE dành cho bệnh nhân.');
+          clearSession();
+          navigate('/login', { replace: true });
+          return;
+        }
+
         // Chỉ cho chọn chi nhánh đang hoạt động
         let activeList = list.filter((b) => b.isActive !== false);
 
-        // Nhân viên (không phải quản trị) chỉ thấy các chi nhánh mình được cấp quyền
-        const isSuper = user?.roleName === 'SUPER_ADMIN' || user?.roleName === 'ADMIN' || user?.username === 'admin';
-        if (!isSuper) {
+        if (!isSuperUser(user)) {
+          // Chỉ các chi nhánh trong phạm vi tài khoản (backend chặn 403 với chi nhánh ngoài phạm vi)
+          const allowedIds = new Set((user?.allowedBranches || []).map((b) => b.id));
+          activeList = activeList.filter((b) => allowedIds.has(b.id));
+
+          // Trong phạm vi đó, ưu tiên chi nhánh đã được cấp quyền nghiệp vụ
           const permittedIds = new Set(
             (user?.scopedPermissions || [])
               .filter((p) => Object.keys(p).some((k) => k.startsWith('can') && p[k] === true))
               .map((p) => p.branchId)
           );
-          if (permittedIds.size > 0) activeList = activeList.filter((b) => permittedIds.has(b.id));
+          const permittedList = activeList.filter((b) => permittedIds.has(b.id));
+          if (permittedList.length > 0) activeList = permittedList;
         }
 
         setBranches(activeList);
@@ -117,7 +138,7 @@ function AdminLayout() {
     fetchBranchesAndUser();
     window.addEventListener(BRANCHES_UPDATED_EVENT, fetchBranchesAndUser);
     return () => window.removeEventListener(BRANCHES_UPDATED_EVENT, fetchBranchesAndUser);
-  }, []);
+  }, [navigate]);
 
   const handleBranchChange = (value) => {
     localStorage.setItem('activeBranchId', value);
@@ -126,10 +147,7 @@ function AdminLayout() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('activeBranchId');
-    clearCurrentUserCache();
+    clearSession();
     navigate('/login');
   };
 
@@ -162,16 +180,8 @@ function AdminLayout() {
     return currentUser && roles.includes(currentUser.roleName);
   };
 
-  const hasBranchPermission = (permissionField) => {
-    if (!currentUser) return false;
-    if (currentUser.roleName === 'SUPER_ADMIN' || currentUser.username === 'admin' || currentUser.email === 'admin@hisdaocare.com') return true;
-    
-    const branchId = activeBranchId || localStorage.getItem('activeBranchId');
-    if (!branchId) return false;
-
-    const branchPerm = currentUser.scopedPermissions?.find(p => p.branchId === branchId);
-    return branchPerm ? !!branchPerm[permissionField] : false;
-  };
+  const hasBranchPermission = (permissionField) =>
+    checkBranchPermission(currentUser, permissionField, activeBranchId || localStorage.getItem('activeBranchId'));
 
   const menuLink = (key, label) => <Link to={key}>{label}</Link>;
 
@@ -213,8 +223,8 @@ function AdminLayout() {
     },
   ];
 
+  // Menu và route dùng cùng một quy tắc (hasBranchPermission đã tính tài khoản toàn quyền)
   const canSeeMenuItem = (item) => {
-    if (currentUser?.roleName === 'ADMIN') return true;
     if (item.permissionField) {
       return hasBranchPermission(item.permissionField);
     }
@@ -231,6 +241,14 @@ function AdminLayout() {
         .map(({ key: itemKey, icon, label: itemLabel }) => ({ key: itemKey, icon, label: itemLabel })),
     }))
     .filter((group) => group.children.length > 0);
+
+  // Trang đầu tiên được phép, theo thứ tự ưu tiên công việc hằng ngày
+  const homePath = [
+    { key: '/admin/queue', permissionField: 'canCheckIn' },
+    { key: '/admin/billing/orders', permissionField: 'canPerformExam' },
+    { key: '/admin/billing/cashier', permissionField: 'canCollectPayment' },
+    ...menuGroups.flatMap((g) => g.children),
+  ].find((item) => item.key !== '/admin/org' && canSeeMenuItem(item))?.key;
 
   const displayName = currentUser?.staffName || currentUser?.username || currentUser?.email;
   const activeBranch = branches.find((b) => b.id === activeBranchId);
@@ -302,18 +320,15 @@ function AdminLayout() {
                   ) : !activeBranchId && currentUser.scopedPermissions?.length ? (
                     // Chi nhánh đang được chọn sau đăng nhập: chờ, kẻo điều hướng nhầm về trang điểm danh
                     null
+                  ) : homePath ? (
+                    <Navigate to={homePath} replace />
                   ) : (
-                    <Navigate
-                      to={
-                        hasBranchPermission('canCheckIn')
-                          ? '/admin/queue'
-                          : hasBranchPermission('canPerformExam')
-                            ? '/admin/billing/orders'
-                            : hasBranchPermission('canCollectPayment')
-                              ? '/admin/billing/cashier'
-                              : '/admin/schedules/attendance'
-                      }
-                      replace
+                    // Không có màn nào được phép: báo rõ thay vì để trang trắng
+                    <Result
+                      status="403"
+                      title="Chưa được cấp quyền"
+                      subTitle="Tài khoản chưa có quyền ở chi nhánh này. Hãy chọn chi nhánh khác hoặc liên hệ quản trị viên."
+                      extra={<Button onClick={handleLogout}>Đăng xuất</Button>}
                     />
                   )
                 }

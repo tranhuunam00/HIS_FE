@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { message } from 'antd';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1',
@@ -24,6 +25,11 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    // Chi nhánh ngoài phạm vi tài khoản: báo rõ (gộp thành 1 thông báo) thay vì để trang hiện danh sách trống
+    const errorMessage = error.response?.data?.message;
+    if (error.response?.status === 403 && typeof errorMessage === 'string' && errorMessage.includes('chi nhánh')) {
+      message.error({ key: 'branch-scope-403', content: `${errorMessage}. Hãy chọn chi nhánh khác hoặc liên hệ quản trị viên.`, duration: 6 });
+    }
     // Handle token refresh logic if needed
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;

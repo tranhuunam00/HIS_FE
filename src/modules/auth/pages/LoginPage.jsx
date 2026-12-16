@@ -12,7 +12,8 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import BrandLogo from '../../../components/Brand/BrandLogo';
 import { BRAND } from '../../../constants/brand';
-import { clearCurrentUserCache } from '../../../hooks/usePermissions';
+import { clearCurrentUserCache, loadCurrentUser } from '../../../hooks/usePermissions';
+import { PATIENT_ROLE } from '../../../constants/app';
 import './LoginPage.css';
 
 const MODULE_HIGHLIGHTS = [
@@ -41,6 +42,16 @@ export default function LoginPage() {
       // Phiên mới: bỏ thông tin người dùng/chi nhánh của phiên trước
       localStorage.removeItem('activeBranchId');
       clearCurrentUserCache();
+
+      // Phản hồi đăng nhập không kèm vai trò → hỏi /auth/me để chặn tài khoản bệnh nhân
+      const me = await loadCurrentUser(true);
+      if (me?.roleName === PATIENT_ROLE) {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        clearCurrentUserCache();
+        message.error('Tài khoản bệnh nhân vui lòng dùng ứng dụng D-CARE dành cho bệnh nhân.');
+        return;
+      }
 
       message.success('Đăng nhập thành công!');
       navigate('/admin/org');

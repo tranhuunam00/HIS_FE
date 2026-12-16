@@ -21,15 +21,16 @@ export const clearCurrentUserCache = () => {
 
 export const getActiveBranchId = () => localStorage.getItem(STORAGE_KEYS.ACTIVE_BRANCH_ID);
 
-const isSuperUser = (user) =>
-  user.roleName === SUPER_USER.ROLE ||
-  user.username === SUPER_USER.USERNAME ||
-  user.email === SUPER_USER.EMAIL;
+/** Tài khoản toàn quyền: mọi nơi trên giao diện dùng chung hàm này. */
+export const isSuperUser = (user) =>
+  !!user &&
+  (SUPER_USER.ROLES.includes(user.roleName) ||
+    user.username === SUPER_USER.USERNAME ||
+    user.email === SUPER_USER.EMAIL);
 
-export const checkBranchPermission = (user, permissionField) => {
+export const checkBranchPermission = (user, permissionField, branchId = getActiveBranchId()) => {
   if (!user) return false;
   if (isSuperUser(user)) return true;
-  const branchId = getActiveBranchId();
   if (!branchId) return false;
   const branchPerm = user.scopedPermissions?.find((p) => p.branchId === branchId);
   return branchPerm ? !!branchPerm[permissionField] : false;

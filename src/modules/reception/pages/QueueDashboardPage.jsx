@@ -103,22 +103,10 @@ export default function QueueDashboardPage() {
     try {
       setLoading(true);
       const today = dayjs().format(API_DATE_FORMAT);
+      // API lượt khám đã kèm sẵn đơn dịch vụ (order.items + service) → không cần tải toàn bộ /orders
       const visitList = await visitService.getVisits({ branchId: activeBranchId, date: today });
 
-      // Fetch orders to enrich clinical states and calculate service progress
-      let orderList = [];
-      try {
-        orderList = await billingService.getOrders();
-      } catch (err) {
-        console.warn('Could not load orders for queue dashboard:', err);
-      }
-
-      const enrichedVisits = visitList.map(v => {
-        const order = orderList.find(o => o.visitId === v.id);
-        return { ...v, order };
-      });
-
-      setVisits(enrichedVisits.sort(compareVisitQueue));
+      setVisits([...visitList].sort(compareVisitQueue));
       setLastUpdated(dayjs());
     } catch (err) {
       console.error(err);
