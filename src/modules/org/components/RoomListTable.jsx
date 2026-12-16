@@ -247,6 +247,14 @@ export default function RoomListTable() {
     acc[floor].push(room);
     return acc;
   }, {});
+  // Tầng 1, 2, … 10 theo số (không theo thứ tự trả về); tầng chưa xác định xếp cuối
+  const floorNumber = (floor) => {
+    const m = String(floor).match(/\d+/);
+    return m ? Number(m[0]) : Number.MAX_SAFE_INTEGER;
+  };
+  const floorEntries = Object.entries(roomsByFloor)
+    .sort(([a], [b]) => floorNumber(a) - floorNumber(b) || a.localeCompare(b, 'vi'))
+    .map(([floor, rooms]) => [floor, [...rooms].sort((x, y) => (x.code || '').localeCompare(y.code || '', 'vi', { numeric: true }))]);
 
   return (
     <Card
@@ -302,7 +310,7 @@ export default function RoomListTable() {
         </div>
       ) : (
         <div>
-          {Object.entries(roomsByFloor).map(([floor, rooms]) => (
+          {floorEntries.map(([floor, rooms]) => (
             <div key={floor} style={{ marginBottom: '16px' }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: '#262626', marginBottom: '8px', borderBottom: '1px solid #e8e8e8', paddingBottom: '4px' }}>
                 <span style={{ borderLeft: '3px solid #52c41a', paddingLeft: '8px' }}>{floor}</span>
