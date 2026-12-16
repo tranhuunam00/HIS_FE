@@ -80,17 +80,70 @@ async function refreshWebToken() {
 }
 
 /** Gọi API; gửi kèm token người bệnh nếu đang đăng nhập trên website. */
+const TOO_MANY_REQUESTS = 429;
+const SERVER_ERROR = 500;
+const BUSY_MESSAGE = 'Hệ thống đang nhận nhiều lượt truy cập, vui lòng thử lại sau ít phút.';
+const OFFLINE_MESSAGE = 'Không kết nối được máy chủ, vui lòng kiểm tra mạng và thử lại.';
+
+/** Bản sao lần tải thành công gần nhất của API công khai (chỉ đọc): dùng khi máy chủ bận/lỗi/mất mạng. */
+const LAST_GOOD_PREFIX = 'dcare:web:last:';
+const saveLastGood = (path, data) => {
+  try {
+    localStorage.setItem(LAST_GOOD_PREFIX + path, JSON.stringify(data));
+  } catch {
+    // Hết dung lượng lưu trữ: bỏ qua, lần sau tải lại từ máy chủ
+  }
+};
+const readLastGood = (path) => {
+  try {
+    const raw = localStorage.getItem(LAST_GOOD_PREFIX + path);
+    return raw ? JSON.parse(raw) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Lỗi có thể dùng bản sao cũ: bận (429), lỗi máy chủ (5xx), mất mạng (status 0). */
+const isTransient = (status) => status === 0 || status === TOO_MANY_REQUESTS || status >= SERVER_ERROR;
+
 async function request(path, { method = 'GET', body, auth = true, retry = true } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   const token = auth ? localStorage.getItem(WEB_SESSION_KEYS.ACCESS) : null;
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${BASE_URL}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const publicRead = method === 'GET' && !auth;
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  } catch {
+    const last = publicRead ? readLastGood(path) : undefined;
+    if (last !== undefined) return markStale(path, last);
+    throw new ApiError(OFFLINE_MESSAGE, 0);
+  }
   if (res.status === 401 && token && retry) {
     if (await refreshWebToken()) return request(path, { method, body, auth, retry: false });
     clearWebSession();
   }
   const data = await readJson(res);
-  if (!res.ok) throw new ApiError(errorMessage(data, 'Có lỗi xảy ra, vui lòng thử lại.'), res.status);
+  if (!res.ok) {
+    if (publicRead && isTransient(res.status)) {
+      const last = readLastGood(path);
+      if (last !== undefined) return markStale(path, last);
+    }
+    const fallback = res.status === TOO_MANY_REQUESTS ? BUSY_MESSAGE : 'Có lỗi xảy ra, vui lòng thử lại.';
+    // Không đưa thông báo kỹ thuật (ThrottlerException, lỗi máy chủ) ra cho người dùng
+    throw new ApiError(res.status === TOO_MANY_REQUESTS || res.status >= SERVER_ERROR ? fallback : errorMessage(data, fallback), res.status);
+  }
+  if (publicRead) saveLastGood(path, data);
+  return data;
+}
+
+/** Chi nhánh từ bản sao cũ: vẫn đặt được ghim bản đồ, nhưng không báo tình trạng tiếp nhận đã cũ. */
+function markStale(path, data) {
+  if (!path.startsWith('/website/branches')) return data;
+  const strip = (b) => ({ ...b, liveStatus: 'UNKNOWN', waitingCount: null, freeSlotsToday: null, estimatedWaitMinutes: null });
+  if (Array.isArray(data)) return data.map(strip);
+  if (Array.isArray(data?.items)) return { ...data, items: data.items.map(strip) };
+  if (Array.isArray(data?.data)) return { ...data, data: data.data.map(strip) };
   return data;
 }
 

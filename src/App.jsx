@@ -20,6 +20,12 @@ import {
   ApartmentOutlined,
   GlobalOutlined,
   InboxOutlined,
+  AppstoreOutlined,
+  FileSearchOutlined,
+  LinkOutlined,
+  SafetyOutlined,
+  LineChartOutlined,
+  SolutionOutlined,
 } from '@ant-design/icons';
 import LoginPage from './modules/auth/pages/LoginPage';
 import BrandLogo from './components/Brand/BrandLogo';
@@ -45,6 +51,18 @@ import { orgService, BRANCHES_UPDATED_EVENT } from './services/orgService';
 import { authAdminService } from './services/authAdminService';
 import './App.css';
 import { websiteRoutes } from './modules/website/routes';
+import CarePanelPage from './modules/care/pages/CarePanelPage';
+import PatientChartPage from './modules/care/pages/PatientChartPage';
+import ReferralsPage from './modules/care/pages/ReferralsPage';
+import PreventionPage from './modules/care/pages/PreventionPage';
+import CareReportsPage from './modules/care/pages/CareReportsPage';
+import StaffProfilePage from './modules/care/pages/StaffProfilePage';
+import ProfileChangesPage from './modules/care/pages/ProfileChangesPage';
+import PartnerReferralPage from './modules/care/pages/PartnerReferralPage';
+import { CARE_ROUTES } from './modules/care/careUtils';
+
+/** Vai trò làm việc trên D-CARE Pro (bác sĩ gia đình, điều dưỡng). */
+const CARE_ROLES = ['DOCTOR', 'NURSE', 'ADMIN'];
 
 const { Header, Sider, Content } = Layout;
 
@@ -159,6 +177,8 @@ function AdminLayout() {
     if (key === 'logout') {
       handleLogout();
     } else if (key === 'profile') {
+      navigate(CARE_ROUTES.PROFILE);
+    } else if (key === 'password') {
       setProfileModalVisible(true);
     }
   };
@@ -168,6 +188,11 @@ function AdminLayout() {
       key: 'profile',
       label: 'Hồ sơ cá nhân',
       icon: <UserOutlined />,
+    },
+    {
+      key: 'password',
+      label: 'Đổi mật khẩu',
+      icon: <SettingOutlined />,
     },
     {
       type: 'divider',
@@ -191,13 +216,27 @@ function AdminLayout() {
 
   const menuGroups = [
     {
+      key: 'grp-care',
+      label: 'D-CARE Pro',
+      children: [
+        { key: CARE_ROUTES.PANEL, icon: <AppstoreOutlined />, label: menuLink(CARE_ROUTES.PANEL, 'Bảng điều khiển hộ'), roles: CARE_ROLES },
+        { key: CARE_ROUTES.CHART, icon: <FileSearchOutlined />, label: menuLink(CARE_ROUTES.CHART, 'Bệnh án điện tử'), roles: CARE_ROLES },
+        { key: CARE_ROUTES.REFERRALS, icon: <LinkOutlined />, label: menuLink(CARE_ROUTES.REFERRALS, 'Chuyển tuyến'), roles: CARE_ROLES },
+        // Bác sĩ/điều dưỡng xem lịch hẹn (chỉ đọc); lễ tân có canManageAppointment để đặt/sửa
+        { key: '/admin/appointments', icon: <CalendarOutlined />, label: menuLink('/admin/appointments', 'Lịch hẹn'), permissionField: 'canManageAppointment', roles: CARE_ROLES },
+        { key: CARE_ROUTES.PREVENTION, icon: <SafetyOutlined />, label: menuLink(CARE_ROUTES.PREVENTION, 'Tiêm chủng & tầm soát'), roles: CARE_ROLES },
+        { key: CARE_ROUTES.REPORTS, icon: <LineChartOutlined />, label: menuLink(CARE_ROUTES.REPORTS, 'Báo cáo hệ thống'), roles: CARE_ROLES },
+        { key: CARE_ROUTES.PROFILE, icon: <UserOutlined />, label: menuLink(CARE_ROUTES.PROFILE, 'Hồ sơ cá nhân') },
+      ],
+    },
+    {
       key: 'grp-reception',
       label: 'Tiếp đón',
       children: [
         { key: '/admin/patients', icon: <TeamOutlined />, label: menuLink('/admin/patients', 'Hồ sơ bệnh nhân'), permissionField: 'canRegisterPatient' },
-        { key: '/admin/appointments', icon: <CalendarOutlined />, label: menuLink('/admin/appointments', 'Lịch hẹn khám'), permissionField: 'canManageAppointment' },
         { key: '/admin/queue', icon: <ApartmentOutlined />, label: menuLink('/admin/queue', 'Điều phối & hàng đợi'), permissionField: 'canCheckIn' },
-        { key: '/admin/website-requests', icon: <InboxOutlined />, label: menuLink('/admin/website-requests', 'Yêu cầu từ website'), permissionField: 'canRegisterPatient' },
+        // Đơn đăng ký/hỗ trợ từ website do lễ tân xử lý (API cần membership/support, bác sĩ không có)
+        { key: '/admin/website-requests', icon: <InboxOutlined />, label: menuLink('/admin/website-requests', 'Yêu cầu từ website'), permissionField: 'canManageAppointment' },
       ],
     },
     {
@@ -213,6 +252,7 @@ function AdminLayout() {
       label: 'Nhân sự',
       children: [
         { key: '/admin/schedules', icon: <BuildOutlined />, label: menuLink('/admin/schedules', 'Lịch làm việc & ca trực'), permissionField: 'canManageSchedules' },
+        { key: CARE_ROUTES.PROFILE_CHANGES, icon: <SolutionOutlined />, label: menuLink(CARE_ROUTES.PROFILE_CHANGES, 'Duyệt hồ sơ nhân viên'), permissionField: 'canConfigureSystem' },
         { key: '/admin/schedules/attendance', icon: <ClockCircleOutlined />, label: menuLink('/admin/schedules/attendance', 'Điểm danh ca trực'), roles: ['DOCTOR', 'NURSE', 'TECHNICIAN', 'RECEPTION', 'ACCOUNTANT', 'ADMIN'] },
       ],
     },
@@ -232,7 +272,7 @@ function AdminLayout() {
   // Menu và route dùng cùng một quy tắc (hasBranchPermission đã tính tài khoản toàn quyền)
   const canSeeMenuItem = (item) => {
     if (item.permissionField) {
-      return hasBranchPermission(item.permissionField);
+      return hasBranchPermission(item.permissionField) || (!!item.roles && hasRole(item.roles));
     }
     return !item.roles || (currentUser && item.roles.includes(currentUser.roleName));
   };
@@ -250,6 +290,7 @@ function AdminLayout() {
 
   // Trang đầu tiên được phép, theo thứ tự ưu tiên công việc hằng ngày
   const homePath = [
+    { key: CARE_ROUTES.PANEL, roles: ['DOCTOR', 'NURSE'] },
     { key: '/admin/queue', permissionField: 'canCheckIn' },
     { key: '/admin/billing/orders', permissionField: 'canPerformExam' },
     { key: '/admin/billing/cashier', permissionField: 'canCollectPayment' },
@@ -270,11 +311,11 @@ function AdminLayout() {
         className="app-sider"
       >
         <div className={`app-sider__brand${collapsed ? ' is-collapsed' : ''}`}>
-          <BrandLogo size={28} showText={!collapsed} />
+          <BrandLogo size={28} showText={!collapsed} variant="light" subtitle="D-CARE Pro · An tâm từng nhịp sống" />
         </div>
         <Menu
           mode="inline"
-          selectedKeys={[location.pathname]}
+          selectedKeys={[location.pathname.startsWith(`${CARE_ROUTES.CHART}/`) ? CARE_ROUTES.CHART : location.pathname]}
           items={filteredMenuItems}
           className="app-sider__menu"
         />
@@ -349,13 +390,21 @@ function AdminLayout() {
               <Route path="schedules/attendance" element={hasRole(['DOCTOR', 'NURSE', 'TECHNICIAN', 'RECEPTION', 'ACCOUNTANT', 'ADMIN']) ? <DoctorAttendancePage /> : <Navigate to="/admin/org" replace />} />
               <Route path="forms" element={hasBranchPermission('canConfigureSystem') ? <FormManagementPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="patients" element={hasBranchPermission('canRegisterPatient') ? <PatientManagementPage /> : <Navigate to="/admin/org" replace />} />
-              <Route path="appointments" element={hasBranchPermission('canManageAppointment') ? <AppointmentManagementPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="appointments" element={hasBranchPermission('canManageAppointment') || hasRole(CARE_ROLES) ? <AppointmentManagementPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="queue" element={hasBranchPermission('canCheckIn') ? <QueueDashboardPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="billing/orders" element={hasBranchPermission('canPerformExam') ? <OrderManagementPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="billing/cashier" element={hasBranchPermission('canCollectPayment') ? <CashierPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="audit-logs" element={hasBranchPermission('canConfigureSystem') ? <AuditLogsPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="website" element={hasBranchPermission('canConfigureSystem') ? <WebsiteContentPage /> : <Navigate to="/admin/org" replace />} />
-              <Route path="website-requests" element={hasBranchPermission('canRegisterPatient') ? <WebsiteRequestsPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="website-requests" element={hasBranchPermission('canManageAppointment') ? <WebsiteRequestsPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="care" element={hasRole(CARE_ROLES) ? <CarePanelPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="care/chart" element={hasRole(CARE_ROLES) ? <PatientChartPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="care/chart/:patientId" element={hasRole(CARE_ROLES) ? <PatientChartPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="care/referrals" element={hasRole(CARE_ROLES) ? <ReferralsPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="care/prevention" element={hasRole(CARE_ROLES) ? <PreventionPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="care/reports" element={hasRole(CARE_ROLES) ? <CareReportsPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="care/profile" element={<StaffProfilePage />} />
+              <Route path="care/profile-changes" element={hasBranchPermission('canConfigureSystem') ? <ProfileChangesPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="*" element={<Navigate to="/admin/org" replace />} />
             </Routes>
           )}
@@ -363,7 +412,7 @@ function AdminLayout() {
       </Layout>
 
       <Modal
-        title="Hồ sơ cá nhân & Đổi mật khẩu"
+        title="Đổi mật khẩu"
         open={profileModalVisible}
         onCancel={() => {
           setProfileModalVisible(false);
@@ -386,7 +435,7 @@ function AdminLayout() {
               }
               try {
                 setProfileSubmitting(true);
-                await authAdminService.resetPassword(currentUser.id, values.newPassword);
+                await authAdminService.changeOwnPassword(values.currentPassword, values.newPassword);
                 message.success('Đổi mật khẩu thành công!');
                 setProfileModalVisible(false);
                 profileForm.resetFields();
@@ -415,6 +464,10 @@ function AdminLayout() {
             <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
               Nhập mật khẩu mới bên dưới nếu muốn thay đổi mật khẩu:
             </Typography.Text>
+
+            <Form.Item name="currentPassword" label="Mật khẩu hiện tại" rules={[{ required: true, message: 'Vui lòng nhập mật khẩu hiện tại' }]}>
+              <Input.Password placeholder="Nhập mật khẩu hiện tại" autoComplete="current-password" />
+            </Form.Item>
 
             <Form.Item
               name="newPassword"
@@ -472,6 +525,8 @@ export default function App() {
         <Router>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            {/* Cổng chuyển tuyến đối tác: công khai, mở bằng QR + OTP */}
+            <Route path={`${CARE_ROUTES.PARTNER_PORTAL}/:token`} element={<PartnerReferralPage />} />
             <Route
               path="/admin/*"
               element={

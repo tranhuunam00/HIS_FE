@@ -2,17 +2,17 @@ import { BRAND_COLORS } from '../constants/brand';
 
 /** Bảng màu trung tính dùng chung cho mọi màn hình (không hard-code trong từng file). */
 export const UI_COLORS = {
-  PAGE_BG: '#f5f7f5',
+  PAGE_BG: '#f2f6f9',
   SURFACE: '#ffffff',
-  BORDER: '#e8ece8',
+  BORDER: '#e1e7eb',
   BORDER_SOFT: '#f0f2f0',
-  TEXT: '#1f1f1f',
+  TEXT: '#0d223a',
   TEXT_SECONDARY: '#595959',
   TEXT_MUTED: '#8c8c8c',
   INFO: '#1677ff',
   WARNING: '#faad14',
   ERROR: '#ff4d4f',
-  SELECTED_BG: '#f0f9eb',
+  SELECTED_BG: '#ddf3f1',
 };
 
 export const UI_SPACING = {
@@ -62,19 +62,21 @@ export const appTheme = {
       headerBg: UI_COLORS.SURFACE,
       headerHeight: UI_LAYOUT.HEADER_HEIGHT,
       headerPadding: '0 12px',
-      siderBg: UI_COLORS.SURFACE,
+      siderBg: BRAND_COLORS.NAVY,
       bodyBg: UI_COLORS.PAGE_BG,
     },
     Menu: {
-      itemBg: UI_COLORS.SURFACE,
-      itemColor: UI_COLORS.TEXT_SECONDARY,
-      itemHoverBg: '#f6f8f6',
-      itemSelectedBg: UI_COLORS.SELECTED_BG,
-      itemSelectedColor: BRAND_COLORS.PRIMARY_DARK,
+      // Sidebar navy của D-CARE Pro
+      itemBg: BRAND_COLORS.NAVY,
+      itemColor: 'rgba(255, 255, 255, 0.82)',
+      itemHoverBg: 'rgba(255, 255, 255, 0.08)',
+      itemHoverColor: '#ffffff',
+      itemSelectedBg: BRAND_COLORS.NAVY_2,
+      itemSelectedColor: '#ffffff',
       itemHeight: 34,
       itemMarginInline: 6,
       itemBorderRadius: 6,
-      groupTitleColor: UI_COLORS.TEXT_MUTED,
+      groupTitleColor: '#8fa6c4',
       groupTitleFontSize: 11,
       activeBarBorderWidth: 0,
     },

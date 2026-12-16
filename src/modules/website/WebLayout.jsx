@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, LogOut, Moon, Sun } from 'lucide-react';
+import { ChevronDown, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import '@fontsource/be-vietnam-pro/400.css';
 import '@fontsource/be-vietnam-pro/500.css';
 import '@fontsource/be-vietnam-pro/600.css';
@@ -39,6 +39,49 @@ function NavDropdown({ item }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Menu cho tablet, điện thoại (thanh điều hướng chính ẩn dưới 1180px). */
+function MobileMenu({ session, loginTo, theme, toggleTheme }) {
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  const [path, setPath] = useState(location.pathname);
+  if (path !== location.pathname) {
+    // Sang trang khác thì đóng menu
+    setPath(location.pathname);
+    setOpen(false);
+  }
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+  const links = MAIN_NAV.flatMap((item) => item.children || [item]);
+  return (
+    <>
+      <button type="button" className="w-icon-btn w-menu-btn" aria-label={open ? 'Đóng menu' : 'Mở menu'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {open ? <X size={19} /> : <Menu size={19} />}
+      </button>
+      {open && (
+        <nav className="w-mobile-nav" aria-label="Điều hướng chính">
+          {links.map((l) => (
+            <NavLink key={l.to} to={l.to} end className={({ isActive }) => (isActive ? 'is-active' : undefined)}>
+              {l.label}
+            </NavLink>
+          ))}
+          <button type="button" className="w-mobile-nav__theme" onClick={toggleTheme}>
+            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />} {theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}
+          </button>
+          {!session && (
+            <Link to={loginTo} className="w-btn w-btn--outline w-btn--block">
+              Đăng nhập
+            </Link>
+          )}
+        </nav>
+      )}
+    </>
   );
 }
 
@@ -106,7 +149,7 @@ export default function WebLayout() {
             )}
           </nav>
           <div className="w-header__actions">
-            <button type="button" className="w-icon-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}>
+            <button type="button" className="w-icon-btn w-theme-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}>
               {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             </button>
             {session ? (
@@ -123,9 +166,10 @@ export default function WebLayout() {
                 Đăng nhập
               </Link>
             )}
-            <Link to={WEB_ROUTES.BOOKING} className="w-btn w-btn--primary">
+            <Link to={WEB_ROUTES.BOOKING} className="w-btn w-btn--primary w-header__book">
               Đặt lịch khám
             </Link>
+            <MobileMenu session={session} theme={theme} toggleTheme={toggleTheme} loginTo={`${WEB_ROUTES.LOGIN}?next=${encodeURIComponent(location.pathname + location.search)}`} />
           </div>
         </div>
       </header>

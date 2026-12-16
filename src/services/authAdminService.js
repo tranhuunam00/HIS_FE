@@ -36,6 +36,11 @@ export const authAdminService = {
     return res.data;
   },
 
+  /** Người dùng tự đổi mật khẩu (cần mật khẩu hiện tại, không cần quyền quản trị). */
+  changeOwnPassword: async (currentPassword, newPassword) => {
+    await api.post('/auth/change-password', { currentPassword, newPassword });
+  },
+
   resetPassword: async (id, password) => {
     const res = await api.patch(`/users/${id}/reset-password`, { password });
     return res.data;

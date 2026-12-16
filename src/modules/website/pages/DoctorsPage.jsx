@@ -4,7 +4,7 @@ import { Phone } from 'lucide-react';
 import { Eyebrow, Pill } from '../components/ui';
 import BranchLiveTable from '../components/BranchLiveTable';
 import { WEB_ROUTES } from '../data/site';
-import { doctorArtOf, doctorLine, primaryAssignment } from '../doctorUtils';
+import { doctorArtOf, doctorLine, doctorName, doctorTags, primaryAssignment } from '../doctorUtils';
 import { webApi } from '../services/webApi';
 import { useAsync, useSiteSettings } from '../hooks';
 import { toMinutes } from '../utils';
@@ -44,7 +44,8 @@ function Stat({ label, value, hint }) {
 
 function DoctorDetail({ doctor, index }) {
   const a = primaryAssignment(doctor);
-  const tags = doctor.expertise?.length ? doctor.expertise : [...new Set(doctor.assignments.map((x) => x.specialtyName).filter(Boolean))];
+  const own = doctorTags(doctor);
+  const tags = own.length ? [...new Set([...own, ...(doctor.expertise || [])])] : [...new Set(doctor.assignments.map((x) => x.specialtyName).filter(Boolean))];
   const scheduled = WEEK.filter(([day]) => day !== 'Sunday' || doctor.weeklySchedule.some((s) => s.dayOfWeek === 'Sunday' && s.shifts.length));
   const households = doctor.familyCapacity ? `${doctor.activeHouseholds}/${doctor.familyCapacity}` : String(doctor.activeHouseholds);
   const pkgLink = `${WEB_ROUTES.PACKAGES}?doctorId=${doctor.id}${a?.branchId ? `&branchId=${a.branchId}` : ''}`;
@@ -58,7 +59,7 @@ function DoctorDetail({ doctor, index }) {
         </div>
         <div className="w-doc-hero__main">
           {doctor.acceptingFamilies ? <Pill tone="mint-solid">Đang nhận hộ gia đình mới</Pill> : <Pill tone="grey">Đã đủ số hộ phụ trách</Pill>}
-          <h2>{doctor.fullName.toUpperCase()}</h2>
+          <h2>{doctorName(doctor).toUpperCase()}</h2>
           <p>{[doctorLine(doctor), doctor.languages?.join(', ')].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="w-doc-hero__actions">
@@ -194,7 +195,7 @@ export default function DoctorsPage() {
                 <img src={doctorArtOf(d, i)} alt="" />
               </span>
               <span className="w-doc-item__text">
-                <b>{d.fullName.toUpperCase()}</b>
+                <b>{doctorName(d).toUpperCase()}</b>
                 <small>{doctorLine(d) || 'Đang cập nhật phân công'}</small>
               </span>
               <i className={`w-dot${d.acceptingFamilies ? ' is-on' : ''}`} title={d.acceptingFamilies ? 'Đang nhận hộ mới' : 'Đã đủ số hộ'} />

@@ -8,6 +8,8 @@ const hhmm = (t) => String(t || '').slice(0, 5);
 
 /** Nhãn tình trạng tiếp nhận do backend tính theo giờ mở cửa và số người đang chờ. */
 export function LiveStatus({ branch }) {
+  // Dữ liệu dự phòng (máy chủ bận): không biết tình trạng hiện tại thì không hiện
+  if (branch.liveStatus === 'UNKNOWN') return null;
   if (branch.liveStatus === 'BUSY') return <Pill tone="amber">Đông · chờ ~{branch.estimatedWaitMinutes} phút</Pill>;
   if (branch.liveStatus === 'CLOSED') return <Pill tone="grey">Ngoài giờ · mở {hhmm(branch.openTime)}</Pill>;
   return <Pill tone="green">Đang tiếp nhận</Pill>;
@@ -106,7 +108,7 @@ export default function BranchLiveTable({ branches, error }) {
                   {hhmm(b.openTime)} – {hhmm(b.closeTime)}
                 </td>
                 <td className="w-nowrap">
-                  <b>{b.freeSlotsToday} khung giờ</b>
+                  {b.freeSlotsToday != null ? <b>{b.freeSlotsToday} khung giờ</b> : <span className="w-table__muted">—</span>}
                 </td>
                 <td>
                   <LiveStatus branch={b} />
