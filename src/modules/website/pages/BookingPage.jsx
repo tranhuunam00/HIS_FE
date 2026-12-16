@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Check, ChevronLeft, MapPin, UserRound } from 'lucide-react';
-import { BOOKING_MODES, BOOKING_NEEDS, BOOKING_STEPS, DAYS_AHEAD, DEFAULT_SLOTS, SLOT_MINUTES, SYMPTOM_CHIPS } from '../data/booking';
+import { BOOKING_MODES, BOOKING_NEEDS, BOOKING_STEPS, DAYS_AHEAD, SLOT_MINUTES, SYMPTOM_CHIPS } from '../data/booking';
 import { DOCTOR_ART, WEB_ROUTES } from '../data/site';
 import { webApi } from '../services/webApi';
 import { addDays, branchAddress, fullDate, parseDateKey, shortDay, toDateKey, toHHMM, toMinutes, WEEKDAY_SHORT } from '../utils';
 
-/** Khung 30 phút theo giờ mở cửa của chi nhánh (ca khám kết thúc trước giờ đóng cửa). */
+/** Khung 30 phút theo giờ mở cửa của chi nhánh (ca khám kết thúc trước giờ đóng cửa). Chi nhánh chưa khai giờ thì không có giờ trống. */
 function buildSlots(open, close) {
   const o = toMinutes(open);
   const c = toMinutes(close);
-  if (o == null || c == null || c - o < SLOT_MINUTES) return DEFAULT_SLOTS;
+  if (o == null || c == null || c - o < SLOT_MINUTES) return [];
   const out = [];
   for (let t = Math.ceil(o / SLOT_MINUTES) * SLOT_MINUTES; t + SLOT_MINUTES <= c; t += SLOT_MINUTES) out.push(toHHMM(t));
   return out;
@@ -332,6 +332,7 @@ export default function BookingPage() {
                     })}
                   </div>
                   <div className="w-booking__label">Giờ trống</div>
+                  {slots.length === 0 && <p className="w-booking__lead">Chi nhánh này chưa khai báo giờ làm việc. Vui lòng chọn chi nhánh khác hoặc gọi tổng đài.</p>}
                   <div className="w-slots">
                     {slots.map((s) => {
                       const st = slotState(s);

@@ -31,4 +31,3 @@ export const QUICK_TIMES = [
 
 export const SLOT_MINUTES = 30;
 export const DAYS_AHEAD = 7;
-export const DEFAULT_SLOTS = ['08:00', '08:30', '09:00', '09:30', '10:00', '14:00', '14:30', '15:00', '15:30', '16:00'];

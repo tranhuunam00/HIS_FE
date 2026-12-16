@@ -14,9 +14,6 @@ import {
   PACKAGES,
   PILLARS,
   REFERRAL_STEPS,
-  REGIONS,
-  SAMPLE_DOCTORS,
-  TOTAL_PROVINCES,
   WEB_ROUTES,
 } from '../data/site';
 import { webApi } from '../services/webApi';
@@ -37,13 +34,46 @@ const openNow = (b) => {
   return o != null && c != null && mins >= o && mins < c;
 };
 
+/** Tên tỉnh để gộp chi nhánh: bỏ dấu, bỏ tiền tố TP., để "Ho Chi Minh" và "TP. Hồ Chí Minh" là một. */
+const provinceKey = (p) =>
+  String(p || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .replace(/^(tp\.?|thanh pho)\s*/i, '')
+    .trim()
+    .toLowerCase();
+
+/** Số liệu hệ thống tính từ danh sách chi nhánh thật. */
+function branchStats(branches) {
+  const groups = new Map();
+  branches.forEach((b) => {
+    const key = provinceKey(b.province);
+    if (!key) return;
+    if (!groups.has(key)) groups.set(key, { name: b.province, branches: [] });
+    groups.get(key).branches.push(b);
+  });
+  const opens = branches.map((b) => toMinutes(b.openTime)).filter((x) => x != null);
+  const closes = branches.map((b) => toMinutes(b.closeTime)).filter((x) => x != null);
+  const hour = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : 'h'}`;
+  return {
+    provinces: [...groups.values()].sort((a, b) => b.branches.length - a.branches.length),
+    hours: opens.length && closes.length ? `${hour(Math.min(...opens))}–${hour(Math.max(...closes))}` : null,
+  };
+}
+
 function useHomeData() {
-  const [branches, setBranches] = useState([]);
+  const [branches, setBranches] = useState(null);
   const [doctors, setDoctors] = useState(null);
+  const [nurses, setNurses] = useState([]);
   const [specialties, setSpecialties] = useState([]);
   useEffect(() => {
     let alive = true;
-    webApi.getBranches().then((l) => alive && setBranches(l)).catch(() => {});
+    webApi
+      .getBranches()
+      .then((l) => alive && setBranches(l))
+      .catch(() => alive && setBranches([]));
+    webApi.getNurses().then((l) => alive && setNurses(l)).catch(() => {});
     webApi.getSpecialties().then((l) => alive && setSpecialties(l)).catch(() => {});
     webApi
       .getDoctors()
@@ -53,7 +83,7 @@ function useHomeData() {
       alive = false;
     };
   }, []);
-  return { branches, doctors, specialties };
+  return { branches: branches || [], branchesLoaded: branches !== null, doctors, nurses, specialties };
 }
 
 function QuickBooking({ branches }) {
@@ -90,7 +120,7 @@ function QuickBooking({ branches }) {
         <label className="w-field">
           <span>Chi nhánh</span>
           <select className="w-select w-select--soft" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-            <option value="">Gần nhất (GPS)</option>
+            <option value="">Chọn ở bước sau</option>
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -116,28 +146,26 @@ function QuickBooking({ branches }) {
   );
 }
 
-function CareAppMock() {
+/** Minh hoạ màn hình app. Tên nhóm chăm sóc lấy từ bác sĩ, điều dưỡng thật; không hiện chỉ số hay thuốc bịa. */
+function CareAppMock({ doctor, nurse }) {
+  const team = [
+    doctor && { key: 'd', name: doctor.fullName, role: 'Bác sĩ gia đình chính', art: doctorArt(doctor, 0) },
+    nurse && { key: 'n', name: nurse.fullName, role: 'Điều dưỡng điều phối', art: doctorArt(nurse, 1) },
+  ].filter(Boolean);
   return (
     <div className="w-care__mock">
       <div className="w-mock-team">
         <span className="w-mock-team__eyebrow">NHÓM CHĂM SÓC</span>
-        <div className="w-mock-person">
-          <img src="/website/doctor-3.webp" alt="" />
-          <span>
-            <b>BS. LÊ THỊ MAI</b>
-            <small>Bác sĩ gia đình chính</small>
-          </span>
-        </div>
-        <div className="w-mock-person">
-          <img src="/website/doctor-1.webp" alt="" />
-          <span>
-            <b>ĐD. PHẠM THỊ HOA</b>
-            <small>Điều dưỡng điều phối</small>
-          </span>
-        </div>
-        <p>
-          Gọi lại trong <b>15 phút</b> khi chỉ số vượt ngưỡng
-        </p>
+        {team.map((m) => (
+          <div key={m.key} className="w-mock-person">
+            <img src={m.art} alt="" />
+            <span>
+              <b>{m.name.toUpperCase()}</b>
+              <small>{m.role}</small>
+            </span>
+          </div>
+        ))}
+        <p>Điều dưỡng gọi lại khi chỉ số vượt ngưỡng</p>
         <div className="w-mock-team__btns">
           <span>Video</span>
           <span>Chat</span>
@@ -145,8 +173,8 @@ function CareAppMock() {
       </div>
       <div className="w-mock-col">
         <div className="w-mock-card">
-          <small>Huyết áp · Mẹ</small>
-          <div className="w-mock-card__bp">165/100</div>
+          <small>Huyết áp · đo tại nhà</small>
+          <div className="w-mock-card__bp">Theo dõi</div>
           <svg viewBox="0 0 160 40" width="100%" height="40" aria-hidden="true">
             <line x1="0" y1="22" x2="160" y2="22" stroke="#b12418" strokeDasharray="3 3" strokeWidth="1" />
             <polyline points="0,30 30,28 60,31 90,25 120,20 160,12" fill="none" stroke="#057f71" strokeWidth="2.5" />
@@ -155,8 +183,8 @@ function CareAppMock() {
         <div className="w-mock-card w-mock-med">
           <IconTile name="link" size="sm" />
           <span>
-            <b>Amlodipin 5mg</b>
-            <small>08:00 · Mẹ</small>
+            <b>Nhắc uống thuốc</b>
+            <small>Theo đơn của bác sĩ</small>
           </span>
           <em>Đã uống</em>
         </div>
@@ -168,25 +196,26 @@ function CareAppMock() {
 export default function HomePage() {
   const { toast } = useOutletContext();
   const navigate = useNavigate();
-  const { branches, doctors, specialties } = useHomeData();
+  const { branches, branchesLoaded, doctors, nurses, specialties } = useHomeData();
+  const { provinces, hours } = useMemo(() => branchStats(branches), [branches]);
   const [reader, setReader] = useState(null);
 
   const doctorCards = useMemo(() => {
-    if (!doctors || !doctors.length) return SAMPLE_DOCTORS;
+    if (!doctors) return [];
     const branchName = (id) => branches.find((b) => b.id === id)?.name;
     const specName = (id) => specialties.find((s) => s.id === id)?.name;
     return doctors.slice(0, 3).map((d) => {
       const a = (d.assignments || []).find((x) => x.isPrimary) || d.assignments?.[0];
       const line = [specName(a?.specialtyId) || 'Y học gia đình', branchName(a?.branchId)].filter(Boolean).join(' · ');
-      return { id: d.id, fullName: d.fullName, gender: d.gender, line, open: true, branchId: a?.branchId, real: true };
+      return { id: d.id, fullName: d.fullName, gender: d.gender, line, branchId: a?.branchId };
     });
   }, [doctors, branches, specialties]);
 
-  const nearby = branches.slice(0, 3);
+  const nearby = branches.slice(0, 4);
 
   const chooseDoctor = (d) => {
     const q = new URLSearchParams({ need: 'Khám bệnh', step: '2' });
-    if (d.real) q.set('doctorId', d.id);
+    q.set('doctorId', d.id);
     if (d.branchId) q.set('branchId', d.branchId);
     navigate(`${WEB_ROUTES.BOOKING}?${q}`);
   };
@@ -216,8 +245,8 @@ export default function HomePage() {
           </Link>
         </div>
         <div className="w-hero__stat">
-          <div className="w-hero__num">{branches.length > 0 ? branches.length : 23}</div>
-          <div className="w-hero__stat-label">chi nhánh tại {TOTAL_PROVINCES} tỉnh thành</div>
+          <div className="w-hero__num">{branchesLoaded ? branches.length : '…'}</div>
+          <div className="w-hero__stat-label">chi nhánh tại {branchesLoaded ? provinces.length : '…'} tỉnh thành</div>
           <div className="w-hero__stat-sub">Bác sĩ cho cả nhà, từ già đến trẻ</div>
         </div>
         <img className="w-hero__map" src="/website/hero-map.webp" alt="" />
@@ -258,8 +287,8 @@ export default function HomePage() {
             <div className="w-hours-tile">
               <IconTile name="calendar" size="sm" />
               <div>
-                <b>07–21h</b>
-                <p>Mở cửa mỗi ngày tại mọi chi nhánh</p>
+                <b>{hours || '…'}</b>
+                <p>Giờ tiếp nhận của các chi nhánh</p>
               </div>
             </div>
           </div>
@@ -278,7 +307,7 @@ export default function HomePage() {
           <div className="w-care__app">
             <h3>Cả nhà trên một ứng dụng</h3>
             <p>Đổi thành viên 1 chạm, nhắc uống thuốc – tái khám – tiêm chủng, chỉ số vượt ngưỡng được báo ngay cho điều dưỡng.</p>
-            <CareAppMock />
+            <CareAppMock doctor={doctors?.[0]} nurse={nurses[0]} />
           </div>
           {PILLARS.map((p) => (
             <div key={p.letter} className="w-card w-pillar">
@@ -322,6 +351,8 @@ export default function HomePage() {
               Xem gói cho gia đình
             </Link>
           </div>
+          {doctors === null && <p className="w-empty">Đang tải danh sách bác sĩ…</p>}
+          {doctors && doctors.length === 0 && <p className="w-empty">Chưa có bác sĩ nào nhận đặt lịch trực tuyến.</p>}
           {doctorCards.map((d, i) => (
             <div key={d.id} className="w-card w-doctor">
               <div className="w-doctor__art">
@@ -331,16 +362,10 @@ export default function HomePage() {
                 <b>{d.fullName}</b>
                 <small>{d.line}</small>
               </div>
-              <Pill tone={d.open ? 'green' : 'grey'}>{d.open ? 'Đang nhận hộ mới' : 'Đã đủ danh sách'}</Pill>
-              {d.open ? (
-                <button type="button" className="w-btn w-btn--primary w-btn--block" onClick={() => chooseDoctor(d)}>
-                  Chọn làm BSGĐ
-                </button>
-              ) : (
-                <button type="button" className="w-btn w-btn--outline w-btn--block" onClick={() => toast(`Đã ghi nhận. Tổng đài ${CONTACT.hotline} sẽ gọi khi bác sĩ nhận thêm hộ.`)}>
-                  Đăng ký chờ
-                </button>
-              )}
+              <Pill tone="green">Nhận đặt lịch</Pill>
+              <button type="button" className="w-btn w-btn--primary w-btn--block" onClick={() => chooseDoctor(d)}>
+                Chọn làm BSGĐ
+              </button>
             </div>
           ))}
         </div>
@@ -367,9 +392,9 @@ export default function HomePage() {
                 </div>
                 {p.badge && <Pill tone="mint-solid">{p.badge}</Pill>}
               </div>
-              <div className="w-package__price">
-                {p.price}
-                <small>/ năm</small>
+              <div className="w-package__price w-package__price--ask">
+                Giá theo tư vấn
+                <small>Tổng đài {CONTACT.hotline}</small>
               </div>
               <ul>
                 {p.perks.map((x) => (
@@ -381,9 +406,9 @@ export default function HomePage() {
               <button
                 type="button"
                 className={`w-btn w-btn--block ${p.featured ? 'w-btn--mint' : 'w-btn--outline'}`}
-                onClick={() => toast(`Gói “${p.name}” đang mở đăng ký tại chi nhánh. Gọi ${CONTACT.hotline} để được tư vấn.`)}
+                onClick={() => toast(`Gọi ${CONTACT.hotline} để được tư vấn gói “${p.name}”.`)}
               >
-                Chọn gói
+                Tư vấn gói
               </button>
             </div>
           ))}
@@ -394,25 +419,25 @@ export default function HomePage() {
       <section className="w-section" id="chi-nhanh">
         <SectionHead
           eyebrow="Hệ thống chi nhánh"
-          title={`Có mặt tại ${TOTAL_PROVINCES} tỉnh thành`}
-          sub="Mỗi tỉnh, thành phố một phòng khám D-CARE. Đến chi nhánh nào, hồ sơ của bạn cũng đầy đủ nhờ mã định danh duy nhất toàn hệ thống."
+          title={branchesLoaded ? `Có mặt tại ${provinces.length} tỉnh thành` : 'Hệ thống chi nhánh D-CARE'}
+          sub="Đến chi nhánh nào, hồ sơ của bạn cũng đầy đủ nhờ mã định danh duy nhất toàn hệ thống."
           action={
             <Link to={WEB_ROUTES.BRANCHES} className="w-btn w-btn--outline w-btn--sm">
-              Xem bảng {TOTAL_PROVINCES} chi nhánh <ArrowRight size={15} />
+              Xem {branches.length} chi nhánh <ArrowRight size={15} />
             </Link>
           }
         />
         <div className="w-branches">
           <div className="w-branch-map">
-            <div className="w-branch-map__num">{TOTAL_PROVINCES}</div>
-            <div className="w-branch-map__sub">Hệ thống phòng khám Bác sĩ gia đình</div>
-            <span className="w-branch-map__you">Vị trí của bạn</span>
+            <div className="w-branch-map__num">{branchesLoaded ? branches.length : '…'}</div>
+            <div className="w-branch-map__sub">Chi nhánh phòng khám Bác sĩ gia đình</div>
             <img src="/website/branch-map.webp" alt="Bản đồ hệ thống chi nhánh D-CARE" />
           </div>
           <div className="w-branch-side">
             <div className="w-card w-near">
-              <h3>Gần vị trí của bạn</h3>
-              {nearby.length === 0 && <p style={{ color: 'var(--text-2)', padding: '12px 0' }}>Đang tải danh sách chi nhánh…</p>}
+              <h3>Chi nhánh đang hoạt động</h3>
+              {!branchesLoaded && <p className="w-empty">Đang tải danh sách chi nhánh…</p>}
+              {branchesLoaded && branches.length === 0 && <p className="w-empty">Chưa có chi nhánh nào đang hoạt động.</p>}
               {nearby.map((b) => (
                 <Link key={b.id} to={`${WEB_ROUTES.BOOKING}?branchId=${b.id}`} className="w-near__row">
                   <span className="w-near__icon">
@@ -429,17 +454,17 @@ export default function HomePage() {
               ))}
             </div>
             <div className="w-card w-regions">
-              {REGIONS.map((r) => (
+              {provinces.map((r) => (
                 <div key={r.name} className="w-region">
                   <div className="w-region__head">
                     <b>{r.name}</b>
-                    <small>{r.provinces.length} chi nhánh</small>
+                    <small>{r.branches.length} chi nhánh</small>
                   </div>
                   <div className="w-chips">
-                    {r.provinces.map((p) => (
-                      <span key={p} className="w-pill">
-                        {p}
-                      </span>
+                    {r.branches.map((b) => (
+                      <Link key={b.id} to={`${WEB_ROUTES.BOOKING}?branchId=${b.id}&step=2`} className="w-pill">
+                        {b.district || b.name}
+                      </Link>
                     ))}
                   </div>
                 </div>

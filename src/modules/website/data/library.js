@@ -37,7 +37,6 @@ export const ARTICLES = [
     title: 'Tăng huyết áp: vì sao cần đo tại nhà và theo dõi cùng bác sĩ gia đình?',
     summary:
       'Huyết áp đo tại phòng khám chỉ là một thời điểm. Đo tại nhà đều đặn, ghi lại và chia sẻ với bác sĩ gia đình giúp phát hiện sớm tăng huyết áp ẩn giấu và điều chỉnh thuốc kịp thời.',
-    reviewer: 'BS. LÊ THỊ MAI',
     body: [
       'Huyết áp thay đổi theo giờ trong ngày, theo cảm xúc và cả lúc ngồi trước bác sĩ. Một lần đo ở phòng khám có thể cao hơn hoặc thấp hơn huyết áp thật của bạn.',
       'Đo tại nhà đều đặn giúp bác sĩ thấy được xu hướng: thuốc có đủ liều không, chế độ ăn giảm muối có hiệu quả không, có cần điều chỉnh sớm không.',
@@ -192,7 +191,7 @@ export const INFOGRAPHICS = [
 export const HOME_LIBRARY = [
   { kind: 'season', id: 'season-respiratory', tag: 'Cẩm nang theo mùa', icon: 'calendar', title: 'Phòng bệnh hô hấp cho trẻ khi giao mùa', meta: 'Cẩm nang mùa đông · 4 phút đọc' },
   { kind: 'infographic', id: 'bp-steps', tag: 'Infographic', icon: 'file', title: 'Đo huyết áp tại nhà đúng cách trong 5 bước', meta: 'Hướng dẫn tại nhà · 5 bước' },
-  { kind: 'article', id: 'bp-home', tag: 'Bệnh mạn tính', icon: 'activity', title: 'Tăng huyết áp: vì sao cần đo tại nhà và theo dõi cùng bác sĩ gia đình?', meta: 'BS. LÊ THỊ MAI thẩm định · 6 phút đọc' },
+  { kind: 'article', id: 'bp-home', tag: 'Bệnh mạn tính', icon: 'activity', title: 'Tăng huyết áp: vì sao cần đo tại nhà và theo dõi cùng bác sĩ gia đình?', meta: 'Đội ngũ y khoa D-CARE · 6 phút đọc' },
 ];
 
 export const DEFAULT_AUTHOR = AUTHOR;

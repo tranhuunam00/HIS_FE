@@ -156,6 +156,8 @@ export const webApi = {
     return request(`/staff?${q}`, { auth: false }).then(asList);
   },
 
+  getNurses: () => request('/staff?title=NURSE', { auth: false }).then(asList),
+
   getSpecialties: () => request('/specialties', { auth: false }).then(asList),
 
   getServices: () => request('/services', { auth: false }).then(asList),

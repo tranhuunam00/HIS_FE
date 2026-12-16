@@ -102,20 +102,12 @@ export const DOCTOR_ART = {
   MALE: ['/website/doctor-2.webp'],
 };
 
-/** Bác sĩ mẫu theo thiết kế, dùng khi chưa tải được danh sách bác sĩ thật. */
-export const SAMPLE_DOCTORS = [
-  { id: 'sample-1', fullName: 'BS. NGUYỄN THU HÀ', gender: 'FEMALE', line: 'Y học gia đình · D-CARE Hà Nội', open: true },
-  { id: 'sample-2', fullName: 'BS. TRẦN MINH KHOA', gender: 'MALE', line: 'Nhi khoa · D-CARE Bắc Ninh', open: true },
-  { id: 'sample-3', fullName: 'BS. LÊ THỊ MAI', gender: 'FEMALE', line: 'Lão khoa · D-CARE Hà Nội', open: false },
-];
-
-/** Gói thành viên theo năm. Giá để trống như thiết kế cho đến khi có bảng giá. */
+/** Gói thành viên theo năm (nội dung theo thiết kế). Backend chưa có bảng giá gói nên không hiển thị giá. */
 export const PACKAGES = [
   {
     key: 'family',
     name: 'Gia đình đa thế hệ',
     sub: 'Tối đa 4 thành viên: ông bà, bố mẹ, con nhỏ',
-    price: '[GIÁ]',
     featured: true,
     badge: 'Phổ biến nhất',
     perks: ['Nhóm chăm sóc cố định: 1 BSGĐ + 1 Điều dưỡng', 'Sổ tiêm chủng & nhắc lịch cả nhà', 'Khám, lấy mẫu xét nghiệm tại nhà', 'Chuyển tuyến & theo dõi hồi chuyển'],
@@ -124,35 +116,15 @@ export const PACKAGES = [
     key: 'personal',
     name: 'Cá nhân',
     sub: 'Người trưởng thành, 1 hồ sơ',
-    price: '[GIÁ]',
     perks: ['Bác sĩ gia đình cố định', 'Tư vấn từ xa chat / video', 'Tầm soát theo nguy cơ'],
   },
   {
     key: 'elderly',
     name: 'Người cao tuổi',
     sub: 'Theo dõi bệnh mạn tính chủ động',
-    price: '[GIÁ]',
     perks: ['Cảnh báo chỉ số vượt ngưỡng', 'Phục hồi chức năng tại nhà', 'Theo dõi sau ra viện'],
   },
 ];
-
-/** Mạng lưới 34 tỉnh thành theo vùng (định hướng hệ thống, theo thiết kế). */
-export const REGIONS = [
-  {
-    name: 'Miền Bắc',
-    provinces: ['Hà Nội', 'Hải Phòng', 'Quảng Ninh', 'Bắc Ninh', 'Hưng Yên', 'Ninh Bình', 'Phú Thọ', 'Thái Nguyên', 'Tuyên Quang', 'Lào Cai', 'Cao Bằng', 'Lạng Sơn', 'Lai Châu', 'Điện Biên', 'Sơn La'],
-  },
-  {
-    name: 'Miền Trung & Tây Nguyên',
-    provinces: ['Thanh Hóa', 'Nghệ An', 'Hà Tĩnh', 'Quảng Trị', 'Huế', 'Đà Nẵng', 'Quảng Ngãi', 'Gia Lai', 'Khánh Hòa', 'Đắk Lắk', 'Lâm Đồng'],
-  },
-  {
-    name: 'Miền Nam',
-    provinces: ['TP. Hồ Chí Minh', 'Đồng Nai', 'Tây Ninh', 'Đồng Tháp', 'Vĩnh Long', 'Cần Thơ', 'An Giang', 'Cà Mau'],
-  },
-];
-
-export const TOTAL_PROVINCES = REGIONS.reduce((n, r) => n + r.provinces.length, 0);
 
 /** Vòng chuyển tuyến 4 bước. */
 export const REFERRAL_STEPS = [

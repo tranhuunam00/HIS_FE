@@ -323,6 +323,10 @@
 .w-package__price { margin: 22px 0 18px; font-size: 40px; font-weight: 800; letter-spacing: -0.02em; }
 .w-package__price small { font-size: 15px; font-weight: 500; color: var(--text-2); margin-left: 4px; }
 .w-package--featured .w-package__price small { color: #c8d6e8; }
+.w-package__price--ask { font-size: 28px; }
+.w-package__price--ask small { display: block; margin: 6px 0 0; }
+.w-empty { color: var(--text-2); padding: 12px 0; }
+.w-region a.w-pill:hover { background: var(--mint-soft); color: var(--mint-soft-text); }
 .w-package ul { list-style: none; padding: 0; margin: 0 0 24px; display: flex; flex-direction: column; gap: 10px; font-size: 14.5px; }
 .w-package li { display: flex; gap: 10px; }
 .w-package li svg { color: var(--teal); flex: none; margin-top: 3px; }
@@ -332,10 +336,9 @@
 /* ---------- Chi nhánh ---------- */
 .w-branches { display: grid; grid-template-columns: 1fr 1.42fr; gap: 16px; }
 .w-branch-map { position: relative; border-radius: 22px; background: var(--navy); color: #fff; padding: 26px; min-height: 560px; overflow: hidden; }
+.w-branch-map__num, .w-branch-map__sub { position: relative; z-index: 1; }
 .w-branch-map__num { font-size: 52px; font-weight: 800; line-height: 1; }
 .w-branch-map__sub { margin-top: 6px; color: #c8d6e8; font-size: 14px; }
-.w-branch-map__you { position: absolute; top: 28px; right: 26px; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #c8d6e8; }
-.w-branch-map__you::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #9fd8ff; box-shadow: 0 0 0 3px rgba(159, 216, 255, 0.25); }
 .w-branch-map img { position: absolute; left: 6%; right: 2%; bottom: 3%; top: 16%; width: 92%; height: 81%; object-fit: contain; }
 .w-branch-side { display: flex; flex-direction: column; gap: 16px; }
 .w-near { padding: 22px 24px 8px; }
