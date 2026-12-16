@@ -82,10 +82,34 @@ export const FOOTER_COLUMNS = [
 
 /** 4 trụ cột C.A.R.E. */
 export const PILLARS = [
-  { letter: 'C', en: 'Comprehensive', title: 'Toàn diện', text: 'Mọi độ tuổi: phòng bệnh, khám ban đầu, cấp – mạn tính đến phục hồi chức năng.' },
-  { letter: 'A', en: 'Always-on', title: 'Liên tục', text: 'Hồ sơ sức khỏe gia đình xuyên suốt, theo dõi lúc khỏe lẫn lúc ốm.' },
-  { letter: 'R', en: 'Referral', title: 'Kết nối', text: 'Người gác cổng: chuyển đúng chuyên khoa và nhận kết quả hồi chuyển.' },
-  { letter: 'E', en: 'Early Prevention', title: 'Dự phòng', text: 'Tầm soát sớm, tiêm chủng, dinh dưỡng – lối sống từ gia đình.' },
+  {
+    letter: 'C',
+    en: 'Comprehensive',
+    title: 'Toàn diện',
+    text: 'Mọi độ tuổi: phòng bệnh, khám ban đầu, cấp – mạn tính đến phục hồi chức năng.',
+    about: 'Chăm sóc và hỗ trợ toàn diện cho mọi độ tuổi: phòng bệnh, khám ban đầu, điều trị cấp – mạn tính đến phục hồi chức năng.',
+  },
+  {
+    letter: 'A',
+    en: 'Always-on',
+    title: 'Liên tục',
+    text: 'Hồ sơ sức khỏe gia đình xuyên suốt, theo dõi lúc khỏe lẫn lúc ốm.',
+    about: 'Theo dõi và chăm sóc liên tục – đồng hành lâu dài lúc khỏe lẫn lúc ốm, hồ sơ sức khỏe xuyên suốt.',
+  },
+  {
+    letter: 'R',
+    en: 'Referral',
+    title: 'Kết nối',
+    text: 'Người gác cổng: chuyển đúng chuyên khoa và nhận kết quả hồi chuyển.',
+    about: 'Kết nối con người với tri thức y khoa – “người gác cổng” chuyển tuyến đúng chỗ và nhận hồi chuyển.',
+  },
+  {
+    letter: 'E',
+    en: 'Early Prevention',
+    title: 'Dự phòng',
+    text: 'Tầm soát sớm, tiêm chủng, dinh dưỡng – lối sống từ gia đình.',
+    about: 'Dự phòng, tầm soát từ sớm theo nguyên lý y học gia đình – tác động từ gia đình và môi trường sống.',
+  },
 ];
 
 export const HERO_BULLETS = ['1 Bác sĩ + 1 Điều dưỡng cố định', 'Hồ sơ cả nhà trên 1 app', 'Kết nối chuyên khoa tuyến trên'];

@@ -173,4 +173,56 @@ export const webApi = {
 
   /** Đặt lịch: có token người bệnh thì gắn hồ sơ, không thì đi luồng vãng lai theo số điện thoại. */
   createAppointment: (dto) => request('/appointments', { method: 'POST', body: dto }),
+
+  // ───────── Nội dung website (bảng do quản trị nhập ở /admin) ─────────
+
+  /** { contact, about, history, leaders, legal } */
+  getSettings: () => cached('settings', () => request('/website/settings', { auth: false })),
+
+  /** Số liệu hệ thống: chi nhánh, tỉnh thành, bác sĩ, hộ gia đình, cơ sở liên kết. */
+  getStats: () => cached('stats', () => request('/website/stats', { auth: false })),
+
+  /** { packages, benefits } */
+  getCatalog: () => cached('catalog', () => request('/website/packages', { auth: false })),
+
+  /** Nội dung đã xuất bản: kind = ARTICLE | SEASON | INFOGRAPHIC | FAQ | GUIDE | POLICY | QUALITY_PROCESS | SERVICE_LINE. */
+  getContents(params = {}) {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''));
+    return cached(`contents?${q}`, () => request(`/website/contents?${q}`, { auth: false }).then(asList));
+  },
+
+  getContent: (slug) => request(`/website/contents/${encodeURIComponent(slug)}`, { auth: false }),
+
+  getPartners(params = {}) {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ''));
+    return request(`/website/partners?${q}`, { auth: false }).then(asList);
+  },
+
+  /** Bác sĩ công khai: phân công, lịch tuần, số hộ đang phụ trách, tỉ lệ gắn bó. */
+  getPublicDoctors: () => cached('doctors', () => request('/website/doctors', { auth: false }).then(asList)),
+
+  getPublicDoctor: (id) => request(`/website/doctors/${id}`, { auth: false }),
+
+  /** Chi nhánh kèm số khung giờ trống hôm nay và tình trạng tiếp nhận (không cache: số liệu thời gian thực). */
+  getPublicBranches: () => request('/website/branches', { auth: false }).then(asList),
+
+  /** Đăng ký gói thành viên – điều dưỡng gọi lại xác nhận. */
+  createRegistration: (dto) => request('/website/registrations', { method: 'POST', body: dto }),
+
+  createSupportRequest: (dto) => request('/website/support-requests', { method: 'POST', body: dto }),
 };
+
+/** Cache trong phiên cho dữ liệu ít đổi; lỗi thì bỏ cache để lần sau gọi lại. */
+const cache = new Map();
+function cached(key, load) {
+  if (!cache.has(key)) {
+    cache.set(
+      key,
+      load().catch((err) => {
+        cache.delete(key);
+        throw err;
+      }),
+    );
+  }
+  return cache.get(key);
+}
