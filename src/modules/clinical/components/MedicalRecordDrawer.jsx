@@ -832,7 +832,7 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
               <b>{c.medicationName}</b> trùng dị ứng{' '}
               {c.allergies.map((a) => (
                 <Tag key={a.allergyId} color={ALLERGY_SEVERITY_META[a.severity]?.color || 'red'}>
-                  {a.allergen}{a.severity ? ` · ${ALLERGY_SEVERITY_META[a.severity]?.label}` : ''}
+                  {a.allergen}{a.drugClass ? ` (cùng nhóm ${a.drugClass})` : ''}{a.severity ? ` · ${ALLERGY_SEVERITY_META[a.severity]?.label}` : ''}
                 </Tag>
               ))}
             </div>
