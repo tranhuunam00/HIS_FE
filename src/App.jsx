@@ -41,6 +41,7 @@ import { staffService } from './services/staffService';
 import { orgService, BRANCHES_UPDATED_EVENT } from './services/orgService';
 import { authAdminService } from './services/authAdminService';
 import './App.css';
+import { websiteRoutes } from './modules/website/routes';
 
 const { Header, Sider, Content } = Layout;
 
@@ -472,7 +473,8 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
-            <Route path="*" element={<Navigate to="/admin/org" replace />} />
+            {/* Website công khai cho người dùng: /, /dat-lich, /thu-vien... */}
+            {websiteRoutes}
           </Routes>
         </Router>
       </AntdApp>

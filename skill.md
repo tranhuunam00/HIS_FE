@@ -13,6 +13,8 @@ Tài liệu này định nghĩa các nguyên tắc phát triển, cấu trúc th
 *   **Tiêu chuẩn Layout**: **Compact & Dense UI** (Thiết kế cực kỳ tối giản không gian, hạn chế padding/margin thừa để tối đa hóa lượng thông tin hiển thị trên một màn hình).
 *   **Định dạng ngày tháng (Date Format Standard)**: Mặc định hiển thị, xử lý và lưu trữ ngày tháng năm sinh (hoặc các trường liên quan đến ngày tháng) theo định dạng `dd/mm/yyyy` ở Frontend.
 
+> **Ngoại lệ – Website công khai `src/modules/website/`** (route `/`, `/dat-lich`, `/thu-vien`, `/dang-nhap`…, trang 1–44 của design *D-CARE – Website & Mobile App.pdf*): **không** áp dụng Compact/antd. Website bám đúng design PDF, dùng CSS riêng `website.css` (class `.w-*`, scope `.web`, token sáng/tối), font Be Vietnam Pro, icon `lucide-react`. Phiên người dùng website lưu ở key `dcare:web:*`, tách khỏi phiên nhân viên (`accessToken`) để token bệnh nhân không bao giờ vào `/admin`. Mọi quy tắc khác trong tài liệu này vẫn áp dụng cho `/admin/*`.
+
 ---
 
 ## 2. Quy Tắc Thiết Kế Tiết Kiệm Không Gian (Compact Layout Rules)
