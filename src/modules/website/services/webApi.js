@@ -271,6 +271,15 @@ export const webApi = {
   /** Lịch hẹn của một hồ sơ (backend chỉ trả hồ sơ thuộc tài khoản). */
   getAppointments: (patientId) => request(`/appointments?patientId=${encodeURIComponent(patientId)}`).then(asList),
 
+  /** Lượt khám của một hồ sơ (cùng API màn Kết quả khám của app). */
+  getVisits: (patientId) => request(`/visits?patientId=${encodeURIComponent(patientId)}`).then(asList),
+
+  /** Dịch vụ & kết quả của một lượt khám (API dành cho bệnh nhân, kiểm tra quyền sở hữu). */
+  getVisitServices: (visitId) => request(`/visits/${encodeURIComponent(visitId)}/services`),
+
+  /** Bệnh nhân tự hủy lịch hẹn (backend chặn khi còn dưới 60 phút). */
+  cancelAppointment: (id, reason) => request(`/appointments/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { reason: reason || undefined } }),
+
   /** Đặt lịch: có token người bệnh thì gắn hồ sơ, không thì đi luồng vãng lai theo số điện thoại. */
   createAppointment: (dto) => request('/appointments', { method: 'POST', body: dto }),
 
