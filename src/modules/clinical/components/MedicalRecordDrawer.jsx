@@ -10,7 +10,7 @@ import dayjs from 'dayjs';
 import { clinicalService } from '../../../services/clinicalService';
 import { medicalService } from '../../../services/medicalService';
 import { StatusTag } from '../../../components/Page/Page';
-import { formatDate, GENDER_LABEL, EMPTY_TEXT, getAge, API_DATE_FORMAT } from '../../../utils/format';
+import { formatDate, GENDER_LABEL, EMPTY_TEXT, getAge, API_DATE_FORMAT, withDoctorTitle } from '../../../utils/format';
 import {
   RECORD_STATUS_META, ALLERGEN_TYPE_OPTIONS, ALLERGEN_TYPE_LABEL, ALLERGY_SEVERITY_META, ALLERGY_SEVERITY_OPTIONS,
   findAllergyConflicts,
@@ -674,7 +674,7 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
           <div key={h.id} className="emr-history__item">
             <div>
               <b>{formatDate(h.createdAt)}</b> · {h.visitCode || EMPTY_TEXT}
-              {h.doctorName && <Text type="secondary"> · BS. {h.doctorName}</Text>}{' '}
+              {h.doctorName && <Text type="secondary"> · {withDoctorTitle(h.doctorName)}</Text>}{' '}
               <StatusTag status={h.status} meta={RECORD_STATUS_META} />
             </div>
             <div>{h.diagnoses.map((d) => `${d.code ? `${d.code} – ` : ''}${d.name}${d.isPrimary ? ' (chính)' : ''}`).join('; ') || EMPTY_TEXT}</div>

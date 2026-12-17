@@ -672,7 +672,16 @@ export default function OrderManagementPage() {
         performedById
       });
       setOrder(updatedOrder);
-      message.success('Đã lưu kết quả dịch vụ');
+      const performerCleared = customPerformedById === null;
+      message.success(
+        newStatus === 'COMPLETED'
+          ? 'Đã lưu kết quả dịch vụ'
+          : newStatus === 'IN_PROGRESS'
+            ? 'Đã bắt đầu thực hiện dịch vụ'
+            : performerCleared
+              ? 'Đã trả chỉ định về hàng chờ'
+              : 'Đã nhận việc',
+      );
       fetchVisits();
       if (selectedVisit) {
         const updatedVisit = await visitService.getVisitById(selectedVisit.id);

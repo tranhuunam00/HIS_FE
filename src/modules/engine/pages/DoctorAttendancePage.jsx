@@ -8,6 +8,17 @@ import { scheduleService } from '../../../services/scheduleService';
 import { attendanceService } from '../../../services/attendanceService';
 import { authAdminService } from '../../../services/authAdminService';
 
+/** Ngày trong tuần từ lịch trực (tiếng Anh) → nhãn tiếng Việt. */
+const WEEKDAY_LABEL = {
+  Monday: 'Thứ Hai',
+  Tuesday: 'Thứ Ba',
+  Wednesday: 'Thứ Tư',
+  Thursday: 'Thứ Năm',
+  Friday: 'Thứ Sáu',
+  Saturday: 'Thứ Bảy',
+  Sunday: 'Chủ nhật',
+};
+
 const { Text, Paragraph } = Typography;
 
 export default function DoctorAttendancePage() {
@@ -339,7 +350,7 @@ export default function DoctorAttendancePage() {
                       <CalendarOutlined /> {shift.shiftName}
                     </div>
                     <div className="attend-card__time">
-                      {dayjs(shift.date).format('DD/MM/YYYY')} · {shift.dayOfWeek} · {shift.startTime?.slice(0, 5)}–{shift.endTime?.slice(0, 5)}
+                      {dayjs(shift.date).format('DD/MM/YYYY')} · {WEEKDAY_LABEL[shift.dayOfWeek] || shift.dayOfWeek} · {shift.startTime?.slice(0, 5)}–{shift.endTime?.slice(0, 5)}
                     </div>
                   </div>
                   <Tag color={tagColor} variant="filled" style={{ margin: 0 }}>{tagText}</Tag>

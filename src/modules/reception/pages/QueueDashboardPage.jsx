@@ -15,7 +15,7 @@ import dayjs from 'dayjs';
 import { PageContainer, PageHeader, StatusTag } from '../../../components/Page/Page';
 import usePermissions, { getActiveBranchId } from '../../../hooks/usePermissions';
 import { PRIORITY_META, ORDER_ITEM_STATUS_META, VISIT_STATUS_META, compareVisitQueue } from '../../../constants/status';
-import { formatDate, formatCurrency, GENDER_LABEL, EMPTY_TEXT, getAge, API_DATE_FORMAT } from '../../../utils/format';
+import { formatDate, formatCurrency, GENDER_LABEL, EMPTY_TEXT, getAge, API_DATE_FORMAT, withDoctorTitle } from '../../../utils/format';
 import './QueueDashboard.css';
 
 const { Text } = Typography;
@@ -224,6 +224,11 @@ export default function QueueDashboardPage() {
         })
       );
       setRoomDoctors(checkedInDoctors);
+      // Bác sĩ đang gán (theo lịch hẹn/lượt trước) không trực ở phòng này → bỏ chọn, tránh ô hiện mã UUID
+      const currentDoctorId = formTransfer.getFieldValue('doctorId');
+      if (currentDoctorId && !checkedInDoctors.some((d) => d.id === currentDoctorId)) {
+        formTransfer.setFieldsValue({ doctorId: undefined });
+      }
       // Chỉ có 1 bác sĩ đang trực ở phòng đến → chọn sẵn
       if (checkedInDoctors.length === 1 && !formTransfer.getFieldValue('doctorId')) {
         formTransfer.setFieldsValue({ doctorId: checkedInDoctors[0].id });
@@ -289,11 +294,29 @@ export default function QueueDashboardPage() {
       }
     }
 
+    const pendingIds = (order?.items || [])
+      .filter((i) => !['COMPLETED', 'CANCELLED'].includes(i.status))
+      .map((i) => i.serviceId);
+
+    // Đang ở phòng khám nhưng còn dịch vụ đã thu tiền mà phòng hiện tại không làm được (CLS) → gợi ý phòng thực hiện
+    const currentRoom = rooms.find((r) => r.id === formTransfer.getFieldValue('roomId'));
+    if (currentRoom) {
+      const paidPending = (order?.items || [])
+        .filter((i) => !['COMPLETED', 'CANCELLED'].includes(i.status) && i.isPaid)
+        .map((i) => i.serviceId)
+        .filter((id) => !(currentRoom.serviceIds || []).includes(id));
+      const performRoom = paidPending.length
+        ? rooms.find((r) => r.isActive !== false && r.id !== currentRoom.id && (r.serviceIds || []).some((id) => paidPending.includes(id)))
+        : null;
+      if (performRoom) {
+        setSelectedRoomId(performRoom.id);
+        formTransfer.setFieldsValue({ roomId: performRoom.id, doctorId: undefined });
+        fetchDoctorsForRoom(performRoom.id);
+      }
+    }
+
     // Chưa gợi ý được phòng (lịch hẹn không chọn bác sĩ): lấy phòng khám làm được dịch vụ khám trong phiếu
     if (!formTransfer.getFieldValue('roomId')) {
-      const pendingIds = (order?.items || [])
-        .filter((i) => !['COMPLETED', 'CANCELLED'].includes(i.status))
-        .map((i) => i.serviceId);
       const clinic = rooms.find(
         (r) => r.isActive !== false && r.type === 'CLINIC' && (r.serviceIds || []).some((id) => pendingIds.includes(id)),
       );
@@ -472,7 +495,7 @@ export default function QueueDashboardPage() {
         <div className="queue-card__ellipsis">
           <ApartmentOutlined style={{ color: '#8c8c8c' }} />{' '}
           <Text strong={!!visit.currentRoom}>{visit.currentRoom?.name || 'Chưa điều phối phòng'}</Text>
-          {visit.currentDoctor && <Text type="secondary"> · BS. {visit.currentDoctor.nickname || visit.currentDoctor.fullName}</Text>}
+          {visit.currentDoctor && <Text type="secondary"> · {withDoctorTitle(visit.currentDoctor.nickname || visit.currentDoctor.fullName)}</Text>}
         </div>
 
         {items.length > 0 && (

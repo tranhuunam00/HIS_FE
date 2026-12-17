@@ -28,3 +28,10 @@ export const GENDER_LABEL = {
   FEMALE: 'Nữ',
   OTHER: 'Khác',
 };
+
+/** Thêm "BS." trước tên nếu tên chưa có danh xưng (tránh "BS. BS. ..."). */
+export const withDoctorTitle = (name) => {
+  const n = String(name || '').trim();
+  if (!n) return '';
+  return /^(BS|ThS|TS|PGS|GS)\b|^BS\./i.test(n) ? n : `BS. ${n}`;
+};
