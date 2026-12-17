@@ -149,13 +149,20 @@ export default function DoctorAttendancePage() {
   const handleCheckIn = async (shift) => {
     try {
       setLoading(true);
-      await attendanceService.checkIn({
+      const record = await attendanceService.checkIn({
         staffId: currentUser.staff.id,
         branchId: activeBranchId,
         shiftId: shift.shiftId,
         date: shift.date,
       });
       message.success(`Điểm danh vào ca (${shift.shiftName}) thành công!`);
+      // Hiện ngay trạng thái "Đang trực" từ bản ghi vừa tạo, không chờ lần tải lại
+      if (record?.id) {
+        setAttendances((prev) => [
+          ...prev.filter((a) => a.id !== record.id),
+          { ...record, shiftId: record.shiftId ?? shift.shiftId, date: String(record.date ?? shift.date).slice(0, 10) },
+        ]);
+      }
       await fetchData();
     } catch (err) {
       console.error(err);

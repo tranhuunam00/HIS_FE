@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Form, Input, Button, message } from 'antd';
 import {
-  MailOutlined,
+  UserOutlined,
   LockOutlined,
   TeamOutlined,
   MedicineBoxOutlined,
@@ -23,6 +23,8 @@ const MODULE_HIGHLIGHTS = [
   { key: 'schedule', icon: <CalendarOutlined />, label: 'Lịch làm việc' },
 ];
 
+const BACKEND_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+
 const clearLoginTokens = () => {
   localStorage.removeItem('accessToken');
   localStorage.removeItem('refreshToken');
@@ -33,23 +35,15 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleLogin = async (values) => {
-    try {
-      setLoading(true);
-      const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
-      const res = await axios.post(`${backendUrl}/auth/login`, {
-        email: values.email,
-        password: values.password,
-      });
-
-      const { accessToken, refreshToken } = res.data;
+  /** Lưu phiên rồi hỏi /auth/me để chặn tài khoản bệnh nhân; trả về true nếu vào được cổng nhân viên. */
+  const startStaffSession = useCallback(
+    async ({ accessToken, refreshToken }) => {
       localStorage.setItem('accessToken', accessToken);
       localStorage.setItem('refreshToken', refreshToken);
       // Phiên mới: bỏ thông tin người dùng/chi nhánh của phiên trước
       localStorage.removeItem('activeBranchId');
       clearCurrentUserCache();
 
-      // Phản hồi đăng nhập không kèm vai trò → hỏi /auth/me để chặn tài khoản bệnh nhân
       let me;
       try {
         me = await loadCurrentUser(true);
@@ -68,9 +62,21 @@ export default function LoginPage() {
 
       message.success('Đăng nhập thành công!');
       navigate('/admin/org');
+    },
+    [navigate],
+  );
+
+  const handleLogin = async (values) => {
+    try {
+      setLoading(true);
+      const res = await axios.post(`${BACKEND_URL}/auth/login`, {
+        email: values.username.trim(),
+        password: values.password,
+      });
+      await startStaffSession(res.data);
     } catch (err) {
       console.error(err);
-      message.error(err.response?.data?.message || 'Email hoặc mật khẩu không chính xác');
+      message.error(err.response?.data?.message || 'Tên đăng nhập hoặc mật khẩu không chính xác');
     } finally {
       setLoading(false);
     }
@@ -110,13 +116,17 @@ export default function LoginPage() {
 
           <Form name="login_form" layout="vertical" size="middle" onFinish={handleLogin} requiredMark={false}>
             <Form.Item
-              label="Email"
-              name="email"
-              rules={[{ required: true, message: 'Vui lòng nhập email hoặc tài khoản' }]}
+              label="Tên đăng nhập"
+              name="username"
+              rules={[
+                { required: true, message: 'Vui lòng nhập tên đăng nhập' },
+                // Nhân viên không đăng nhập bằng email (email chỉ dành cho người bệnh)
+                { pattern: /^[^@]+$/, message: 'Nhập tên đăng nhập được cấp, không dùng email' },
+              ]}
             >
               <Input
-                prefix={<MailOutlined style={{ color: '#bfbfbf' }} />}
-                placeholder="ten@daocare.vn"
+                prefix={<UserOutlined style={{ color: '#bfbfbf' }} />}
+                placeholder="vd: bs.nam"
                 autoComplete="username"
                 autoFocus
               />
@@ -139,7 +149,7 @@ export default function LoginPage() {
             </Button>
           </Form>
 
-          <div className="login-card-foot">Quên mật khẩu? Liên hệ quản trị viên phòng khám.</div>
+          <div className="login-card-foot">Quên mật khẩu? Liên hệ quản trị viên phòng khám để được cấp lại.</div>
         </div>
       </main>
     </div>

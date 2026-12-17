@@ -1073,3 +1073,14 @@
   .w-header, .w-topbar, .w-footer, .w-policy-side { display: none !important; }
   .w-policy-layout { grid-template-columns: 1fr; }
 }
+.w-auth__code-row { display: flex; gap: 8px; }
+.w-auth__code-row .w-input { flex: 1; min-width: 0; }
+.w-auth__code-row .w-btn { white-space: nowrap; }
+.w-auth__code { letter-spacing: 6px; font-size: 18px; text-align: center; }
+.w-auth__label-row { display: flex; justify-content: space-between; align-items: center; }
+.w-auth__link { background: none; border: 0; padding: 0; color: var(--teal); font: inherit; font-weight: 600; cursor: pointer; }
+.w-auth__link:hover { text-decoration: underline; }
+.w-auth__info { color: var(--teal); background: color-mix(in srgb, var(--teal) 10%, transparent); padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+.w-auth__or { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 13px; }
+.w-auth__or::before, .w-auth__or::after { content: ''; flex: 1; height: 1px; background: var(--line, rgba(0,0,0,.1)); }
+.w-auth__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

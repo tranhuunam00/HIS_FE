@@ -82,6 +82,8 @@ async function refreshWebToken() {
 /** Gọi API; gửi kèm token người bệnh nếu đang đăng nhập trên website. */
 const TOO_MANY_REQUESTS = 429;
 const SERVER_ERROR = 500;
+/** Thông báo 401 mặc định của POST /auth/login khi sai tài khoản hoặc mật khẩu. */
+const WRONG_CREDENTIALS_SERVER_MESSAGE = 'Email hoặc mật khẩu không chính xác';
 const BUSY_MESSAGE = 'Hệ thống đang nhận nhiều lượt truy cập, vui lòng thử lại sau ít phút.';
 const OFFLINE_MESSAGE = 'Không kết nối được máy chủ, vui lòng kiểm tra mạng và thử lại.';
 
@@ -149,6 +151,44 @@ function markStale(path, data) {
 
 const asList = (data) => (Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : Array.isArray(data?.items) ? data.items : []);
 
+/** POST công khai cho đăng ký / mã email: giữ nguyên thông báo của máy chủ (kể cả 429 "đợi N giây"). */
+async function authPost(path, body) {
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {
+    throw new ApiError(OFFLINE_MESSAGE, 0);
+  }
+  const data = await readJson(res);
+  if (!res.ok) {
+    const fallback = res.status === TOO_MANY_REQUESTS ? BUSY_MESSAGE : 'Có lỗi xảy ra, vui lòng thử lại.';
+    throw new ApiError(res.status >= SERVER_ERROR ? fallback : errorMessage(data, fallback), res.status);
+  }
+  return data;
+}
+
+/** Lưu phiên sau khi đăng nhập: bệnh nhân ở lại website, nhân viên dùng phiên của cổng nhân viên. */
+async function startSession(body) {
+  const { accessToken, refreshToken } = body || {};
+  const meRes = await fetch(`${BASE_URL}/auth/me`, { headers: { Authorization: `Bearer ${accessToken}` } });
+  const me = await readJson(meRes);
+  if (!meRes.ok || !me) throw new ApiError('Đăng nhập thành công nhưng không tải được thông tin tài khoản.', meRes.status);
+
+  if (me.roleName === PATIENT_ROLE_NAME) {
+    localStorage.setItem(WEB_SESSION_KEYS.ACCESS, accessToken);
+    localStorage.setItem(WEB_SESSION_KEYS.REFRESH, refreshToken || '');
+    const profiles = await request('/patients').then(asList).catch(() => []);
+    const name = profiles[0]?.fullName || me.fullName || me.username || '';
+    localStorage.setItem(WEB_SESSION_KEYS.USER, JSON.stringify({ id: me.id, name, username: me.username, email: me.email }));
+    notify();
+    return { kind: 'patient', me };
+  }
+  localStorage.setItem(STAFF_KEYS.ACCESS, accessToken);
+  localStorage.setItem(STAFF_KEYS.REFRESH, refreshToken || '');
+  localStorage.removeItem(STAFF_KEYS.BRANCH);
+  return { kind: 'staff', me };
+}
+
 let branchesCache = null;
 
 export const webApi = {
@@ -161,30 +201,34 @@ export const webApi = {
     });
     const body = await readJson(res);
     if (!res.ok) {
-      throw new ApiError(res.status === 401 ? 'Số điện thoại/email hoặc mật khẩu không đúng.' : errorMessage(body, 'Không đăng nhập được, vui lòng thử lại.'), res.status);
+      // 401 chung (sai tài khoản/mật khẩu) → câu thân thiện; 401 có lý do riêng (vd. nhân viên dùng email) → giữ lời máy chủ
+      const serverMessage = errorMessage(body, '');
+      const wrongCredentials = res.status === 401 && (!serverMessage || serverMessage === WRONG_CREDENTIALS_SERVER_MESSAGE);
+      throw new ApiError(
+        wrongCredentials ? 'Số điện thoại/email hoặc mật khẩu không đúng.' : serverMessage || 'Không đăng nhập được, vui lòng thử lại.',
+        res.status,
+      );
     }
-    const { accessToken, refreshToken } = body || {};
-    const meRes = await fetch(`${BASE_URL}/auth/me`, { headers: { Authorization: `Bearer ${accessToken}` } });
-    const me = await readJson(meRes);
-    if (!meRes.ok || !me) throw new ApiError('Đăng nhập thành công nhưng không tải được thông tin tài khoản.', meRes.status);
+    return startSession(body);
+  },
 
-    if (me.roleName === PATIENT_ROLE_NAME) {
-      localStorage.setItem(WEB_SESSION_KEYS.ACCESS, accessToken);
-      localStorage.setItem(WEB_SESSION_KEYS.REFRESH, refreshToken || '');
-      const profiles = await request('/patients').then(asList).catch(() => []);
-      const name = profiles[0]?.fullName || me.fullName || me.username || '';
-      localStorage.setItem(WEB_SESSION_KEYS.USER, JSON.stringify({ id: me.id, name, username: me.username, email: me.email }));
-      notify();
-      return { kind: 'patient', me };
-    }
-    // Nhân viên: dùng phiên của cổng nhân viên như trang /login
-    localStorage.setItem(STAFF_KEYS.ACCESS, accessToken);
-    localStorage.setItem(STAFF_KEYS.REFRESH, refreshToken || '');
-    localStorage.removeItem(STAFF_KEYS.BRANCH);
-    return { kind: 'staff', me };
+  /** Đăng nhập bằng Google (ID token từ Google Identity Services); máy chủ tự tạo hồ sơ bệnh nhân nếu chưa có. */
+  async loginWithGoogle(idToken) {
+    const body = await authPost('/auth/google', { idToken });
+    return startSession(body);
   },
 
   logout: clearWebSession,
+
+  /** Gửi mã 6 số qua email (purpose: REGISTER | RESET_PASSWORD). */
+  requestEmailCode: (email, purpose) => authPost('/auth/email-codes', { email: email.trim(), purpose }),
+
+  /** Tạo tài khoản bệnh nhân (dùng chung với app), cần mã email. */
+  registerPatient: (payload) => authPost('/auth/patient-register', payload),
+
+  /** Đặt lại mật khẩu bằng mã gửi qua email. */
+  resetPasswordWithCode: ({ email, code, newPassword }) =>
+    authPost('/auth/forgot-password/reset', { email: email.trim(), code, newPassword }),
 
   getBranches() {
     if (!branchesCache) {
