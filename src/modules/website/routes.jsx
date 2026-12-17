@@ -4,6 +4,7 @@ import HomePage from './pages/HomePage';
 import BookingPage from './pages/BookingPage';
 import LibraryPage from './pages/LibraryPage';
 import WebLoginPage from './pages/WebLoginPage';
+import AccountPage from './pages/AccountPage';
 import ScreeningRedirect from './pages/ScreeningRedirect';
 import PackagesPage from './pages/PackagesPage';
 import DoctorsPage from './pages/DoctorsPage';
@@ -20,6 +21,7 @@ export const websiteRoutes = (
     <Route index element={<HomePage />} />
     <Route path={WEB_ROUTES.BOOKING} element={<BookingPage />} />
     <Route path={WEB_ROUTES.LOGIN} element={<WebLoginPage />} />
+    <Route path={WEB_ROUTES.ACCOUNT} element={<AccountPage />} />
     <Route path={WEB_ROUTES.LIBRARY} element={<LibraryPage />} />
     <Route path={WEB_ROUTES.SCREENING} element={<ScreeningRedirect />} />
     <Route path={WEB_ROUTES.PACKAGES} element={<PackagesPage />} />

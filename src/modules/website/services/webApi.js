@@ -268,6 +268,9 @@ export const webApi = {
   /** Hồ sơ thuộc tài khoản người bệnh đang đăng nhập. */
   getMyPatients: () => request('/patients').then(asList),
 
+  /** Lịch hẹn của một hồ sơ (backend chỉ trả hồ sơ thuộc tài khoản). */
+  getAppointments: (patientId) => request(`/appointments?patientId=${encodeURIComponent(patientId)}`).then(asList),
+
   /** Đặt lịch: có token người bệnh thì gắn hồ sơ, không thì đi luồng vãng lai theo số điện thoại. */
   createAppointment: (dto) => request('/appointments', { method: 'POST', body: dto }),
 

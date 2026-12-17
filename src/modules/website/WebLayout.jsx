@@ -74,7 +74,11 @@ function MobileMenu({ session, loginTo, theme, toggleTheme }) {
           <button type="button" className="w-mobile-nav__theme" onClick={toggleTheme}>
             {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />} {theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}
           </button>
-          {!session && (
+          {session ? (
+            <Link to={WEB_ROUTES.ACCOUNT} className="w-btn w-btn--outline w-btn--block">
+              Tài khoản của tôi
+            </Link>
+          ) : (
             <Link to={loginTo} className="w-btn w-btn--outline w-btn--block">
               Đăng nhập
             </Link>
@@ -154,9 +158,9 @@ export default function WebLayout() {
             </button>
             {session ? (
               <>
-                <span className="w-header__user" title={session.user?.name}>
+                <Link to={WEB_ROUTES.ACCOUNT} className="w-header__user" title="Tài khoản của tôi">
                   {session.user?.name || 'Tài khoản của tôi'}
-                </span>
+                </Link>
                 <button type="button" className="w-icon-btn" onClick={logout} aria-label="Đăng xuất" title="Đăng xuất">
                   <LogOut size={17} />
                 </button>

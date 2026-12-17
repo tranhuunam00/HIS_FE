@@ -8,6 +8,7 @@ export const WEB_ROUTES = {
   HOME: '/',
   BOOKING: '/dat-lich',
   LOGIN: '/dang-nhap',
+  ACCOUNT: '/tai-khoan',
   PACKAGES: '/goi-dich-vu',
   DOCTORS: '/bac-si',
   BRANCHES: '/chi-nhanh',
