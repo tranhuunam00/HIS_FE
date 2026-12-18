@@ -21,13 +21,20 @@ const bookingNeed = (s) => (/mạn tính/i.test(`${s.tag} ${s.title}`) ? 'Bệnh
 
 const isCheck = (v) => v === '✓' || v === 'true';
 
+const PAYMENT_METHODS = [
+  { key: 'VNPAY', label: 'VNPay' },
+  { key: 'MOMO', label: 'MoMo' },
+  { key: 'CARD', label: 'Thẻ quốc tế' },
+];
+const paymentLabel = (k) => PAYMENT_METHODS.find((m) => m.key === k)?.label || k;
+
 function BenefitCell({ value }) {
   if (!value) return <span className="w-muted">—</span>;
   if (isCheck(value)) return <Check size={17} className="w-ok" aria-label="Có" />;
   return <span>{value}</span>;
 }
 
-function RegisterModal({ pkg, doctor, branchId, members, consultOnly, onClose }) {
+function RegisterModal({ pkg, doctor, branchId, members, paymentMethod, consultOnly, onClose }) {
   const session = useWebSession();
   const [form, setForm] = useState({ fullName: session?.user?.name || '', phone: '', note: consultOnly ? 'Cần tư vấn thêm về gói' : '' });
   const [sending, setSending] = useState(false);
@@ -47,6 +54,7 @@ function RegisterModal({ pkg, doctor, branchId, members, consultOnly, onClose })
         doctorId: doctor?.id || undefined,
         branchId: branchId || undefined,
         memberCount: members,
+        paymentMethod: consultOnly ? undefined : paymentMethod,
         fullName: form.fullName.trim(),
         phone: form.phone.replace(/[\s.-]/g, ''),
         note: form.note.trim() || undefined,
@@ -69,8 +77,13 @@ function RegisterModal({ pkg, doctor, branchId, members, consultOnly, onClose })
           <h3>Đã nhận đăng ký</h3>
           <p>
             Mã đăng ký <b className="w-success__code">{receipt.code}</b> · {receipt.packageName} · {receipt.memberCount} thành viên
+            {receipt.paymentMethod ? ` · ${paymentLabel(receipt.paymentMethod)}` : ''}
           </p>
-          <p>Điều dưỡng điều phối sẽ gọi lại để xác nhận, hướng dẫn thanh toán và kích hoạt hồ sơ cả hộ.</p>
+          <p>
+            {receipt.paymentMethod
+              ? 'Hệ thống đang mở ghi nhận đăng ký trước khi kết nối cổng thanh toán trực tuyến; điều dưỡng điều phối sẽ gọi xác nhận và hướng dẫn kích hoạt hồ sơ cả hộ.'
+              : 'Điều dưỡng điều phối sẽ gọi lại để xác nhận, hướng dẫn thanh toán và kích hoạt hồ sơ cả hộ.'}
+          </p>
           <div className="w-success__actions">
             <button type="button" className="w-btn w-btn--primary" onClick={onClose}>
               Đóng
@@ -94,6 +107,12 @@ function RegisterModal({ pkg, doctor, branchId, members, consultOnly, onClose })
               <span>Số thành viên</span>
               <b>{members}</b>
             </div>
+            {!consultOnly && (
+              <div className="w-summary__row">
+                <span>Phương thức</span>
+                <b>{paymentLabel(paymentMethod)}</b>
+              </div>
+            )}
           </div>
           <label className="w-field">
             <span>Họ và tên người đăng ký</span>
@@ -130,6 +149,7 @@ export default function PackagesPage() {
   const [pickedId, setPickedId] = useState(params.get('package'));
   const [doctorId, setDoctorId] = useState(params.get('doctorId') || '');
   const [members, setMembers] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState('VNPAY');
   const [modal, setModal] = useState(null);
 
   const pkg = packages.find((p) => p.id === pickedId) || packages.find((p) => p.isFeatured) || packages[0] || null;
@@ -147,15 +167,20 @@ export default function PackagesPage() {
 
   return (
     <div className="w-container">
-      <section className="w-page-head">
-        <Eyebrow>Gói bác sĩ gia đình theo năm</Eyebrow>
-        <h1>
-          Chọn gói, có ngay bác
-          <br />
-          sĩ riêng cho cả nhà
-        </h1>
-        <p>So sánh {packages.length || 'các'} gói. Đăng ký trực tuyến, điều dưỡng gọi lại xác nhận và kích hoạt hồ sơ cả hộ trên ứng dụng.</p>
-      </section>
+      <div className="w-pkg-hero">
+        <section className="w-page-head">
+          <Eyebrow>Gói bác sĩ gia đình theo năm</Eyebrow>
+          <h1>
+            Chọn gói, có ngay bác
+            <br />
+            sĩ riêng cho cả nhà
+          </h1>
+          <p>So sánh {packages.length || 'các'} gói. Thanh toán trực tuyến, kích hoạt hồ sơ cả hộ ngay trên ứng dụng.</p>
+        </section>
+        <div className="w-pkg-hero__art">
+          <img src="/website/hero-family.webp" alt="Gia đình sử dụng dịch vụ D-CARE" />
+        </div>
+      </div>
 
       {catalog.error && <p className="w-error">{catalog.error}</p>}
       {!catalog.data && !catalog.error && <p className="w-empty">Đang tải các gói thành viên…</p>}
@@ -221,12 +246,27 @@ export default function PackagesPage() {
                 </button>
               </div>
             </div>
+            <div className="w-pkg-cart__pay">
+              <span>Thanh toán qua</span>
+              <div>
+                {PAYMENT_METHODS.map((m) => (
+                  <button
+                    key={m.key}
+                    type="button"
+                    className={paymentMethod === m.key ? 'is-active' : ''}
+                    onClick={() => setPaymentMethod(m.key)}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="w-pkg-cart__total">
               <span>Tổng / năm</span>
               <b>{quote != null ? money(quote) : 'Theo tư vấn'}</b>
             </div>
             <button type="button" className="w-btn w-btn--mint w-btn--block" onClick={() => setModal('register')}>
-              Đăng ký gói
+              Đăng ký &amp; thanh toán
             </button>
             <button type="button" className="w-pkg-cart__link" onClick={() => setModal('consult')}>
               Cần tư vấn? Điều dưỡng gọi lại cho bạn
@@ -280,7 +320,17 @@ export default function PackagesPage() {
         </section>
       )}
 
-      {modal && pkg && <RegisterModal pkg={pkg} doctor={doctor} branchId={branchId} members={count} consultOnly={modal === 'consult'} onClose={() => setModal(null)} />}
+      {modal && pkg && (
+        <RegisterModal
+          pkg={pkg}
+          doctor={doctor}
+          branchId={branchId}
+          members={count}
+          paymentMethod={paymentMethod}
+          consultOnly={modal === 'consult'}
+          onClose={() => setModal(null)}
+        />
+      )}
     </div>
   );
 }

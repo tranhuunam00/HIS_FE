@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
-import { Check, ChevronLeft, MapPin, UserRound } from 'lucide-react';
+import { Camera, Check, ChevronLeft, MapPin, UserRound, X } from 'lucide-react';
 import { BOOKING_MODES, BOOKING_NEEDS, BOOKING_STEPS, DAYS_AHEAD, SLOT_MINUTES, SYMPTOM_CHIPS } from '../data/booking';
 import { DOCTOR_ART, WEB_ROUTES } from '../data/site';
 import { webApi } from '../services/webApi';
@@ -46,6 +46,11 @@ export default function BookingPage() {
   const [dob, setDob] = useState('');
   const [gender, setGender] = useState('');
   const [symptoms, setSymptoms] = useState(params.get('note') || '');
+  const [services, setServices] = useState([]);
+  const [serviceId, setServiceId] = useState(params.get('serviceId') || '');
+  const [symptomImages, setSymptomImages] = useState([]);
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const imgRef = useRef(null);
 
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -59,6 +64,10 @@ export default function BookingPage() {
         setBranchId((prev) => (list.some((b) => b.id === prev) ? prev : list[0]?.id || ''));
       })
       .catch(() => setError('Không tải được danh sách chi nhánh. Vui lòng thử lại.'));
+    webApi
+      .getServices()
+      .then((list) => setServices(list.filter((s) => s.isActive !== false)))
+      .catch(() => setServices([]));
   }, []);
 
   // Người bệnh đã đăng nhập: chọn hồ sơ trong tài khoản thay vì nhập tay
@@ -178,10 +187,12 @@ export default function BookingPage() {
       patientId: usesProfile ? profile.id : undefined,
       branchId,
       doctorId: doctorId !== 'any' ? doctorId : undefined,
+      serviceId: serviceId || undefined,
       appointmentDate: date,
       startTime: time,
       endTime: toHHMM(h * 60 + m + SLOT_MINUTES),
       notes: `[${modeInfo.title}] [${need}] ${symptoms.trim()}`,
+      symptomImages: symptomImages.length ? symptomImages : undefined,
       phone: phone.replace(/\D/g, ''),
       patientFullName: usesProfile ? undefined : fullName.trim(),
       patientDob,
@@ -204,11 +215,31 @@ export default function BookingPage() {
     setCreated(null);
     setStep(0);
     setSymptoms('');
+    setSymptomImages([]);
+    setServiceId('');
   };
 
+  const pickImage = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (symptomImages.length >= 6) return setError('Tối đa 6 ảnh triệu chứng cho mỗi lịch hẹn.');
+    setUploadingImg(true);
+    setError('');
+    try {
+      const { url } = await webApi.uploadSymptomImage(file);
+      if (url) setSymptomImages((prev) => [...prev, url]);
+    } catch (err) {
+      setError(err.message || 'Không tải được ảnh lên.');
+    } finally {
+      setUploadingImg(false);
+    }
+  };
+
+  const serviceObj = services.find((s) => s.id === serviceId);
   const summary = [
     ['Hình thức', modeInfo.title],
-    ['Nhu cầu', need],
+    ['Nhu cầu', serviceObj ? `${need} · ${serviceObj.name}` : need],
     ['Chi nhánh', branch?.name || '—'],
     ['Bác sĩ', doctor?.fullName || 'Bác sĩ bất kỳ'],
     ['Thời gian', time ? `${shortDay(dateObj)} · ${time}` : '—'],
@@ -275,6 +306,19 @@ export default function BookingPage() {
                       </button>
                     ))}
                   </div>
+                  {services.length > 0 && (
+                    <label className="w-field" style={{ marginTop: 16 }}>
+                      <span>Dịch vụ dự kiến (không bắt buộc)</span>
+                      <select className="w-select" value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
+                        <option value="">Tư vấn khi khám</option>
+                        {services.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                 </>
               )}
 
@@ -411,6 +455,24 @@ export default function BookingPage() {
                     ))}
                   </div>
                   <textarea className="w-textarea" value={symptoms} onChange={(e) => setSymptoms(e.target.value)} placeholder="Ví dụ: sốt 2 ngày, ho về đêm…" />
+                  <div className="w-symptom-upload">
+                    <input ref={imgRef} type="file" accept="image/*" hidden onChange={pickImage} />
+                    <button type="button" className="w-btn w-btn--outline w-btn--sm" onClick={() => imgRef.current?.click()} disabled={uploadingImg || symptomImages.length >= 6}>
+                      <Camera size={15} /> {uploadingImg ? 'Đang tải ảnh…' : 'Gửi ảnh triệu chứng, chỉ số máy đo'}
+                    </button>
+                    {symptomImages.length > 0 && (
+                      <div className="w-symptom-thumbs">
+                        {symptomImages.map((url, idx) => (
+                          <div key={url} className="w-symptom-thumb">
+                            <img src={url} alt={`Ảnh triệu chứng ${idx + 1}`} />
+                            <button type="button" aria-label="Xóa ảnh" onClick={() => setSymptomImages((prev) => prev.filter((_, i) => i !== idx))}>
+                              <X size={12} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </>
               )}
 
@@ -424,6 +486,7 @@ export default function BookingPage() {
                       ['Người khám', profile ? profile.fullName : fullName],
                       ['Số điện thoại', phone],
                       ['Lý do khám', symptoms],
+                      ...(symptomImages.length ? [['Ảnh đính kèm', `${symptomImages.length} ảnh triệu chứng / chỉ số`]] : []),
                     ].map(([k, v]) => (
                       <div key={k} className="w-summary__row">
                         <span>{k}</span>

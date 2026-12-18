@@ -231,7 +231,7 @@ export default function PolicyPage() {
                 Cập nhật lần cuối: <b>{updated ? fullDate(new Date(updated)) : PENDING}</b>
               </span>
               <button type="button" className="w-btn w-btn--outline w-btn--sm w-btn--block" onClick={() => window.print()}>
-                <Printer size={15} /> In / lưu PDF
+                <Printer size={15} /> Tải bản PDF
               </button>
             </div>
           </aside>

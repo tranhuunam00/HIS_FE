@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { App, Button, DatePicker, Empty, Form, Input, InputNumber, Modal, Select, Table } from 'antd';
 import { careService } from '../../../services/careService';
+import { TOOLS as WEBSITE_SCREENING_TOOLS } from '../../website/data/screeningTools';
 import { TIER, apiError, ddmmyyyy } from '../careUtils';
 import '../care.css';
 
@@ -17,10 +18,8 @@ const COMMON_VACCINES = [
   ['COVID', 'COVID-19'],
 ];
 const SCREEN_TOOLS = [
-  ['findrisc', 'Nguy cơ đái tháo đường típ 2 (FINDRISC)'],
-  ['cv-risk', 'Yếu tố nguy cơ tim mạch'],
-  ['phq9', 'Trầm cảm (PHQ-9)'],
-  ['bmi', 'BMI & vòng eo'],
+  ...WEBSITE_SCREENING_TOOLS.map((t) => [t.id, t.title]),
+  ['phq9', 'Sàng lọc trầm cảm (PHQ-9)'],
 ];
 
 /** Tiêm chủng & tầm soát theo hộ gia đình. */

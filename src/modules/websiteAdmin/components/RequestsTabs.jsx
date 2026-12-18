@@ -51,6 +51,7 @@ export function RegistrationsTab({ canWrite, doctors, branches }) {
     { title: 'Gói', dataIndex: 'packageName', width: 150 },
     { title: 'Thành viên', dataIndex: 'memberCount', width: 80, align: 'center' },
     { title: 'Báo giá', dataIndex: 'quotedAmount', width: 110, align: 'right', render: (v) => (v == null ? 'Liên hệ' : formatCurrency(v)) },
+    { title: 'Thanh toán', dataIndex: 'paymentMethod', width: 120, render: (v) => v || '—' },
     { title: 'Bác sĩ', dataIndex: 'doctorName', width: 160, render: (v) => v || '—' },
     { title: 'Chi nhánh', dataIndex: 'branchName', width: 160, render: (v) => v || '—' },
     { title: 'Ghi chú khách', dataIndex: 'note', width: 180, ellipsis: { showTitle: false }, render: (v) => (v ? <Tooltip title={v}>{v}</Tooltip> : '—') },
@@ -114,6 +115,7 @@ function RegistrationModal({ value, doctors, branches, onClose, onSaved }) {
         <Descriptions.Item label="Điện thoại">{value.phone}</Descriptions.Item>
         <Descriptions.Item label="Gói">{value.packageName || '—'}</Descriptions.Item>
         <Descriptions.Item label="Thành viên">{value.memberCount}</Descriptions.Item>
+        <Descriptions.Item label="Hình thức thanh toán" span={2}>{value.paymentMethod || '—'}</Descriptions.Item>
         <Descriptions.Item label="Ghi chú khách" span={2}>{value.note || '—'}</Descriptions.Item>
         {value.activatedAt && <Descriptions.Item label="Kích hoạt lúc" span={2}>{formatDateTime(value.activatedAt)}</Descriptions.Item>}
       </Descriptions>

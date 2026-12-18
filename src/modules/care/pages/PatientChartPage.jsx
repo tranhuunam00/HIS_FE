@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { App, Button, Checkbox, Empty, Input, Select, Skeleton, Spin } from 'antd';
+import { App, Button, Checkbox, Empty, Image, Input, Select, Skeleton, Spin } from 'antd';
 import { careService } from '../../../services/careService';
 import { clinicalService } from '../../../services/clinicalService';
 import { medicalService } from '../../../services/medicalService';
 import { patientService } from '../../../services/patientService';
-import { CARE_ROUTES, TIER, apiError, ddmm, genderLabel, hhmm, initials, vitalText } from '../careUtils';
+import { CARE_ROUTES, TIER, apiError, assetUrl, ddmm, genderLabel, hhmm, initials, vitalText } from '../careUtils';
 import '../care.css';
 
 const FOLLOW_UP_DAYS = 14;
@@ -321,8 +321,9 @@ function PatientChart({ patientId }) {
                   {hereditary.map((m) => `${m.relationLabel} – ${m.note}`).join('; ')} – gợi ý tầm soát cho các thành viên cùng huyết thống.
                 </div>
               )}
-              <div className="dcp-note dcp-note--soft">
-                <b>Bệnh truyền nhiễm trong hộ:</b> không ghi nhận trong 30 ngày.
+              <div className={`dcp-note ${chart.infectiousConditions?.length ? 'dcp-note--red' : 'dcp-note--soft'}`}>
+                <b>Bệnh truyền nhiễm trong hộ:</b>{' '}
+                {chart.infectiousConditions?.length ? chart.infectiousConditions.join(', ') : 'không ghi nhận trong 30 ngày.'}
               </div>
               {household.environmentNote && (
                 <div style={{ marginTop: 12 }}>
@@ -378,6 +379,35 @@ function PatientChart({ patientId }) {
                     })}
                   </div>
                   <Input.TextArea style={{ marginTop: 8 }} rows={2} disabled={!editable} value={form.objective} onChange={(e) => setForm({ ...form, objective: e.target.value })} placeholder="Khám thực thể…" />
+                  {chart.symptomAttachments?.length > 0 && (
+                    <div style={{ marginTop: 10 }}>
+                      <div className="dcp-strong" style={{ fontSize: 12, marginBottom: 6 }}>
+                        Ảnh triệu chứng / chỉ số người bệnh gửi kèm lịch hẹn
+                      </div>
+                      <Image.PreviewGroup>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          {chart.symptomAttachments.map((att) => (
+                            <div key={att.appointmentId} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: 8 }}>
+                              <div className="dcp-muted" style={{ fontSize: 11.5, marginBottom: 6 }}>
+                                Lịch hẹn {ddmm(att.appointmentDate)}{att.notes ? ` · ${att.notes}` : ''}
+                              </div>
+                              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                {att.images.map((imgUrl, idx) => (
+                                  <Image
+                                    key={`${att.appointmentId}-${idx}`}
+                                    src={assetUrl(imgUrl)}
+                                    width={68}
+                                    height={68}
+                                    style={{ objectFit: 'cover', borderRadius: 6 }}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </Image.PreviewGroup>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <div className="dcp-soap__label">

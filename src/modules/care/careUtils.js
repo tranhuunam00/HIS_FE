@@ -90,6 +90,13 @@ export const apiError = (err, fallback) => {
   return Array.isArray(m) ? m.join(', ') : m || fallback;
 };
 
+const API_ORIGIN = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1').replace(/\/api\/v1\/?$/, '');
+export const assetUrl = (url) => {
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url) || url.startsWith('data:') || url.startsWith('blob:')) return url;
+  return `${API_ORIGIN}${url.startsWith('/') ? '' : '/'}${url}`;
+};
+
 /* ---------- Hồ sơ cá nhân nhân viên (trang 60–61), khớp BE staff-profile.constants ---------- */
 export const PROFILE_OPTIONS = {
   academicTitles: [

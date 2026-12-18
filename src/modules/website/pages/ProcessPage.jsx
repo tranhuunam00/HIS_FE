@@ -44,17 +44,20 @@ const bookingLink = (c) => {
   return `${WEB_ROUTES.BOOKING}?mode=${mode}`;
 };
 
-/** Clip minh họa: tự chạy qua từng bước của sơ đồ (cùng nội dung bên dưới). */
-function StepClip({ content }) {
+/** Clip minh họa: mở đầu bằng slide cover giống Design rồi tự chạy qua từng bước của sơ đồ. */
+function StepClip({ content, stepsLabel, scope }) {
   const steps = content.steps;
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(-1);
   useEffect(() => {
-    if (steps.length < 2) return undefined;
-    const t = setInterval(() => setI((x) => (x + 1) % steps.length), CLIP_MS);
+    setI(-1);
+  }, [content.slug]);
+  useEffect(() => {
+    if (steps.length < 1) return undefined;
+    const t = setInterval(() => setI((x) => (x >= steps.length - 1 ? -1 : x + 1)), CLIP_MS);
     return () => clearInterval(t);
   }, [steps.length]);
-  const s = steps[i];
-  if (!s) return null;
+  const s = i >= 0 ? steps[i] : null;
+  const totalSec = Math.max(20, Math.round((steps.length * CLIP_MS) / 1000 / 5) * 5 || 30);
   return (
     <div className="w-card w-clip">
       <div className="w-clip__screen">
@@ -62,33 +65,48 @@ function StepClip({ content }) {
           <BrandLockup compact />
           <span>{content.meta?.code}</span>
         </div>
-        <div className="w-clip__body" key={i}>
-          <div>
-            <small>
-              Bước {pad(i + 1)} / {pad(steps.length)}
-            </small>
-            <h3>{s.title}</h3>
-            <p>{s.text}</p>
-            <div className="w-chips">
-              {s.owner && (
-                <span className="w-chip-dark">
-                  <Users size={13} /> {s.owner}
-                </span>
-              )}
-              {s.duration && <Pill tone="mint-solid">{s.duration}</Pill>}
+        {!s ? (
+          <div className="w-clip__cover" key="cover">
+            <div className="w-clip__cover-icon">
+              <ContentIcon name={content.meta?.icon} size={42} />
             </div>
-            {s.commitment && (
-              <div className="w-clip__qc">
-                <ShieldCheck size={15} /> {s.commitment}
+            <h3>{content.title}</h3>
+            <p>
+              {steps.length} {stepsLabel} · {String(scope || '').toLowerCase()}
+            </p>
+          </div>
+        ) : (
+          <div className="w-clip__body" key={i}>
+            <div>
+              <small>
+                Bước {pad(i + 1)} / {pad(steps.length)}
+              </small>
+              <h3>{s.title}</h3>
+              <p>{s.text}</p>
+              <div className="w-chips">
+                {s.owner && (
+                  <span className="w-chip-dark">
+                    <Users size={13} /> {s.owner}
+                  </span>
+                )}
+                {s.duration && <Pill tone="mint-solid">{s.duration}</Pill>}
               </div>
-            )}
+              {s.commitment && (
+                <div className="w-clip__qc">
+                  <ShieldCheck size={15} /> {s.commitment}
+                </div>
+              )}
+            </div>
+            <div className="w-clip__icon">
+              <StepIcon title={s.title} size={54} />
+              <b>{i + 1}</b>
+            </div>
           </div>
-          <div className="w-clip__icon">
-            <StepIcon title={s.title} size={54} />
-            <b>{i + 1}</b>
-          </div>
-        </div>
+        )}
         <div className="w-clip__track">
+          <button type="button" className={i === -1 ? 'is-on' : 'is-done'} onClick={() => setI(-1)} aria-label="Mở đầu">
+            {i === -1 ? '▶' : ''}
+          </button>
           {steps.map((x, j) => (
             <button key={x.title} type="button" className={j === i ? 'is-on' : j < i ? 'is-done' : ''} onClick={() => setI(j)} aria-label={`Bước ${j + 1}`}>
               {j === i ? j + 1 : ''}
@@ -98,9 +116,9 @@ function StepClip({ content }) {
       </div>
       <div className="w-clip__caption">
         <b>
-          Minh họa · {steps.length} bước, mỗi bước {CLIP_MS / 1000} giây
+          Clip minh họa · {steps.length} bước trong khoảng {totalSec} giây
         </b>
-        <small>Nội dung trùng với sơ đồ quy trình bên dưới</small>
+        <small>Nội dung clip trùng với sơ đồ quy trình bên dưới</small>
       </div>
     </div>
   );
@@ -217,7 +235,7 @@ export default function ProcessPage({ kind }) {
       )}
 
       <div className="w-proc-top">
-        <StepClip content={c} />
+        <StepClip content={c} stepsLabel={cfg.stepsLabel} scope={scope} />
         <div className="w-card w-kpis">
           <h3>{meta.kpiTitle || cfg.kpiTitle}</h3>
           {kpis.length === 0 && <p className="w-empty">Đang cập nhật.</p>}
@@ -269,6 +287,22 @@ export default function ProcessPage({ kind }) {
               </div>
             </div>
           ))}
+          {c.steps.length % 4 !== 0 && (
+            <div className="w-flow__item w-flow__finish" style={{ gridColumn: `span ${4 - (c.steps.length % 4)}` }}>
+              <div className="w-flow__no is-finish">
+                <Check size={18} />
+              </div>
+              <div className="w-flow__finish-card">
+                <div>
+                  <b>Hoàn tất quy trình</b>
+                  <p>Mọi bước được ghi nhận trong hồ sơ sức khỏe điện tử và theo dõi trên app D-CARE.</p>
+                </div>
+                <small>
+                  Góp ý chất lượng dịch vụ: {contact.hotline || '1900 89 89 89'} · {contact.email || 'info@bsgiadinh.vn'}
+                </small>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

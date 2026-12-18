@@ -81,6 +81,7 @@ function toEntries(doctors, partners, branches) {
       tags: [d.acceptingFamilies && 'Đang nhận hộ mới'].filter(Boolean),
       hours: scheduleSummary(d),
       map: b && (b.googleMapUrl || mapLink(b.latitude, b.longitude, [b.addressDetail, b.district, b.province].filter(Boolean).join(', '))),
+      profileTo: `${WEB_ROUTES.DOCTORS}?id=${d.id}`,
       action: { label: 'Đặt lịch', to: `${WEB_ROUTES.BOOKING}?step=2&doctorId=${d.id}${a?.branchId ? `&branchId=${a.branchId}` : ''}` },
       flags: {},
     };
@@ -223,6 +224,11 @@ function Directory({ q, province }) {
                         Chỉ đường
                       </a>
                     )}
+                    {e.profileTo && (
+                      <Link to={e.profileTo} className="w-btn w-btn--outline w-btn--sm">
+                        Xem hồ sơ
+                      </Link>
+                    )}
                     {e.action?.to && (
                       <Link to={e.action.to} className="w-btn w-btn--primary w-btn--sm">
                         {e.action.label}
@@ -322,6 +328,7 @@ function SupportForm({ topic: initialTopic }) {
 
 /** PDF trang 12–13: trung tâm hỗ trợ. */
 export default function SupportPage() {
+  const session = useWebSession();
   const [params] = useSearchParams();
   const { hash } = useLocation();
   const settings = useAsync(() => webApi.getSettings());
@@ -347,6 +354,7 @@ export default function SupportPage() {
     document.getElementById('danh-ba')?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const accountTarget = session ? WEB_ROUTES.ACCOUNT : `${WEB_ROUTES.LOGIN}?next=${encodeURIComponent(WEB_ROUTES.ACCOUNT)}`;
   const quick = [
     {
       icon: Phone,
@@ -354,9 +362,27 @@ export default function SupportPage() {
       text: `${hotline || '…'}${contact.hours ? ` · ${contact.hours}` : ''}.${contact.emergency ? ` Cấp cứu gọi ngay ${contact.emergency}.` : ''}`,
       link: hotline ? { label: 'Gọi ngay', href: `tel:${hotline.replace(/\s/g, '')}` } : null,
     },
-    { icon: MessageSquare, title: 'Chat với điều phối viên', text: 'Nhắn tin cho điều dưỡng điều phối ngay trên ứng dụng D-CARE.', link: { label: 'Tải ứng dụng', to: `${WEB_ROUTES.HOME}#tai-app` } },
-    { icon: CalendarDays, title: 'Đổi / hủy lịch hẹn', text: 'Đổi hoặc hủy lịch trong mục Lịch hẹn trên ứng dụng, hoặc gửi yêu cầu bên dưới.', link: { label: 'Đặt lịch mới', to: WEB_ROUTES.BOOKING } },
-    { icon: FileText, title: 'Kết quả & hồ sơ', text: 'Tra cứu kết quả xét nghiệm, đơn thuốc, phiếu chuyển tuyến trên ứng dụng D-CARE.', link: { label: 'Đăng nhập', to: WEB_ROUTES.LOGIN } },
+    {
+      icon: MessageSquare,
+      title: 'Chat với điều phối viên',
+      text: 'Phản hồi trong vài phút trong giờ làm việc hoặc nhắn qua app D-CARE.',
+      link: {
+        label: 'Mở chat',
+        onClick: () => document.getElementById('gui-yeu-cau')?.scrollIntoView({ behavior: 'smooth' }),
+      },
+    },
+    {
+      icon: CalendarDays,
+      title: 'Đổi / hủy lịch hẹn',
+      text: 'Miễn phí trước 2 giờ, thao tác trong mục Lịch hẹn hoặc tài khoản.',
+      link: { label: 'Quản lý lịch', to: accountTarget },
+    },
+    {
+      icon: FileText,
+      title: 'Kết quả & hồ sơ',
+      text: 'Tra cứu kết quả xét nghiệm, đơn thuốc, phiếu chuyển tuyến.',
+      link: { label: 'Xem hồ sơ', to: accountTarget },
+    },
   ];
 
   return (
@@ -406,6 +432,11 @@ export default function SupportPage() {
               <Link to={c.link.to} className="w-link">
                 {c.link.label} <ArrowRight size={14} />
               </Link>
+            )}
+            {c.link?.onClick && (
+              <button type="button" className="w-link" onClick={c.link.onClick} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', font: 'inherit' }}>
+                {c.link.label} <ArrowRight size={14} />
+              </button>
             )}
           </div>
         ))}

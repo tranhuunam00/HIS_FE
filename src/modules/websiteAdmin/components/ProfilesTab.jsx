@@ -60,6 +60,7 @@ export default function ProfilesTab({ canWrite, doctors, branches, reloadRefs })
     { title: 'Ngôn ngữ', width: 140, ellipsis: true, render: (_, r) => r.profile?.languages?.join(', ') || '—' },
     { title: 'Hành nghề từ', width: 100, align: 'center', render: (_, r) => r.profile?.practiceSinceYear ?? '—' },
     { title: 'Sức chứa hộ', width: 90, align: 'center', render: (_, r) => r.profile?.familyCapacity ?? '—' },
+    { title: 'Đánh giá 5 sao', width: 105, align: 'center', render: (_, r) => (r.profile?.fiveStarRate != null ? `${r.profile.fiveStarRate}%` : '—') },
     {
       title: 'Nhận hộ mới', width: 100,
       render: (_, r) => (r.profile ? <Tag color={r.profile.isAcceptingFamilies ? 'green' : 'orange'}>{r.profile.isAcceptingFamilies ? 'Đang nhận' : 'Đã đủ'}</Tag> : '—'),
@@ -113,6 +114,7 @@ function StaffProfileModal({ doctor, onClose, onSaved }) {
         expertise: v.expertise || [],
         practiceSinceYear: v.practiceSinceYear ?? null,
         familyCapacity: v.familyCapacity ?? null,
+        fiveStarRate: v.fiveStarRate ?? null,
         isAcceptingFamilies: !!v.isAcceptingFamilies,
         isListed: !!v.isListed,
       });
@@ -135,6 +137,7 @@ function StaffProfileModal({ doctor, onClose, onSaved }) {
         <FormRow>
           <Form.Item name="practiceSinceYear" label="Năm bắt đầu hành nghề"><InputNumber min={MIN_PRACTICE_YEAR} max={maxYear} style={{ width: '100%' }} /></Form.Item>
           <Form.Item name="familyCapacity" label="Sức chứa hộ gia đình"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="fiveStarRate" label="Đánh giá 5 sao (%)"><InputNumber min={0} max={100} precision={1} style={{ width: '100%' }} /></Form.Item>
         </FormRow>
         <Space size={16}>
           <Form.Item name="isAcceptingFamilies" label="Đang nhận hộ mới" valuePropName="checked"><Switch /></Form.Item>

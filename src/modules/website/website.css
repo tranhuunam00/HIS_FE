@@ -1138,3 +1138,29 @@ a.w-header__user:hover { color: var(--teal); text-decoration: underline; }
 .w-btn--danger { background: var(--red); color: #fff; border-color: var(--red); }
 .w-btn--danger:hover { filter: brightness(0.95); }
 @media (max-width: 640px) { .w-account__head h1 { font-size: 26px; } }
+
+/* ===== Bổ sung Parity UI (Gói dịch vụ, Đặt lịch ảnh triệu chứng, StepClip cover & Finish card) ===== */
+.w-pkg-hero { display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: center; }
+.w-pkg-hero__art { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; overflow: hidden; padding: 10px; box-shadow: var(--shadow); }
+.w-pkg-hero__art img { width: 100%; height: 210px; object-fit: cover; border-radius: 14px; display: block; }
+.w-pkg-cart__pay { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--navy-muted); }
+.w-pkg-cart__pay > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.w-pkg-cart__pay button { height: 38px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.22); background: var(--navy-2); color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; padding: 0 6px; transition: 0.15s; }
+.w-pkg-cart__pay button.is-active { background: var(--mint); border-color: var(--mint); color: var(--mint-text); }
+.w-symptom-upload { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.w-symptom-thumbs { display: flex; flex-wrap: wrap; gap: 10px; }
+.w-symptom-thumb { position: relative; width: 72px; height: 72px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+.w-symptom-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.w-symptom-thumb button { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(13, 34, 58, 0.78); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.w-clip__cover { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; padding: 14px 12px; animation: w-clip-in 0.45s ease; }
+.w-clip__cover-icon { width: 84px; height: 84px; border-radius: 24px; background: #fff; color: var(--teal); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 10px rgba(67, 213, 161, 0.15); }
+.w-clip__cover h3 { font-size: 26px; font-weight: 800; line-height: 1.2; max-width: 520px; margin: 0; }
+.w-clip__cover p { color: #b7cae0; font-size: 14px; margin: 0; }
+.w-flow__no.is-finish { background: var(--mint-soft); color: var(--teal); border: 1.5px solid var(--teal); }
+.w-flow__finish-card { width: 100%; flex: 1; border-radius: 18px; background: var(--navy); color: #fff; padding: 22px 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+.w-flow__finish-card b { font-size: 18px; font-weight: 800; display: block; margin-bottom: 6px; }
+.w-flow__finish-card p { color: #c9d6e6; font-size: 14px; }
+.w-flow__finish-card small { color: var(--navy-muted); font-size: 12.5px; border-top: 1px solid rgba(255, 255, 255, 0.14); padding-top: 12px; }
+.w-tool-save { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.w-tool-save .w-select { background: rgba(255, 255, 255, 0.1); color: #fff; border-color: rgba(255, 255, 255, 0.22); }
+@media (max-width: 960px) { .w-pkg-hero { grid-template-columns: 1fr; } .w-flow__finish { grid-column: auto !important; } }

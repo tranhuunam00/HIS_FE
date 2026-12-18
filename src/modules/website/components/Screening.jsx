@@ -1,8 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, ChevronsUpDown, ChevronUp, ExternalLink } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, BookmarkCheck, ChevronDown, ChevronsUpDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { classifyBmi, classifyHomeBp, TOOL_CRITERIA, TOOL_GROUPS, TOOL_WEB_SUBTITLE, TOOLS } from '../data/screeningTools';
 import { WEB_ROUTES } from '../data/site';
+import { webApi } from '../services/webApi';
+import { useWebSession } from '../utils';
 import { Eyebrow } from './ui';
 
 const toolSubtitle = (t) => TOOL_WEB_SUBTITLE[t.id] || t.desc;
@@ -195,6 +197,12 @@ function useBmiTool(sex) {
       </ResultCard>
     ),
     note: `BMI ${formatBmi(bmi)} (${level.label}), vòng eo ${waist} cm`,
+    payload: {
+      score: Math.round(bmi * 10) / 10,
+      level: level.level,
+      summary: `BMI ${formatBmi(bmi)} (${level.label}), vòng eo ${waist} cm`,
+      answers: { sex, height, weight, waist },
+    },
   };
 }
 
@@ -224,6 +232,7 @@ function useBpTool() {
       <ResultCard title="Huyết áp tại nhà" value="--/--" note="Nhập trung bình các lần đo (mmHg) để xem phân loại." />
     ),
     note: valid ? `Huyết áp tự đo ${s}/${d} mmHg (${r.label})` : '',
+    payload: valid ? { score: s, level: r.level, summary: `HA tại nhà ${s}/${d} mmHg (${r.label})`, answers: { sys: s, dia: d } } : null,
   };
 }
 
@@ -257,11 +266,52 @@ function useQuizTool(tool, sex) {
       <ResultCard title="Kết quả" value={`${Object.keys(answers).length}/${questions.length}`} note="Trả lời đủ các câu hỏi để xem mức nguy cơ." />
     ),
     note: r ? `${tool.title}: ${r.label} (${r.value})` : '',
+    payload: r ? { score: typeof r.value === 'number' ? r.value : null, level: r.level, summary: `${r.label} · ${r.value}`, answers: { sex, ...answers } } : null,
   };
 }
 
+const LEVEL_TO_API = { low: 'LOW', mid: 'MEDIUM', high: 'HIGH' };
+
 function PanelShell({ tool, view, sex, setSex, needsSex }) {
   const criteria = TOOL_CRITERIA[tool.id];
+  const session = useWebSession();
+  const [saving, setSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState('');
+  const [patients, setPatients] = useState([]);
+  const [patientId, setPatientId] = useState('');
+
+  useEffect(() => {
+    if (!session) return undefined;
+    let alive = true;
+    webApi.getMyPatients().then((list) => {
+      if (!alive) return;
+      setPatients(list || []);
+      if (list?.[0]) setPatientId((prev) => prev || list[0].id);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [session]);
+
+  const saveToProfile = async () => {
+    if (!patientId || !view.payload) return;
+    setSaving(true);
+    setSavedMsg('');
+    try {
+      await webApi.saveScreening(patientId, {
+        toolId: tool.id,
+        toolName: tool.title,
+        score: view.payload.score ?? null,
+        level: LEVEL_TO_API[view.payload.level] || 'LOW',
+        summary: view.payload.summary || view.note || tool.title,
+        answers: view.payload.answers || {},
+      });
+      setSavedMsg('Đã lưu kết quả vào hồ sơ sức khỏe.');
+    } catch (err) {
+      setSavedMsg(err.message || 'Không lưu được kết quả.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="w-tool-panel">
       <div className="w-tool-panel__top">
@@ -299,6 +349,27 @@ function PanelShell({ tool, view, sex, setSex, needsSex }) {
             ))}
           </div>
         </>
+      )}
+      {view.payload && (
+        session && patients.length > 0 ? (
+          <div className="w-tool-save">
+            {patients.length > 1 && (
+              <select className="w-select" value={patientId} onChange={(e) => setPatientId(e.target.value)} aria-label="Lưu cho thành viên">
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>{p.fullName}</option>
+                ))}
+              </select>
+            )}
+            <button type="button" className="w-btn w-btn--outline-light w-btn--block" onClick={saveToProfile} disabled={saving}>
+              <BookmarkCheck size={16} /> {saving ? 'Đang lưu…' : 'Lưu kết quả vào hồ sơ'}
+            </button>
+            {savedMsg && <small style={{ color: 'var(--mint)' }}>{savedMsg}</small>}
+          </div>
+        ) : (
+          <Link to={`${WEB_ROUTES.LOGIN}?next=${encodeURIComponent(`${WEB_ROUTES.SCREENING}?tool=${tool.id}`)}`} className="w-btn w-btn--outline-light w-btn--block">
+            <BookmarkCheck size={16} /> Đăng nhập để lưu kết quả vào hồ sơ
+          </Link>
+        )
       )}
       <Link to={bookingLink(tool, view.note)} className="w-btn w-btn--mint w-btn--block">
         {tool.booking}

@@ -77,8 +77,8 @@ function DoctorDetail({ doctor, index }) {
       <div className="w-stats">
         <Stat label="Kinh nghiệm" value={doctor.yearsOfExperience != null ? `${doctor.yearsOfExperience} năm` : 'Đang cập nhật'} />
         <Stat label="Hộ đang phụ trách" value={households} />
-        <Stat label="Bệnh nhân gắn bó" value={doctor.retentionPercent != null ? `${doctor.retentionPercent}%` : 'Chưa đủ dữ liệu'} hint="Khám từ 2 lần trở lên" />
-        <Stat label="Lượt khám hoàn tất" value={doctor.completedVisits} />
+        <Stat label="Bệnh nhân gắn bó" value={doctor.retentionPercent != null ? `${doctor.retentionPercent}%` : 'Đang cập nhật'} hint="Khám từ 2 lần trở lên" />
+        <Stat label="Đánh giá 5 sao" value={doctor.fiveStarRate != null ? `${doctor.fiveStarRate}%` : 'Đang cập nhật'} />
       </div>
 
       <div className="w-doc-cards">
@@ -96,7 +96,7 @@ function DoctorDetail({ doctor, index }) {
           )}
         </div>
         <div className="w-card w-doc-week">
-          <h3>Lịch làm việc trong tuần</h3>
+          <h3>Lịch làm việc tuần này</h3>
           <div className="w-week">
             {scheduled.map(([day, short]) => {
               const shifts = doctor.weeklySchedule.find((s) => s.dayOfWeek === day)?.shifts || [];

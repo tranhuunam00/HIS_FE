@@ -319,6 +319,27 @@ export const webApi = {
   createRegistration: (dto) => request('/website/registrations', { method: 'POST', body: dto }),
 
   createSupportRequest: (dto) => request('/website/support-requests', { method: 'POST', body: dto }),
+
+  /** Tải ảnh triệu chứng / chỉ số máy đo lên khi đặt lịch (dùng được cả khi chưa đăng nhập). */
+  async uploadSymptomImage(file) {
+    const form = new FormData();
+    form.append('file', file);
+    const token = localStorage.getItem(WEB_SESSION_KEYS.ACCESS);
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    let res;
+    try {
+      res = await fetch(`${BASE_URL}/website/symptom-uploads`, { method: 'POST', headers, body: form });
+    } catch {
+      throw new ApiError(OFFLINE_MESSAGE, 0);
+    }
+    const data = await readJson(res);
+    if (!res.ok) throw new ApiError(errorMessage(data, 'Không tải được ảnh lên, vui lòng thử lại.'), res.status);
+    return data;
+  },
+
+  getMyHousehold: () => request('/care/households/mine'),
+
+  saveScreening: (patientId, dto) => request(`/care/patients/${encodeURIComponent(patientId)}/screenings`, { method: 'POST', body: dto }),
 };
 
 /** Cache trong phiên cho dữ liệu ít đổi; lỗi thì bỏ cache để lần sau gọi lại. */
