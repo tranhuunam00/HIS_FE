@@ -5,7 +5,7 @@ import { AudioMutedOutlined, AudioOutlined, PhoneOutlined, SendOutlined, VideoCa
 import { realtimeService } from '../../../services/expansionService';
 import { patientService } from '../../../services/patientService';
 import { authAdminService } from '../../../services/authAdminService';
-import { connectStaffRealtimeSocket, ICE_SERVERS } from '../../../services/realtimeSocket';
+import { connectStaffRealtimeSocket, createPeerConnection, ICE_SERVERS } from '../../../services/realtimeSocket';
 
 let iceCache = null;
 const loadIceServers = async () => {
@@ -258,9 +258,19 @@ export default function TelehealthChatPage() {
       message.warning('Không truy cập được camera/micro trình duyệt — vẫn vào phòng nhận hình người bệnh');
     }
 
+    // ICE candidate đến trước khi có remote description → giữ lại, áp dụng sau (tránh rơi mất)
+    let pendingIce = [];
+    const flushIce = async (pc) => {
+      const list = pendingIce;
+      pendingIce = [];
+      for (const c of list) {
+        await pc.addIceCandidate(new RTCIceCandidate(c)).catch((err) => console.warn('[webrtc] addIceCandidate', err));
+      }
+    };
+
     const ensurePeer = () => {
       if (pcRef.current) return pcRef.current;
-      const pc = new RTCPeerConnection({ iceServers });
+      const pc = createPeerConnection(iceServers);
       if (localStreamRef.current) {
         localStreamRef.current.getTracks().forEach((t) => pc.addTrack(t, localStreamRef.current));
       }
@@ -282,6 +292,7 @@ export default function TelehealthChatPage() {
         }
       };
       pc.onconnectionstatechange = () => {
+        console.info('[webrtc] connectionState', pc.connectionState);
         if (pc.connectionState === 'connected') setPeerConnected(true);
         else if (['failed', 'closed'].includes(pc.connectionState)) setPeerConnected(false);
       };
@@ -311,24 +322,45 @@ export default function TelehealthChatPage() {
       ensurePeer();
     });
     sock.on('rtc:offer', async ({ sdp }) => {
-      const pc = ensurePeer();
-      if (pc.signalingState !== 'stable') return;
-      await pc.setRemoteDescription(new RTCSessionDescription(sdp));
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      sock.emit('rtc:answer', { roomCode: sessionObj.roomCode, sdp: answer });
+      try {
+        let pc = ensurePeer();
+        if (pc.signalingState !== 'stable') {
+          // Phiên cũ kẹt giữa chừng (người bệnh vào lại / gửi lại offer): dựng kết nối mới
+          pc.close();
+          pcRef.current = null;
+          pc = ensurePeer();
+        }
+        await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+        await flushIce(pc);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        sock.emit('rtc:answer', { roomCode: sessionObj.roomCode, sdp: answer });
+      } catch (err) {
+        console.error('[webrtc] Xử lý offer thất bại', err);
+      }
     });
     sock.on('rtc:answer', async ({ sdp }) => {
-      if (pcRef.current && pcRef.current.signalingState === 'have-local-offer') {
-        await pcRef.current.setRemoteDescription(new RTCSessionDescription(sdp));
+      try {
+        const pc = pcRef.current;
+        if (pc && pc.signalingState === 'have-local-offer') {
+          await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+          await flushIce(pc);
+        }
+      } catch (err) {
+        console.error('[webrtc] Xử lý answer thất bại', err);
       }
     });
     sock.on('rtc:ice', async ({ candidate }) => {
-      if (pcRef.current && candidate) {
-        await pcRef.current.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
+      if (!candidate) return;
+      const pc = pcRef.current;
+      if (!pc || !pc.remoteDescription) {
+        pendingIce.push(candidate);
+        return;
       }
+      await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch((err) => console.warn('[webrtc] addIceCandidate', err));
     });
     sock.on('rtc:peer-left', () => {
+      pendingIce = [];
       setPeerConnected(false);
       if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
       pcRef.current?.close();
@@ -338,10 +370,14 @@ export default function TelehealthChatPage() {
     const emitJoin = () => {
       sock.emit('rtc:join', { roomCode: sessionObj.roomCode }, async (ack) => {
         if (ack?.peersInRoom > 0) {
-          const pc = ensurePeer();
-          const offer = await pc.createOffer();
-          await pc.setLocalDescription(offer);
-          sock.emit('rtc:offer', { roomCode: sessionObj.roomCode, sdp: offer });
+          try {
+            const pc = ensurePeer();
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            sock.emit('rtc:offer', { roomCode: sessionObj.roomCode, sdp: offer });
+          } catch (err) {
+            console.error('[webrtc] Tạo offer thất bại', err);
+          }
         }
       });
     };
