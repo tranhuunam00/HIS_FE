@@ -5,6 +5,7 @@ export const CARE_ROUTES = {
   CHART: '/admin/care/chart',
   REFERRALS: '/admin/care/referrals',
   PREVENTION: '/admin/care/prevention',
+  TELEHEALTH: '/admin/care/telehealth',
   REPORTS: '/admin/care/reports',
   PROFILE: '/admin/care/profile',
   PROFILE_CHANGES: '/admin/care/profile-changes',

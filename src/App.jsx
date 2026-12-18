@@ -26,6 +26,9 @@ import {
   SafetyOutlined,
   LineChartOutlined,
   SolutionOutlined,
+  VideoCameraOutlined,
+  FundOutlined,
+  BankOutlined,
 } from '@ant-design/icons';
 import LoginPage from './modules/auth/pages/LoginPage';
 import BrandLogo from './components/Brand/BrandLogo';
@@ -59,6 +62,11 @@ import CareReportsPage from './modules/care/pages/CareReportsPage';
 import StaffProfilePage from './modules/care/pages/StaffProfilePage';
 import ProfileChangesPage from './modules/care/pages/ProfileChangesPage';
 import PartnerReferralPage from './modules/care/pages/PartnerReferralPage';
+import TelehealthChatPage from './modules/care/pages/TelehealthChatPage';
+import PharmacyPage from './modules/pharmacy/pages/PharmacyPage';
+import ChainHubPage from './modules/hub/pages/ChainHubPage';
+import CorporateKskPage from './modules/corporate/pages/CorporateKskPage';
+import CorporateHrPortalPage from './modules/corporate/pages/CorporateHrPortalPage';
 import { CARE_ROUTES } from './modules/care/careUtils';
 
 /** Vai trò làm việc trên D-CARE Pro (bác sĩ gia đình, điều dưỡng). */
@@ -225,6 +233,7 @@ function AdminLayout() {
         // Bác sĩ/điều dưỡng xem lịch hẹn (chỉ đọc); lễ tân có canManageAppointment để đặt/sửa
         { key: '/admin/appointments', icon: <CalendarOutlined />, label: menuLink('/admin/appointments', 'Lịch hẹn'), permissionField: 'canManageAppointment', roles: CARE_ROLES },
         { key: CARE_ROUTES.PREVENTION, icon: <SafetyOutlined />, label: menuLink(CARE_ROUTES.PREVENTION, 'Tiêm chủng & tầm soát'), roles: CARE_ROLES },
+        { key: CARE_ROUTES.TELEHEALTH, icon: <VideoCameraOutlined />, label: menuLink(CARE_ROUTES.TELEHEALTH, 'Khám từ xa & Chat'), roles: CARE_ROLES },
         { key: CARE_ROUTES.REPORTS, icon: <LineChartOutlined />, label: menuLink(CARE_ROUTES.REPORTS, 'Báo cáo hệ thống'), roles: CARE_ROLES },
         { key: CARE_ROUTES.PROFILE, icon: <UserOutlined />, label: menuLink(CARE_ROUTES.PROFILE, 'Hồ sơ cá nhân') },
       ],
@@ -245,6 +254,15 @@ function AdminLayout() {
       children: [
         { key: '/admin/billing/orders', icon: <ShoppingCartOutlined />, label: menuLink('/admin/billing/orders', 'Worklist & chỉ định'), permissionField: 'canPerformExam' },
         { key: '/admin/billing/cashier', icon: <DollarOutlined />, label: menuLink('/admin/billing/cashier', 'Thu ngân & thanh toán'), permissionField: 'canCollectPayment' },
+        { key: '/admin/pharmacy', icon: <MedicineBoxOutlined />, label: menuLink('/admin/pharmacy', 'Nhà thuốc GPP & Kho dược'), roles: ['DOCTOR', 'NURSE', 'TECHNICIAN', 'RECEPTION', 'ACCOUNTANT', 'ADMIN'] },
+      ],
+    },
+    {
+      key: 'grp-enterprise',
+      label: 'Chuỗi & Doanh nghiệp',
+      children: [
+        { key: '/admin/hub', icon: <FundOutlined />, label: menuLink('/admin/hub', 'Hub chuỗi · 3P · Hòa vốn'), roles: ['ADMIN', 'ACCOUNTANT'] },
+        { key: '/admin/corporate', icon: <BankOutlined />, label: menuLink('/admin/corporate', 'Cổng DN KSK'), roles: ['ADMIN', 'RECEPTION', 'DOCTOR', 'ACCOUNTANT'] },
       ],
     },
     {
@@ -402,6 +420,10 @@ function AdminLayout() {
               <Route path="care/chart/:patientId" element={hasRole(CARE_ROLES) ? <PatientChartPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="care/referrals" element={hasRole(CARE_ROLES) ? <ReferralsPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="care/prevention" element={hasRole(CARE_ROLES) ? <PreventionPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="care/telehealth" element={hasRole(CARE_ROLES) ? <TelehealthChatPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="pharmacy" element={hasRole(['DOCTOR', 'NURSE', 'TECHNICIAN', 'RECEPTION', 'ACCOUNTANT', 'ADMIN']) ? <PharmacyPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="hub" element={hasRole(['ADMIN', 'ACCOUNTANT']) ? <ChainHubPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="corporate" element={hasRole(['ADMIN', 'RECEPTION', 'DOCTOR', 'ACCOUNTANT']) ? <CorporateKskPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="care/reports" element={hasRole(CARE_ROLES) ? <CareReportsPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="care/profile" element={<StaffProfilePage />} />
               <Route path="care/profile-changes" element={hasBranchPermission('canConfigureSystem') ? <ProfileChangesPage /> : <Navigate to="/admin/org" replace />} />
@@ -527,6 +549,8 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             {/* Cổng chuyển tuyến đối tác: công khai, mở bằng QR + OTP */}
             <Route path={`${CARE_ROUTES.PARTNER_PORTAL}/:token`} element={<PartnerReferralPage />} />
+            {/* Cổng HR Doanh nghiệp KSK: công khai, mở bằng token công ty */}
+            <Route path="/corporate/ksk/:token" element={<CorporateHrPortalPage />} />
             <Route
               path="/admin/*"
               element={

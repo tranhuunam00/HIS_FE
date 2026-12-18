@@ -1,0 +1,494 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { App, Badge, Button, Empty, Input, Select, Space, Tag, Tabs } from 'antd';
+import { AudioMutedOutlined, AudioOutlined, PhoneOutlined, SendOutlined, VideoCameraOutlined } from '@ant-design/icons';
+import { realtimeService } from '../../../services/expansionService';
+import { patientService } from '../../../services/patientService';
+import { connectStaffRealtimeSocket, ICE_SERVERS } from '../../../services/realtimeSocket';
+import { apiError, ddmm, hhmm } from '../careUtils';
+import '../care.css';
+
+/**
+ * Trung tâm Khám từ xa WebRTC & Chat Realtime 2 chiều dành cho Bác sĩ / Điều dưỡng.
+ */
+export default function TelehealthChatPage() {
+  const { message } = App.useApp();
+  const [conversations, setConversations] = useState([]);
+  const [activeConv, setActiveConv] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [chatText, setChatText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [patientOptions, setPatientOptions] = useState([]);
+  const [pushStatus, setPushStatus] = useState({ fcmConfigured: false });
+
+  // WebRTC state
+  const [sessions, setSessions] = useState([]);
+  const [activeSession, setActiveSession] = useState(null);
+  const [inCall, setInCall] = useState(false);
+  const [peerConnected, setPeerConnected] = useState(false);
+  const [mic, setMic] = useState(true);
+  const [cam, setCam] = useState(true);
+  const [callSummary, setCallSummary] = useState('');
+
+  const localVideoRef = useRef(null);
+  const remoteVideoRef = useRef(null);
+  const localStreamRef = useRef(null);
+  const pcRef = useRef(null);
+  const activeConvRef = useRef(null);
+  activeConvRef.current = activeConv;
+
+  const loadAll = useCallback(async () => {
+    try {
+      const branchId = localStorage.getItem('activeBranchId') || undefined;
+      const [convs, sess, push] = await Promise.all([
+        realtimeService.listConversations(branchId),
+        realtimeService.listSessions(),
+        realtimeService.getPushStatus(),
+      ]);
+      setConversations(convs || []);
+      setSessions(sess || []);
+      setPushStatus(push || { fcmConfigured: false });
+    } catch (err) {
+      message.error(apiError(err, 'Không tải được dữ liệu trực tuyến'));
+    }
+  }, [message]);
+
+  useEffect(() => {
+    loadAll();
+    const sock = connectStaffRealtimeSocket();
+    if (!sock) return undefined;
+
+    const onMsg = (payload) => {
+      const msg = payload?.message || payload;
+      if (!msg) return;
+      if (activeConvRef.current?.id === msg.conversationId) {
+        setMessages((prev) => (prev.some((x) => x.id === msg.id) ? prev : [...prev, msg]));
+      }
+      loadAll();
+    };
+    const onNotif = (n) => {
+      if (n?.type === 'TELEHEALTH_WAITING') {
+        message.info(`Bệnh nhân đang chờ khám từ xa (${n.body})`);
+        loadAll();
+      } else if (n?.type === 'CARE_CHAT') {
+        loadAll();
+      }
+    };
+    sock.on('chat:message', onMsg);
+    sock.on('notification:new', onNotif);
+    return () => {
+      sock.off('chat:message', onMsg);
+      sock.off('notification:new', onNotif);
+    };
+  }, [loadAll, message]);
+
+  const openConversation = async (conv) => {
+    setActiveConv(conv);
+    try {
+      const msgs = await realtimeService.listMessages(conv.id);
+      setMessages(msgs || []);
+      await realtimeService.markRead(conv.id);
+      connectStaffRealtimeSocket()?.emit('chat:join', { conversationId: conv.id });
+      setConversations((prev) => prev.map((c) => (c.id === conv.id ? { ...c, unreadStaff: 0 } : c)));
+    } catch (err) {
+      message.error(apiError(err, 'Không tải được tin nhắn'));
+    }
+  };
+
+  const searchPatients = async (q) => {
+    if (!q || q.length < 2) return setPatientOptions([]);
+    try {
+      const res = await patientService.getPatients(q);
+      const list = Array.isArray(res) ? res : res?.items || res?.data || [];
+      setPatientOptions(list.map((p) => ({ value: p.id, label: `${p.fullName} · ${p.phone || p.patientCode}` })));
+    } catch {
+      setPatientOptions([]);
+    }
+  };
+
+  const startConvForPatient = async (patientId) => {
+    if (!patientId) return;
+    try {
+      const branchId = localStorage.getItem('activeBranchId') || undefined;
+      const conv = await realtimeService.openConversation({ patientId, branchId });
+      await loadAll();
+      await openConversation(conv);
+    } catch (err) {
+      message.error(apiError(err, 'Không mở được hội thoại'));
+    }
+  };
+
+  const sendMessage = async () => {
+    const text = chatText.trim();
+    if (!text || !activeConv) return;
+    setSending(true);
+    try {
+      const sock = connectStaffRealtimeSocket();
+      if (sock?.connected) {
+        await new Promise((resolve, reject) => {
+          sock.emit('chat:send', { conversationId: activeConv.id, content: text }, (ack) => {
+            if (ack?.id) {
+              setMessages((prev) => (prev.some((x) => x.id === ack.id) ? prev : [...prev, ack]));
+              resolve(ack);
+            } else {
+              reject(new Error('fallback'));
+            }
+          });
+        }).catch(async () => {
+          const msg = await realtimeService.sendMessage(activeConv.id, { content: text });
+          setMessages((prev) => (prev.some((x) => x.id === msg.id) ? prev : [...prev, msg]));
+        });
+      } else {
+        const msg = await realtimeService.sendMessage(activeConv.id, { content: text });
+        setMessages((prev) => (prev.some((x) => x.id === msg.id) ? prev : [...prev, msg]));
+      }
+      setChatText('');
+    } catch (err) {
+      message.error(apiError(err, 'Không gửi được tin nhắn'));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  // --- WebRTC Doctor Call ---
+  const cleanupCallMedia = useCallback(() => {
+    pcRef.current?.close();
+    pcRef.current = null;
+    localStreamRef.current?.getTracks().forEach((t) => t.stop());
+    localStreamRef.current = null;
+    if (localVideoRef.current) localVideoRef.current.srcObject = null;
+    if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+    setPeerConnected(false);
+    setInCall(false);
+  }, []);
+
+  const joinCallRoom = async (sessionObj) => {
+    if (!sessionObj?.roomCode) return;
+    cleanupCallMedia();
+    setActiveSession(sessionObj);
+    setInCall(true);
+
+    const sock = connectStaffRealtimeSocket();
+    if (!sock) return message.error('Chưa kết nối được WebSocket');
+
+    try {
+      if (navigator.mediaDevices?.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        localStreamRef.current = stream;
+        if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+      }
+    } catch {
+      message.warning('Không truy cập được camera/micro trình duyệt — vẫn vào phòng nhận hình người bệnh');
+    }
+
+    const ensurePeer = () => {
+      if (pcRef.current) return pcRef.current;
+      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((t) => pc.addTrack(t, localStreamRef.current));
+      }
+      pc.onicecandidate = (e) => {
+        if (e.candidate) sock.emit('rtc:ice', { roomCode: sessionObj.roomCode, candidate: e.candidate });
+      };
+      pc.ontrack = (e) => {
+        if (remoteVideoRef.current && e.streams[0]) {
+          remoteVideoRef.current.srcObject = e.streams[0];
+          setPeerConnected(true);
+        }
+      };
+      pcRef.current = pc;
+      return pc;
+    };
+
+    sock.off('rtc:peer-joined');
+    sock.off('rtc:offer');
+    sock.off('rtc:answer');
+    sock.off('rtc:ice');
+    sock.off('rtc:peer-left');
+
+    sock.on('rtc:peer-joined', () => {
+      // Mới vào phòng (peersInRoom > 0) sẽ chủ động gửi offer để tránh 2 đầu gửi offer cùng lúc (WebRTC glare)
+      ensurePeer();
+    });
+    sock.on('rtc:offer', async ({ sdp }) => {
+      const pc = ensurePeer();
+      if (pc.signalingState !== 'stable') return;
+      await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      sock.emit('rtc:answer', { roomCode: sessionObj.roomCode, sdp: answer });
+    });
+    sock.on('rtc:answer', async ({ sdp }) => {
+      if (pcRef.current && pcRef.current.signalingState === 'have-local-offer') {
+        await pcRef.current.setRemoteDescription(new RTCSessionDescription(sdp));
+      }
+    });
+    sock.on('rtc:ice', async ({ candidate }) => {
+      if (pcRef.current && candidate) {
+        await pcRef.current.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
+      }
+    });
+    sock.on('rtc:peer-left', () => {
+      setPeerConnected(false);
+      if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+      pcRef.current?.close();
+      pcRef.current = null;
+    });
+
+    sock.emit('rtc:join', { roomCode: sessionObj.roomCode }, async (ack) => {
+      if (ack?.peersInRoom > 0) {
+        const pc = ensurePeer();
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        sock.emit('rtc:offer', { roomCode: sessionObj.roomCode, sdp: offer });
+      }
+    });
+  };
+
+  const endCallSession = async () => {
+    const sock = connectStaffRealtimeSocket();
+    if (activeSession?.roomCode) sock?.emit('rtc:leave', { roomCode: activeSession.roomCode });
+    if (activeSession?.id) {
+      await realtimeService.endSession(activeSession.id, { callSummary }).catch(() => {});
+    }
+    setCallSummary('');
+    cleanupCallMedia();
+    loadAll();
+  };
+
+  const createCallForActivePatient = async () => {
+    if (!activeConv?.patientId) return;
+    try {
+      const sess = await realtimeService.createSession({ patientId: activeConv.patientId });
+      await loadAll();
+      await joinCallRoom(sess);
+    } catch (err) {
+      message.error(apiError(err, 'Không tạo được phòng khám từ xa'));
+    }
+  };
+
+  useEffect(() => {
+    localStreamRef.current?.getAudioTracks().forEach((t) => { t.enabled = mic; });
+    localStreamRef.current?.getVideoTracks().forEach((t) => { t.enabled = cam; });
+  }, [mic, cam]);
+
+  useEffect(() => () => cleanupCallMedia(), [cleanupCallMedia]);
+
+  return (
+    <div className="dcp">
+      <div className="dcp-head">
+        <div>
+          <div className="dcp-head__eyebrow">D-CARE Pro · Trực tuyến</div>
+          <h1 className="dcp-head__title">Khám từ xa WebRTC &amp; Chat điều phối</h1>
+        </div>
+        <Space>
+          <Tag color={pushStatus.fcmConfigured ? 'green' : 'default'}>
+            {pushStatus.fcmConfigured ? 'FCM Push đã bật' : 'WebSocket In-App (chưa cấu hình FCM)'}
+          </Tag>
+          <Select
+            showSearch
+            style={{ width: 260 }}
+            placeholder="+ Mở chat với người bệnh..."
+            filterOption={false}
+            onSearch={searchPatients}
+            onChange={startConvForPatient}
+            options={patientOptions}
+            notFoundContent={null}
+          />
+        </Space>
+      </div>
+
+      <div className="dcp-grid" style={{ gridTemplateColumns: 'minmax(280px, 0.85fr) minmax(0, 2fr)' }}>
+        <div className="dcp-card" style={{ alignSelf: 'start' }}>
+          <Tabs
+            size="small"
+            items={[
+              {
+                key: 'chats',
+                label: `Hội thoại (${conversations.length})`,
+                children: conversations.length === 0 ? (
+                  <Empty description="Chưa có hội thoại nào" />
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {conversations.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => openConversation(c)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          border: `1px solid ${activeConv?.id === c.id ? '#057f71' : '#e2e8f0'}`,
+                          background: activeConv?.id === c.id ? '#ecfdf5' : '#fff',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <b>{c.patientName || c.title}</b>
+                          {c.unreadStaff > 0 && <Badge count={c.unreadStaff} />}
+                        </div>
+                        <div className="dcp-muted" style={{ fontSize: 12, marginTop: 2 }}>
+                          {c.lastMessagePreview || 'Chưa có tin nhắn'}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ),
+              },
+              {
+                key: 'calls',
+                label: `Phòng Video (${sessions.filter((s) => s.status !== 'ENDED').length})`,
+                children: sessions.length === 0 ? (
+                  <Empty description="Chưa có phiên WebRTC" />
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {sessions.map((s) => (
+                      <div key={s.id} style={{ padding: 10, border: '1px solid #e2e8f0', borderRadius: 10 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <b>{s.roomCode}</b>
+                          <Tag color={s.status === 'ACTIVE' ? 'green' : s.status === 'WAITING' ? 'gold' : 'default'}>{s.status}</Tag>
+                        </div>
+                        <div className="dcp-muted" style={{ fontSize: 11.5, margin: '4px 0 8px' }}>
+                          {ddmm(s.createdAt)} {hhmm(s.createdAt)}
+                          {s.durationSeconds != null ? ` · ${s.durationSeconds}s` : ''}
+                        </div>
+                        {s.status !== 'ENDED' && (
+                          <Button size="small" type="primary" icon={<VideoCameraOutlined />} onClick={() => joinCallRoom(s)}>
+                            Vào phòng gọi WebRTC
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </div>
+
+        <div className="dcp-stack">
+          {inCall && activeSession && (
+            <div className="dcp-card" style={{ background: '#0b192c', color: '#fff', borderColor: '#1e3a5f' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <div>
+                  <Tag color={peerConnected ? 'green' : 'gold'}>
+                    {peerConnected ? '● Đang kết nối P2P với người bệnh' : '○ Đang chờ người bệnh tham gia'}
+                  </Tag>
+                  <b style={{ marginLeft: 8 }}>Phòng {activeSession.roomCode}</b>
+                </div>
+                <Space>
+                  <Button
+                    size="small"
+                    icon={mic ? <AudioOutlined /> : <AudioMutedOutlined />}
+                    onClick={() => setMic((m) => !m)}
+                  >
+                    {mic ? 'Mic bật' : 'Mic tắt'}
+                  </Button>
+                  <Button size="small" icon={<VideoCameraOutlined />} onClick={() => setCam((c) => !c)}>
+                    {cam ? 'Cam bật' : 'Cam tắt'}
+                  </Button>
+                  <Button size="small" danger type="primary" icon={<PhoneOutlined />} onClick={endCallSession}>
+                    Kết thúc
+                  </Button>
+                </Space>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+                <video
+                  ref={remoteVideoRef}
+                  autoPlay
+                  playsInline
+                  style={{ width: '100%', height: 280, borderRadius: 12, background: '#07111d', objectFit: 'cover' }}
+                />
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  style={{ width: '100%', height: 280, borderRadius: 12, background: '#112238', objectFit: 'cover' }}
+                />
+              </div>
+              <Input
+                style={{ marginTop: 10 }}
+                placeholder="Tóm tắt buổi tư vấn từ xa (tùy chọn)..."
+                value={callSummary}
+                onChange={(e) => setCallSummary(e.target.value)}
+              />
+            </div>
+          )}
+
+          <div className="dcp-card">
+            {!activeConv ? (
+              <Empty description="Chọn một hội thoại bên trái hoặc tìm người bệnh để bắt đầu chat / gọi WebRTC" />
+            ) : (
+              <>
+                <div className="dcp-card__head">
+                  <div>
+                    <div className="dcp-card__title">{activeConv.patientName || activeConv.title}</div>
+                    <div className="dcp-muted" style={{ fontSize: 12 }}>{activeConv.patientPhone || 'Hồ sơ D-CARE'}</div>
+                  </div>
+                  <Button type="primary" icon={<VideoCameraOutlined />} onClick={createCallForActivePatient}>
+                    Mở phòng gọi WebRTC
+                  </Button>
+                </div>
+
+                <div
+                  style={{
+                    height: 320,
+                    overflowY: 'auto',
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: 12,
+                    padding: 12,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    marginBottom: 10,
+                  }}
+                >
+                  {messages.length === 0 ? (
+                    <Empty description="Chưa có tin nhắn nào trong hội thoại này" />
+                  ) : (
+                    messages.map((m) => {
+                      const isStaff = m.senderRole === 'STAFF';
+                      return (
+                        <div
+                          key={m.id}
+                          style={{
+                            alignSelf: isStaff ? 'flex-end' : 'flex-start',
+                            maxWidth: '75%',
+                            background: isStaff ? '#057f71' : '#fff',
+                            color: isStaff ? '#fff' : '#0f172a',
+                            border: isStaff ? 'none' : '1px solid #e2e8f0',
+                            borderRadius: 12,
+                            padding: '8px 12px',
+                          }}
+                        >
+                          <div style={{ fontSize: 11, opacity: 0.78, marginBottom: 2 }}>
+                            {m.senderName} · {m.createdAt ? hhmm(new Date(m.createdAt)) : ''}
+                          </div>
+                          <div>{m.content}</div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                <Space.Compact style={{ width: '100%' }}>
+                  <Input
+                    value={chatText}
+                    onChange={(e) => setChatText(e.target.value)}
+                    onPressEnter={sendMessage}
+                    placeholder="Nhập tin nhắn trả lời người bệnh..."
+                  />
+                  <Button type="primary" icon={<SendOutlined />} loading={sending} onClick={sendMessage}>
+                    Gửi
+                  </Button>
+                </Space.Compact>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

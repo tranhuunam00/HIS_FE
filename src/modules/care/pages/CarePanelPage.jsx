@@ -178,7 +178,7 @@ export default function CarePanelPage() {
                 {slaText(a.slaRemainingMinutes)}
               </span>
               <div className="dcp-alert__actions">
-                <Button type="primary" href={a.patient?.phone ? `tel:${a.patient.phone}` : undefined} onClick={() => setCalling(a)}>
+                <Button type="primary" onClick={() => setCalling(a)}>
                   Gọi điện
                 </Button>
                 <Button onClick={() => navigate(`${CARE_ROUTES.CHART}/${a.patientId}`)}>Đặt Telehealth</Button>
@@ -286,7 +286,7 @@ export default function CarePanelPage() {
         {calling && (
           <>
             <p style={{ marginBottom: 8 }}>
-              SĐT: <b>{calling.patient?.phone || '—'}</b> · cảnh báo lúc {hhmm(calling.createdAt)}
+              SĐT: {calling.patient?.phone ? <a href={`tel:${calling.patient.phone}`}><b>{calling.patient.phone}</b></a> : <b>—</b>} · cảnh báo lúc {hhmm(calling.createdAt)}
             </p>
             <Input.TextArea rows={3} placeholder="Ghi chú cuộc gọi (vd: đã hướng dẫn nghỉ ngơi, hẹn telehealth)" value={note} onChange={(e) => setNote(e.target.value)} />
           </>
