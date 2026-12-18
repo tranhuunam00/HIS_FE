@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Layout, Menu, Dropdown, Avatar, Space, Button, Select, ConfigProvider, Modal, Form, Input, Divider, Typography, Result, message, App as AntdApp } from 'antd';
+import { Layout, Menu, Dropdown, Avatar, Badge, Card, Space, Button, Select, ConfigProvider, Modal, Form, Input, Divider, Typography, Result, message, App as AntdApp } from 'antd';
 import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -29,6 +29,8 @@ import {
   LineChartOutlined,
   SolutionOutlined,
   VideoCameraOutlined,
+  PhoneOutlined,
+  CloseOutlined,
   FundOutlined,
   BankOutlined,
 } from '@ant-design/icons';
@@ -55,6 +57,9 @@ import { staffService } from './services/staffService';
 import { orgService, BRANCHES_UPDATED_EVENT } from './services/orgService';
 import { authAdminService } from './services/authAdminService';
 import { patientService } from './services/patientService';
+import { realtimeService } from './services/expansionService';
+import { connectStaffRealtimeSocket } from './services/realtimeSocket';
+import { startIncomingRingtone, stopIncomingRingtone, unlockCallAudio } from './utils/callTone';
 import './App.css';
 import { websiteRoutes } from './modules/website/routes';
 import CarePanelPage from './modules/care/pages/CarePanelPage';
@@ -104,6 +109,8 @@ function AdminLayout() {
   const [profileSubmitting, setProfileSubmitting] = useState(false);
   const [patientOptions, setPatientOptions] = useState([]);
   const [patientSearching, setPatientSearching] = useState(false);
+  const [incomingCall, setIncomingCall] = useState(null);
+  const [waitingCalls, setWaitingCalls] = useState(0);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -180,6 +187,64 @@ function AdminLayout() {
     };
   }, [navigate]);
 
+  // Lắng nghe cuộc gọi WebRTC & tin nhắn đến trên MỌI trang Portal (kể cả khi đang ở /admin/org)
+  useEffect(() => {
+    if (!currentUser?.id) return undefined;
+    const unlock = () => unlockCallAudio();
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+
+    realtimeService
+      .listSessions()
+      .then((list) => {
+        const active = (list || []).filter((s) => s.status === 'WAITING' || s.status === 'ACTIVE');
+        setWaitingCalls(active.length);
+      })
+      .catch(() => {});
+
+    const sock = connectStaffRealtimeSocket();
+    if (!sock) return () => window.removeEventListener('pointerdown', unlock);
+
+    const onNotif = (n) => {
+      if (n?.type === 'TELEHEALTH_WAITING') {
+        setWaitingCalls((c) => Math.max(1, c + 1));
+        setIncomingCall({
+          roomCode: n.roomCode,
+          patientName: n.patientName || n.title || 'Người bệnh',
+          patientPhone: n.patientPhone,
+          body: n.body,
+        });
+        startIncomingRingtone();
+      } else if (n?.type === 'CARE_CHAT') {
+        message.info(`Tin nhắn mới: ${n.title || 'Người bệnh'} — ${n.body || ''}`);
+      }
+    };
+    const onAnsweredOrEnded = (payload) => {
+      setIncomingCall((cur) => {
+        if (!cur || !payload?.roomCode || cur.roomCode === payload.roomCode) {
+          stopIncomingRingtone();
+          return null;
+        }
+        return cur;
+      });
+      realtimeService
+        .listSessions()
+        .then((list) => setWaitingCalls((list || []).filter((s) => s.status === 'WAITING' || s.status === 'ACTIVE').length))
+        .catch(() => {});
+    };
+
+    sock.on('notification:new', onNotif);
+    sock.on('telehealth:answered', onAnsweredOrEnded);
+    sock.on('telehealth:ended', onAnsweredOrEnded);
+
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      sock.off('notification:new', onNotif);
+      sock.off('telehealth:answered', onAnsweredOrEnded);
+      sock.off('telehealth:ended', onAnsweredOrEnded);
+      stopIncomingRingtone();
+    };
+  }, [currentUser?.id]);
+
   const handleBranchChange = (value) => {
     localStorage.setItem('activeBranchId', value);
     setActiveBranchId(value);
@@ -243,7 +308,7 @@ function AdminLayout() {
         // Bác sĩ/điều dưỡng xem lịch hẹn (chỉ đọc); lễ tân có canManageAppointment để đặt/sửa
         { key: '/admin/appointments', icon: <CalendarOutlined />, label: menuLink('/admin/appointments', 'Lịch hẹn'), permissionField: 'canManageAppointment', roles: CARE_ROLES },
         { key: CARE_ROUTES.PREVENTION, icon: <SafetyOutlined />, label: menuLink(CARE_ROUTES.PREVENTION, 'Tiêm chủng & tầm soát'), roles: CARE_ROLES },
-        { key: CARE_ROUTES.TELEHEALTH, icon: <VideoCameraOutlined />, label: menuLink(CARE_ROUTES.TELEHEALTH, 'Khám từ xa & Chat'), roles: CARE_ROLES },
+        { key: CARE_ROUTES.TELEHEALTH, icon: <VideoCameraOutlined />, label: <Link to={CARE_ROUTES.TELEHEALTH}>Khám từ xa & Chat {waitingCalls > 0 && <Badge count={waitingCalls} size="small" style={{ marginLeft: 4 }} />}</Link>, roles: CARE_ROLES },
         { key: CARE_ROUTES.REPORTS, icon: <LineChartOutlined />, label: menuLink(CARE_ROUTES.REPORTS, 'Báo cáo hệ thống'), roles: CARE_ROLES },
         { key: CARE_ROUTES.PROFILE, icon: <UserOutlined />, label: menuLink(CARE_ROUTES.PROFILE, 'Hồ sơ cá nhân') },
       ],
@@ -588,6 +653,68 @@ function AdminLayout() {
             </Form.Item>
           </Form>
       </Modal>
+
+      {incomingCall && (
+        <Card
+          size="small"
+          style={{
+            position: 'fixed',
+            right: 20,
+            top: 72,
+            width: 340,
+            zIndex: 1200,
+            borderRadius: 14,
+            border: '2px solid #057f71',
+            boxShadow: '0 14px 36px rgba(12, 48, 96, 0.28)',
+            background: '#0c3060',
+            color: '#fff',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+            <div>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#43d5a1', letterSpacing: 0.4 }}>
+                ● CUỘC GỌI KHÁM TỪ XA ĐẾN
+              </div>
+              <div style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>{incomingCall.patientName}</div>
+              <div style={{ fontSize: 12, color: '#c4d3e6' }}>
+                {incomingCall.patientPhone ? `${incomingCall.patientPhone} · ` : ''}Phòng {incomingCall.roomCode}
+              </div>
+            </div>
+            <Button
+              type="text"
+              size="small"
+              icon={<CloseOutlined style={{ color: '#c4d3e6' }} />}
+              onClick={() => {
+                stopIncomingRingtone();
+                setIncomingCall(null);
+              }}
+            />
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+            <Button
+              type="primary"
+              icon={<PhoneOutlined />}
+              style={{ flex: 1, background: '#057f71', borderColor: '#057f71', fontWeight: 700 }}
+              onClick={() => {
+                const room = incomingCall.roomCode;
+                stopIncomingRingtone();
+                setIncomingCall(null);
+                navigate(`${CARE_ROUTES.TELEHEALTH}?room=${encodeURIComponent(room)}`);
+              }}
+            >
+              Nghe máy ngay
+            </Button>
+            <Button
+              onClick={() => {
+                stopIncomingRingtone();
+                setIncomingCall(null);
+              }}
+            >
+              Tắt chuông
+            </Button>
+          </div>
+        </Card>
+      )}
     </Layout>
   );
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { App, Badge, Button, Empty, Input, Select, Space, Tag, Tabs } from 'antd';
 import { AudioMutedOutlined, AudioOutlined, PhoneOutlined, SendOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import { realtimeService } from '../../../services/expansionService';
@@ -12,6 +13,9 @@ import '../care.css';
  */
 export default function TelehealthChatPage() {
   const { message } = App.useApp();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(() => (searchParams.get('room') ? 'calls' : 'chats'));
+  const autoJoinedRoomRef = useRef(null);
   const [conversations, setConversations] = useState([]);
   const [activeConv, setActiveConv] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -161,7 +165,7 @@ export default function TelehealthChatPage() {
     setInCall(false);
   }, []);
 
-  const joinCallRoom = async (sessionObj) => {
+  const joinCallRoom = useCallback(async (sessionObj) => {
     if (!sessionObj?.roomCode) return;
     cleanupCallMedia();
     setActiveSession(sessionObj);
@@ -172,9 +176,22 @@ export default function TelehealthChatPage() {
 
     try {
       if (navigator.mediaDevices?.getUserMedia) {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        localStreamRef.current = stream;
-        if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        } catch {
+          // Fallback chỉ bật micro nếu máy tính phòng khám chưa gắn webcam
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+        }
+        if (stream) {
+          localStreamRef.current = stream;
+          if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+          if (!stream.getVideoTracks().length) {
+            message.info('Máy tính không có webcam — đã bật micro gọi thoại 2 chiều');
+          }
+        } else {
+          message.warning('Không truy cập được camera/micro trình duyệt — vẫn vào phòng nhận hình người bệnh');
+        }
       }
     } catch {
       message.warning('Không truy cập được camera/micro trình duyệt — vẫn vào phòng nhận hình người bệnh');
@@ -192,6 +209,7 @@ export default function TelehealthChatPage() {
       pc.ontrack = (e) => {
         if (remoteVideoRef.current && e.streams[0]) {
           remoteVideoRef.current.srcObject = e.streams[0];
+          remoteVideoRef.current.play?.().catch(() => {});
           setPeerConnected(true);
         }
       };
@@ -234,15 +252,32 @@ export default function TelehealthChatPage() {
       pcRef.current = null;
     });
 
-    sock.emit('rtc:join', { roomCode: sessionObj.roomCode }, async (ack) => {
-      if (ack?.peersInRoom > 0) {
-        const pc = ensurePeer();
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        sock.emit('rtc:offer', { roomCode: sessionObj.roomCode, sdp: offer });
-      }
-    });
-  };
+    const emitJoin = () => {
+      sock.emit('rtc:join', { roomCode: sessionObj.roomCode }, async (ack) => {
+        if (ack?.peersInRoom > 0) {
+          const pc = ensurePeer();
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          sock.emit('rtc:offer', { roomCode: sessionObj.roomCode, sdp: offer });
+        }
+      });
+    };
+    if (sock.connected) emitJoin();
+    else sock.once('connect', emitJoin);
+  }, [cleanupCallMedia, message]);
+
+  // Tự động nhận máy ngay nếu mở từ thông báo cuộc gọi đến (?room=DCARE-XXXX)
+  useEffect(() => {
+    const room = searchParams.get('room');
+    if (!room || autoJoinedRoomRef.current === room || !sessions.length) return;
+    const target = sessions.find((s) => s.roomCode === room && s.status !== 'ENDED');
+    if (target) {
+      autoJoinedRoomRef.current = room;
+      setActiveTab('calls');
+      joinCallRoom(target);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, sessions, joinCallRoom, setSearchParams]);
 
   const endCallSession = async () => {
     const sock = connectStaffRealtimeSocket();
@@ -301,6 +336,8 @@ export default function TelehealthChatPage() {
         <div className="dcp-card" style={{ alignSelf: 'start' }}>
           <Tabs
             size="small"
+            activeKey={activeTab}
+            onChange={setActiveTab}
             items={[
               {
                 key: 'chats',
