@@ -13,6 +13,7 @@ export const realtimeService = {
   markRead: (id) => api.post(`/realtime/conversations/${id}/read`).then((r) => r.data),
   listSessions: () => api.get('/realtime/telehealth/sessions').then((r) => r.data),
   createSession: (body) => api.post('/realtime/telehealth/sessions', body).then((r) => r.data),
+  getTranscript: (id) => api.get(`/realtime/telehealth/sessions/${id}/transcript`).then((r) => r.data),
   endSession: (id, body) => api.patch(`/realtime/telehealth/sessions/${id}/end`, body).then((r) => r.data),
   getPushStatus: () => api.get('/realtime/push-status').then((r) => r.data),
   getIceServers: () => api.get('/realtime/ice-servers').then((r) => r.data),

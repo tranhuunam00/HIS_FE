@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { App, Badge, Button, Empty, Input, Segmented, Select, Space, Tag, Tabs } from 'antd';
-import { AudioMutedOutlined, AudioOutlined, PhoneOutlined, SendOutlined, VideoCameraOutlined } from '@ant-design/icons';
+import { App, Badge, Button, Empty, Input, Modal, Segmented, Select, Space, Tag, Tabs } from 'antd';
+import { AudioMutedOutlined, AudioOutlined, HistoryOutlined, PhoneOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import { realtimeService } from '../../../services/expansionService';
 import { patientService } from '../../../services/patientService';
 import { authAdminService } from '../../../services/authAdminService';
+import { careService } from '../../../services/careService';
+import { ChatComposer, ChatThread } from '../components/CallChat';
 import { connectStaffRealtimeSocket, createPeerConnection, ICE_SERVERS } from '../../../services/realtimeSocket';
 
 let iceCache = null;
@@ -33,11 +35,14 @@ export default function TelehealthChatPage() {
   const autoJoinedRoomRef = useRef(null);
   const [conversations, setConversations] = useState([]);
   const [myStaffId, setMyStaffId] = useState(null);
+  const myStaffIdRef = useRef(null);
+  useEffect(() => {
+    myStaffIdRef.current = myStaffId;
+  }, [myStaffId]);
   const [convFilter, setConvFilter] = useState('mine');
   const [activeConv, setActiveConv] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [chatText, setChatText] = useState('');
-  const [sending, setSending] = useState(false);
+  const [transcript, setTranscript] = useState(null);
   const [patientOptions, setPatientOptions] = useState([]);
   const [pushStatus, setPushStatus] = useState({ fcmConfigured: false });
 
@@ -170,35 +175,35 @@ export default function TelehealthChatPage() {
     }
   };
 
-  const sendMessage = async () => {
-    const text = chatText.trim();
-    if (!text || !activeConv) return;
-    setSending(true);
-    try {
-      const sock = connectStaffRealtimeSocket();
-      if (sock?.connected) {
-        await new Promise((resolve, reject) => {
-          sock.emit('chat:send', { conversationId: activeConv.id, content: text }, (ack) => {
-            if (ack?.id) {
-              setMessages((prev) => (prev.some((x) => x.id === ack.id) ? prev : [...prev, ack]));
-              resolve(ack);
-            } else {
-              reject(new Error('fallback'));
-            }
-          });
-        }).catch(async () => {
-          const msg = await realtimeService.sendMessage(activeConv.id, { content: text });
-          setMessages((prev) => (prev.some((x) => x.id === msg.id) ? prev : [...prev, msg]));
+  /** Gửi tin (chữ hoặc tệp) vào hội thoại đang mở: ưu tiên WebSocket, lỗi thì gọi REST */
+  const sendChat = async (payload) => {
+    if (!activeConv) return;
+    const convId = activeConv.id;
+    const push = (msg) => setMessages((prev) => (prev.some((x) => x.id === msg.id) ? prev : [...prev, msg]));
+    const sock = connectStaffRealtimeSocket();
+    if (sock?.connected) {
+      try {
+        const ack = await new Promise((resolve, reject) => {
+          sock.emit('chat:send', { conversationId: convId, ...payload }, (res) => (res?.id ? resolve(res) : reject(new Error('fallback'))));
         });
-      } else {
-        const msg = await realtimeService.sendMessage(activeConv.id, { content: text });
-        setMessages((prev) => (prev.some((x) => x.id === msg.id) ? prev : [...prev, msg]));
+        push(ack);
+        return;
+      } catch {
+        /* chuyển sang REST */
       }
-      setChatText('');
+    }
+    push(await realtimeService.sendMessage(convId, payload));
+  };
+  const chatError = (err) => message.error(apiError(err, err?.message || 'Không gửi được tin nhắn'));
+
+  const openTranscript = async (s) => {
+    setTranscript({ session: s, loading: true, messages: [] });
+    try {
+      const res = await realtimeService.getTranscript(s.id);
+      setTranscript({ session: { ...s, ...res.session }, loading: false, messages: res.messages || [] });
     } catch (err) {
-      message.error(apiError(err, 'Không gửi được tin nhắn'));
-    } finally {
-      setSending(false);
+      setTranscript(null);
+      message.error(apiError(err, 'Không tải được lịch sử cuộc gọi'));
     }
   };
 
@@ -221,7 +226,9 @@ export default function TelehealthChatPage() {
     setInCall(true);
     const iceServers = await loadIceServers();
     // Mở luôn khung chat với người bệnh này để vừa gọi vừa nhắn trên nền tảng
-    if (sessionObj.patientId && activeConvRef.current?.patientId !== sessionObj.patientId) {
+    // Hội thoại riêng bác sĩ ↔ người bệnh: app người bệnh cũng mở đúng hội thoại này để chat/gửi tệp trong cuộc gọi
+    const cur = activeConvRef.current;
+    if (sessionObj.patientId && !(cur?.patientId === sessionObj.patientId && (cur.assignedStaffId || null) === (myStaffIdRef.current || null))) {
       const branchId = localStorage.getItem('activeBranchId') || undefined;
       realtimeService
         .openConversation({ patientId: sessionObj.patientId, branchId })
@@ -549,12 +556,21 @@ export default function TelehealthChatPage() {
                         <div className="dcp-muted" style={{ fontSize: 11.5, margin: '4px 0 8px' }}>
                           {ddmm(s.createdAt)} {hhmm(s.createdAt)}
                           {s.durationSeconds != null ? ` · ${s.durationSeconds}s` : ''}
+                          {s.messageCount > 0 ? ` · 💬 ${s.messageCount}` : ''}
+                          {s.fileCount > 0 ? ` · 📎 ${s.fileCount}` : ''}
                         </div>
-                        {s.status !== 'ENDED' && (
-                          <Button size="small" type="primary" icon={<VideoCameraOutlined />} onClick={() => joinCallRoom(s)}>
-                            Vào phòng gọi WebRTC
-                          </Button>
-                        )}
+                        <Space size={6} wrap>
+                          {s.status !== 'ENDED' && (
+                            <Button size="small" type="primary" icon={<VideoCameraOutlined />} onClick={() => joinCallRoom(s)}>
+                              Vào phòng gọi WebRTC
+                            </Button>
+                          )}
+                          {s.status === 'ENDED' && (
+                            <Button size="small" icon={<HistoryOutlined />} onClick={() => openTranscript(s)}>
+                              Xem lịch sử
+                            </Button>
+                          )}
+                        </Space>
                       </div>
                     ))}
                   </div>
@@ -590,20 +606,36 @@ export default function TelehealthChatPage() {
                   </Button>
                 </Space>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
-                <video
-                  ref={remoteVideoRef}
-                  autoPlay
-                  playsInline
-                  style={{ width: '100%', height: 280, borderRadius: 12, background: '#07111d', objectFit: 'cover' }}
-                />
-                <video
-                  ref={localVideoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  style={{ width: '100%', height: 280, borderRadius: 12, background: '#112238', objectFit: 'cover' }}
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.7fr) minmax(260px, 1fr)', gap: 12 }}>
+                <div style={{ position: 'relative' }}>
+                  <video
+                    ref={remoteVideoRef}
+                    autoPlay
+                    playsInline
+                    style={{ width: '100%', height: 400, borderRadius: 12, background: '#07111d', objectFit: 'cover', display: 'block' }}
+                  />
+                  <video
+                    ref={localVideoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    style={{ position: 'absolute', right: 10, bottom: 10, width: 150, height: 110, borderRadius: 10, background: '#112238', objectFit: 'cover', border: '2px solid #1e3a5f' }}
+                  />
+                </div>
+                {/* Chat & gửi tệp ngay trong cuộc gọi (lưu vào lịch sử của cuộc gọi này) */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+                  <div style={{ fontSize: 12.5, color: '#94a3b8' }}>
+                    Tin nhắn trong cuộc gọi{activeConv ? ` · ${activeConv.patientName || activeConv.title}` : ''}
+                  </div>
+                  <ChatThread compact height={318} messages={activeConv ? messages : []} emptyText={activeConv ? 'Nhắn tin hoặc gửi ảnh, tệp kết quả cho người bệnh' : 'Đang mở hội thoại...'} />
+                  <ChatComposer
+                    disabled={!activeConv}
+                    onSend={sendChat}
+                    uploadFile={careService.uploadFile}
+                    onError={chatError}
+                    placeholder="Nhắn cho người bệnh..."
+                  />
+                </div>
               </div>
               <Input
                 style={{ marginTop: 10 }}
@@ -614,6 +646,7 @@ export default function TelehealthChatPage() {
             </div>
           )}
 
+          {!(inCall && activeSession && activeConv?.patientId === activeSession.patientId) && (
           <div className="dcp-card">
             {!activeConv ? (
               <Empty description="Chọn một hội thoại bên trái hoặc tìm người bệnh để bắt đầu chat / gọi WebRTC" />
@@ -632,64 +665,44 @@ export default function TelehealthChatPage() {
                   </Button>
                 </div>
 
-                <div
-                  style={{
-                    height: 320,
-                    overflowY: 'auto',
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: 12,
-                    padding: 12,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 8,
-                    marginBottom: 10,
-                  }}
-                >
-                  {messages.length === 0 ? (
-                    <Empty description="Chưa có tin nhắn nào trong hội thoại này" />
-                  ) : (
-                    messages.map((m) => {
-                      const isStaff = m.senderRole === 'STAFF';
-                      return (
-                        <div
-                          key={m.id}
-                          style={{
-                            alignSelf: isStaff ? 'flex-end' : 'flex-start',
-                            maxWidth: '75%',
-                            background: isStaff ? '#057f71' : '#fff',
-                            color: isStaff ? '#fff' : '#0f172a',
-                            border: isStaff ? 'none' : '1px solid #e2e8f0',
-                            borderRadius: 12,
-                            padding: '8px 12px',
-                          }}
-                        >
-                          <div style={{ fontSize: 11, opacity: 0.78, marginBottom: 2 }}>
-                            {m.senderName} · {m.createdAt ? hhmm(new Date(m.createdAt)) : ''}
-                          </div>
-                          <div>{m.content}</div>
-                        </div>
-                      );
-                    })
-                  )}
+                <div style={{ marginBottom: 10 }}>
+                  <ChatThread messages={messages} />
                 </div>
-
-                <Space.Compact style={{ width: '100%' }}>
-                  <Input
-                    value={chatText}
-                    onChange={(e) => setChatText(e.target.value)}
-                    onPressEnter={sendMessage}
-                    placeholder="Nhập tin nhắn trả lời người bệnh..."
-                  />
-                  <Button type="primary" icon={<SendOutlined />} loading={sending} onClick={sendMessage}>
-                    Gửi
-                  </Button>
-                </Space.Compact>
+                <ChatComposer onSend={sendChat} uploadFile={careService.uploadFile} onError={chatError} placeholder="Nhập tin nhắn trả lời người bệnh..." />
               </>
             )}
           </div>
+          )}
         </div>
       </div>
+
+      <Modal
+        open={!!transcript}
+        onCancel={() => setTranscript(null)}
+        footer={null}
+        width={640}
+        title={transcript ? `Lịch sử cuộc gọi · ${transcript.session.patientName || 'Người bệnh'} · ${transcript.session.roomCode}` : ''}
+      >
+        {transcript && (
+          <>
+            <div className="dcp-muted" style={{ fontSize: 12.5, marginBottom: 8 }}>
+              {ddmm(transcript.session.createdAt)} {hhmm(transcript.session.createdAt)}
+              {transcript.session.durationSeconds != null ? ` · ${Math.floor(transcript.session.durationSeconds / 60)} phút ${transcript.session.durationSeconds % 60} giây` : ''}
+              {transcript.session.doctorName ? ` · ${transcript.session.doctorName}` : ''}
+            </div>
+            {transcript.session.callSummary && (
+              <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 10, padding: '8px 12px', marginBottom: 10 }}>
+                <b>Tóm tắt:</b> {transcript.session.callSummary}
+              </div>
+            )}
+            {transcript.loading ? (
+              <div className="dcp-muted">Đang tải...</div>
+            ) : (
+              <ChatThread messages={transcript.messages} height={380} emptyText="Không có tin nhắn hay tệp nào trong cuộc gọi này" />
+            )}
+          </>
+        )}
+      </Modal>
     </div>
   );
 }
