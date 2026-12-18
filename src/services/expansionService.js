@@ -15,6 +15,7 @@ export const realtimeService = {
   createSession: (body) => api.post('/realtime/telehealth/sessions', body).then((r) => r.data),
   endSession: (id, body) => api.patch(`/realtime/telehealth/sessions/${id}/end`, body).then((r) => r.data),
   getPushStatus: () => api.get('/realtime/push-status').then((r) => r.data),
+  getRatingSummary: (doctorId) => api.get('/realtime/ratings/summary', { params: { doctorId } }).then((r) => r.data),
 };
 
 export const pharmacyService = {

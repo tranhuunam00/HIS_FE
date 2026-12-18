@@ -24,6 +24,8 @@ import {
   FileSearchOutlined,
   LinkOutlined,
   SafetyOutlined,
+  SafetyCertificateOutlined,
+  SearchOutlined,
   LineChartOutlined,
   SolutionOutlined,
   VideoCameraOutlined,
@@ -52,6 +54,7 @@ import { PATIENT_ROLE } from './constants/app';
 import { staffService } from './services/staffService';
 import { orgService, BRANCHES_UPDATED_EVENT } from './services/orgService';
 import { authAdminService } from './services/authAdminService';
+import { patientService } from './services/patientService';
 import './App.css';
 import { websiteRoutes } from './modules/website/routes';
 import CarePanelPage from './modules/care/pages/CarePanelPage';
@@ -99,6 +102,8 @@ function AdminLayout() {
   const [profileModalVisible, setProfileModalVisible] = useState(false);
   const [profileForm] = Form.useForm();
   const [profileSubmitting, setProfileSubmitting] = useState(false);
+  const [patientOptions, setPatientOptions] = useState([]);
+  const [patientSearching, setPatientSearching] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -166,8 +171,13 @@ function AdminLayout() {
       }
     };
     fetchBranchesAndUser();
+    const reloadUserOnly = () => authAdminService.getCurrentUser().then((u) => setCurrentUser(u)).catch(() => {});
     window.addEventListener(BRANCHES_UPDATED_EVENT, fetchBranchesAndUser);
-    return () => window.removeEventListener(BRANCHES_UPDATED_EVENT, fetchBranchesAndUser);
+    window.addEventListener('twoFactorUpdated', reloadUserOnly);
+    return () => {
+      window.removeEventListener(BRANCHES_UPDATED_EVENT, fetchBranchesAndUser);
+      window.removeEventListener('twoFactorUpdated', reloadUserOnly);
+    };
   }, [navigate]);
 
   const handleBranchChange = (value) => {
@@ -350,7 +360,7 @@ function AdminLayout() {
             {branches.length > 0 && (
               <Select
                 variant="filled"
-                style={{ width: 240 }}
+                style={{ width: 220 }}
                 placeholder="Chọn chi nhánh làm việc"
                 value={activeBranchId || undefined}
                 onChange={handleBranchChange}
@@ -358,8 +368,58 @@ function AdminLayout() {
                 prefix={<ApartmentOutlined style={{ color: '#52c41a' }} />}
               />
             )}
+            {hasRole(CARE_ROLES) && (
+              <Select
+                showSearch
+                allowClear
+                filterOption={false}
+                variant="filled"
+                style={{ width: 260 }}
+                placeholder="Tìm người bệnh theo tên, mã MPI, SĐT..."
+                suffixIcon={<SearchOutlined />}
+                loading={patientSearching}
+                options={patientOptions}
+                onSearch={async (q) => {
+                  const term = (q || '').trim();
+                  if (term.length < 2) return setPatientOptions([]);
+                  setPatientSearching(true);
+                  try {
+                    const list = await patientService.getPatients(term);
+                    setPatientOptions(
+                      (list || []).slice(0, 12).map((p) => ({
+                        value: p.id,
+                        label: `${p.fullName} · ${p.patientCode || p.phone || ''}`,
+                      })),
+                    );
+                  } catch {
+                    setPatientOptions([]);
+                  } finally {
+                    setPatientSearching(false);
+                  }
+                }}
+                onSelect={(pid) => {
+                  if (pid) navigate(`${CARE_ROUTES.CHART}/${pid}`);
+                }}
+              />
+            )}
           </Space>
-          <Dropdown menu={{ items: userMenuItems, onClick: handleMenuClick }} placement="bottomRight" trigger={['click']}>
+          <Space size={10}>
+            <Button
+              size="small"
+              type="text"
+              onClick={() => navigate(CARE_ROUTES.PROFILE)}
+              style={{
+                borderRadius: 999,
+                padding: '2px 10px',
+                fontWeight: 600,
+                background: currentUser?.twoFactorEnabled ? '#d8f5ea' : '#fff1dc',
+                color: currentUser?.twoFactorEnabled ? '#08715f' : '#925004',
+              }}
+              icon={<SafetyCertificateOutlined />}
+            >
+              {currentUser?.twoFactorEnabled ? '2FA đã xác thực' : 'Chưa bật 2FA'}
+            </Button>
+            <Dropdown menu={{ items: userMenuItems, onClick: handleMenuClick }} placement="bottomRight" trigger={['click']}>
             <button type="button" className="app-header__user">
               <Avatar size={26} style={{ backgroundColor: '#f0f9eb', color: '#237804', fontWeight: 600 }}>
                 {(displayName || '?').charAt(0).toUpperCase()}
@@ -373,6 +433,7 @@ function AdminLayout() {
               <DownOutlined style={{ fontSize: 10, color: '#8c8c8c' }} />
             </button>
           </Dropdown>
+          </Space>
         </Header>
         <Content className="app-content">
           {currentUser && (

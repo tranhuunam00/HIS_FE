@@ -4,6 +4,7 @@ import { CopyOutlined, DownloadOutlined, FileTextOutlined, PlusOutlined, UploadO
 import dayjs from 'dayjs';
 import { corporateService } from '../../../services/expansionService';
 import { orgService } from '../../../services/orgService';
+import { parseCsvLineSafe, parseSpreadsheetFile } from '../../../utils/spreadsheet';
 import { apiError, ddmmyyyy } from '../../care/careUtils';
 import '../../care/care.css';
 
@@ -127,7 +128,7 @@ export default function CorporateKskPage() {
     const rows = lines
       .filter((line, idx) => !(idx === 0 && /ho.?ten|full.?name|ma.?nv/i.test(line)))
       .map((line) => {
-        const cols = line.split(/[,;\t]/).map((c) => c.trim());
+        const cols = parseCsvLineSafe(line);
         return {
           employeeCode: cols[0] || undefined,
           fullName: cols[1] || cols[0] || 'Chưa rõ tên',
@@ -150,13 +151,18 @@ export default function CorporateKskPage() {
     }
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setCsvText(String(reader.result || ''));
-    reader.readAsText(file, 'utf-8');
-    e.target.value = '';
+    try {
+      const parsed = await parseSpreadsheetFile(file);
+      setCsvText(parsed);
+      message.success(`Đã đọc tệp ${file.name}`);
+    } catch (err) {
+      message.error(err?.message || 'Không đọc được tệp bảng tính');
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const saveExamineeResult = async () => {
@@ -246,7 +252,7 @@ export default function CorporateKskPage() {
                     {detail && (
                       <Col xs={24} md={14}>
                         <Space wrap>
-                          <Button icon={<UploadOutlined />} onClick={() => setImportModal(true)}>Import danh sách nhân viên (CSV)</Button>
+                          <Button icon={<UploadOutlined />} onClick={() => setImportModal(true)}>Import nhân viên (Excel / CSV)</Button>
                           <Button icon={<DownloadOutlined />} onClick={exportCsvReport} disabled={!detail.examinees?.length}>Xuất báo cáo CSV</Button>
                           {detail.contract?.corporate?.accessToken && (
                             <Button icon={<CopyOutlined />} onClick={() => copyHrLink(detail.contract.corporate.accessToken)}>
@@ -383,10 +389,10 @@ export default function CorporateKskPage() {
         </Form>
       </Modal>
 
-      <Modal title="Import danh sách nhân viên đoàn KSK (CSV)" open={importModal} forceRender onCancel={() => setImportModal(false)} onOk={parseAndImport} okText="Import" cancelText="Hủy" width={640}>
+      <Modal title="Import danh sách nhân viên đoàn KSK (Excel .xlsx / CSV)" open={importModal} forceRender onCancel={() => setImportModal(false)} onOk={parseAndImport} okText="Import" cancelText="Hủy" width={640}>
         <Space orientation="vertical" style={{ width: '100%' }}>
-          <p className="dcp-muted" style={{ margin: 0 }}>Định dạng từng dòng (cách bằng dấu phẩy hoặc Tab): <code>Mã NV, Họ tên, Phòng ban, SĐT, Giới tính, YYYY-MM-DD</code></p>
-          <input type="file" accept=".csv,.txt" onChange={handleFileUpload} />
+          <p className="dcp-muted" style={{ margin: 0 }}>Chọn file Excel <code>.xlsx</code>, <code>.csv</code> hoặc dán từng dòng: <code>Mã NV, Họ tên, Phòng ban, SĐT, Giới tính, YYYY-MM-DD</code></p>
+          <input type="file" accept=".xlsx,.csv,.txt" onChange={handleFileUpload} />
           <Input.TextArea
             rows={8}
             value={csvText}

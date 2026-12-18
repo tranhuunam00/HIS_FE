@@ -3,6 +3,7 @@ import { Form, Input, Button, message } from 'antd';
 import {
   UserOutlined,
   LockOutlined,
+  SafetyCertificateOutlined,
   TeamOutlined,
   MedicineBoxOutlined,
   WalletOutlined,
@@ -33,6 +34,7 @@ const clearLoginTokens = () => {
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
+  const [need2Fa, setNeed2Fa] = useState(false);
   const navigate = useNavigate();
 
   /** Lưu phiên rồi hỏi /auth/me để chặn tài khoản bệnh nhân; trả về true nếu vào được cổng nhân viên. */
@@ -72,11 +74,18 @@ export default function LoginPage() {
       const res = await axios.post(`${BACKEND_URL}/auth/login`, {
         email: values.username.trim(),
         password: values.password,
+        ...(values.totpCode?.trim() ? { totpCode: values.totpCode.trim() } : {}),
       });
       await startStaffSession(res.data);
     } catch (err) {
       console.error(err);
-      message.error(err.response?.data?.message || 'Tên đăng nhập hoặc mật khẩu không chính xác');
+      const data = err.response?.data;
+      if (data?.requiresTwoFactor) {
+        setNeed2Fa(true);
+        message.info(data.message || 'Vui lòng nhập mã 2FA 6 số từ ứng dụng Authenticator.');
+      } else {
+        message.error(data?.message || 'Tên đăng nhập hoặc mật khẩu không chính xác');
+      }
     } finally {
       setLoading(false);
     }
@@ -143,6 +152,24 @@ export default function LoginPage() {
                 autoComplete="current-password"
               />
             </Form.Item>
+
+            {need2Fa && (
+              <Form.Item
+                label="Mã xác thực 2FA (Authenticator)"
+                name="totpCode"
+                rules={[
+                  { required: true, message: 'Nhập mã 6 chữ số' },
+                  { pattern: /^\d{6}$/, message: 'Mã gồm đúng 6 chữ số' },
+                ]}
+              >
+                <Input
+                  prefix={<SafetyCertificateOutlined style={{ color: '#057f71' }} />}
+                  placeholder="6 chữ số (vd: 123456)"
+                  maxLength={6}
+                  autoFocus
+                />
+              </Form.Item>
+            )}
 
             <Button type="primary" htmlType="submit" loading={loading} block style={{ fontWeight: 600, marginTop: 4 }}>
               Đăng nhập

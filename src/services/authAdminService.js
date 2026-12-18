@@ -41,6 +41,26 @@ export const authAdminService = {
     await api.post('/auth/change-password', { currentPassword, newPassword });
   },
 
+  getTwoFactorStatus: async () => {
+    const res = await api.get('/auth/2fa/status');
+    return res.data;
+  },
+
+  setupTwoFactor: async () => {
+    const res = await api.post('/auth/2fa/setup');
+    return res.data;
+  },
+
+  enableTwoFactor: async (code) => {
+    const res = await api.post('/auth/2fa/enable', { code });
+    return res.data;
+  },
+
+  disableTwoFactor: async (code) => {
+    const res = await api.post('/auth/2fa/disable', { code });
+    return res.data;
+  },
+
   resetPassword: async (id, password) => {
     const res = await api.patch(`/users/${id}/reset-password`, { password });
     return res.data;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { App, Button, Form, Input, InputNumber, Modal, Select, Skeleton, Switch, Upload } from 'antd';
-import { CameraOutlined, CheckCircleFilled, ClockCircleOutlined, DeleteOutlined, FileTextOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
+import { App, Button, Form, Input, InputNumber, Modal, QRCode, Select, Skeleton, Space, Switch, Tag, Upload } from 'antd';
+import { CameraOutlined, CheckCircleFilled, ClockCircleOutlined, DeleteOutlined, FileTextOutlined, PlusOutlined, SafetyCertificateOutlined, UploadOutlined } from '@ant-design/icons';
 import { authAdminService } from '../../../services/authAdminService';
 import { careService } from '../../../services/careService';
 import { isWithinUploadLimit, MAX_UPLOAD_MB, toDisplayUrl } from '../../../utils/fileUrl';
@@ -90,6 +90,11 @@ export default function StaffProfilePage() {
   const [uploading, setUploading] = useState(null);
   const [docs, setDocs] = useState({ academic: [], license: null });
   const [pwOpen, setPwOpen] = useState(false);
+  const [twoFaOpen, setTwoFaOpen] = useState(false);
+  const [twoFaStatus, setTwoFaStatus] = useState({ enabled: false, verifiedAt: null });
+  const [twoFaSetup, setTwoFaSetup] = useState(null);
+  const [twoFaCode, setTwoFaCode] = useState('');
+  const [twoFaBusy, setTwoFaBusy] = useState(false);
   const [form] = Form.useForm();
   const [pwForm] = Form.useForm();
   const values = Form.useWatch([], form) || {};
@@ -105,7 +110,12 @@ export default function StaffProfilePage() {
 
   const load = useCallback(async () => {
     try {
-      apply(await careService.getMyProfile());
+      const [p, tfa] = await Promise.all([
+        careService.getMyProfile(),
+        authAdminService.getTwoFactorStatus().catch(() => ({ enabled: false, verifiedAt: null })),
+      ]);
+      apply(p);
+      setTwoFaStatus(tfa);
       setError(null);
     } catch (err) {
       setError(apiError(err, 'Không tải được hồ sơ'));
@@ -261,6 +271,46 @@ export default function StaffProfilePage() {
     }
   };
 
+  const openTwoFactorModal = async () => {
+    setTwoFaCode('');
+    setTwoFaOpen(true);
+    if (!twoFaStatus.enabled) {
+      setTwoFaBusy(true);
+      try {
+        setTwoFaSetup(await authAdminService.setupTwoFactor());
+      } catch (err) {
+        message.error(apiError(err, 'Không khởi tạo được khóa 2FA'));
+      } finally {
+        setTwoFaBusy(false);
+      }
+    }
+  };
+
+  const toggleTwoFactor = async () => {
+    if (!/^\d{6}$/.test(twoFaCode.trim())) {
+      return message.warning('Vui lòng nhập đủ 6 chữ số từ ứng dụng Authenticator');
+    }
+    setTwoFaBusy(true);
+    try {
+      if (twoFaStatus.enabled) {
+        await authAdminService.disableTwoFactor(twoFaCode.trim());
+        message.success('Đã tắt xác thực 2 lớp (2FA)');
+        setTwoFaSetup(null);
+      } else {
+        await authAdminService.enableTwoFactor(twoFaCode.trim());
+        message.success('Đã kích hoạt xác thực 2 lớp (2FA) thành công');
+      }
+      setTwoFaOpen(false);
+      setTwoFaCode('');
+      await load();
+      window.dispatchEvent(new Event('twoFactorUpdated'));
+    } catch (err) {
+      message.error(apiError(err, 'Mã xác thực 2FA không đúng'));
+    } finally {
+      setTwoFaBusy(false);
+    }
+  };
+
   if (error) {
     return (
       <div className="dcp">
@@ -354,7 +404,10 @@ export default function StaffProfilePage() {
             {cert ? ' · đã đối chiếu văn bản hành nghề' : ''}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Button icon={<SafetyCertificateOutlined />} onClick={openTwoFactorModal}>
+            {twoFaStatus.enabled ? 'Quản lý 2FA (Đã bật)' : 'Bật xác thực 2FA'}
+          </Button>
           <Button onClick={() => setPwOpen(true)}>Đổi mật khẩu</Button>
           <Button onClick={() => apply(p)}>Hoàn tác</Button>
           <Button type="primary" loading={saving} onClick={save}>
@@ -696,7 +749,7 @@ export default function StaffProfilePage() {
         </Form>
       </div>
 
-      <Modal title="Đổi mật khẩu" open={pwOpen} onCancel={() => setPwOpen(false)} onOk={changePassword} okText="Lưu" cancelText="Huỷ" destroyOnHidden>
+      <Modal title="Đổi mật khẩu" open={pwOpen} forceRender onCancel={() => setPwOpen(false)} onOk={changePassword} okText="Lưu" cancelText="Huỷ">
         <Form form={pwForm} layout="vertical">
           <Form.Item name="currentPassword" label="Mật khẩu hiện tại" rules={[{ required: true, message: 'Nhập mật khẩu hiện tại' }]}>
             <Input.Password autoComplete="current-password" />
@@ -718,6 +771,52 @@ export default function StaffProfilePage() {
             <Input.Password autoComplete="new-password" />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title="Xác thực 2 lớp (TOTP Authenticator)"
+        open={twoFaOpen}
+        onCancel={() => setTwoFaOpen(false)}
+        onOk={toggleTwoFactor}
+        confirmLoading={twoFaBusy}
+        okText={twoFaStatus.enabled ? 'Xác nhận tắt 2FA' : 'Kích hoạt 2FA'}
+        cancelText="Đóng"
+        width={440}
+      >
+        {twoFaStatus.enabled ? (
+          <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+            <Tag color="green" icon={<SafetyCertificateOutlined />}>2FA đang hoạt động cho tài khoản của bạn</Tag>
+            <div className="dcp-muted">
+              Để tắt xác thực 2 lớp, hãy mở Google Authenticator / Authy và nhập mã 6 số hiện tại:
+            </div>
+            <Input
+              placeholder="Nhập mã 6 số..."
+              maxLength={6}
+              value={twoFaCode}
+              onChange={(e) => setTwoFaCode(e.target.value.replace(/\D/g, ''))}
+              autoFocus
+            />
+          </Space>
+        ) : (
+          <Space orientation="vertical" size={12} style={{ width: '100%', alignItems: 'center' }}>
+            <div className="dcp-muted" style={{ textAlign: 'center' }}>
+              Quét mã QR bên dưới bằng <b>Google Authenticator</b>, <b>Microsoft Authenticator</b> hoặc <b>Authy</b>:
+            </div>
+            {twoFaSetup?.otpauthUrl && <QRCode value={twoFaSetup.otpauthUrl} size={180} />}
+            {twoFaSetup?.secret && (
+              <div style={{ fontSize: 12, textAlign: 'center' }}>
+                Hoặc nhập khóa thủ công: <code>{twoFaSetup.secret}</code>
+              </div>
+            )}
+            <Input
+              placeholder="Nhập mã 6 số xác nhận kích hoạt..."
+              maxLength={6}
+              value={twoFaCode}
+              onChange={(e) => setTwoFaCode(e.target.value.replace(/\D/g, ''))}
+              style={{ textAlign: 'center', letterSpacing: 4, fontWeight: 700 }}
+            />
+          </Space>
+        )}
       </Modal>
     </div>
   );

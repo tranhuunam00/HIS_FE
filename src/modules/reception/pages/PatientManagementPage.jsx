@@ -12,6 +12,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { patientService } from '../../../services/patientService';
+import { parseVietnamCccdQr } from '../../../utils/cccdQr';
 import CheckInModal from '../components/CheckInModal';
 import { PageContainer, PageHeader, SectionCard, EmptyState } from '../../../components/Page/Page';
 import usePermissions, { getActiveBranchId } from '../../../hooks/usePermissions';
@@ -44,6 +45,9 @@ export default function PatientManagementPage() {
   const [resetPatient, setResetPatient] = useState(null);
   const [resetForm] = Form.useForm();
   const [resettingPwd, setResettingPwd] = useState(false);
+  const [qrScanVisible, setQrScanVisible] = useState(false);
+  const [qrRawInput, setQrRawInput] = useState('');
+  const [cameraActive, setCameraActive] = useState(false);
 
   const { can } = usePermissions();
   const [activeBranchId, setActiveBranchId] = useState(getActiveBranchId());
@@ -116,22 +120,78 @@ export default function PatientManagementPage() {
     }
   };
 
-  // Mô phỏng quét QR trên thẻ CCCD (bản demo, chưa nối máy quét thật)
-  const handleSimulateQRScan = () => {
-    message.loading('Đang đọc mã QR trên thẻ CCCD…', 1.2);
-    setTimeout(() => {
-      const [cccd, fullName, rawDob, genderText, address] =
-        '037088998877|Nguyễn Văn Thành|25091992|Nam|254 Minh Khai, Vĩnh Tuy, Hai Bà Trưng, Hà Nội'.split('|');
+  /** Áp dụng chuỗi QR chuẩn thẻ CCCD gắn chip vào biểu mẫu bệnh nhân. */
+  const applyCccdQrString = (rawText) => {
+    try {
+      const parsed = parseVietnamCccdQr(rawText);
       form.setFieldsValue({
-        cccd,
-        fullName,
-        dob: dayjs(`${rawDob.slice(4, 8)}-${rawDob.slice(2, 4)}-${rawDob.slice(0, 2)}`),
-        gender: genderText === 'Nam' ? 'MALE' : 'FEMALE',
-        address,
+        cccd: parsed.cccd,
+        fullName: parsed.fullName,
+        dob: parsed.dobIso ? dayjs(parsed.dobIso) : null,
+        gender: parsed.gender,
+        address: parsed.address,
       });
-      message.success('Đã điền thông tin từ CCCD');
-    }, 1200);
+      setQrScanVisible(false);
+      setQrRawInput('');
+      setCameraActive(false);
+      message.success(`Đã đọc thông tin CCCD của ${parsed.fullName}`);
+    } catch (err) {
+      message.error(err?.message || 'Mã QR CCCD không đúng định dạng chuẩn');
+    }
   };
+
+  /** Đọc mã QR CCCD từ camera trình duyệt bằng BarcodeDetector API (nếu thiết bị hỗ trợ). */
+  useEffect(() => {
+    if (!qrScanVisible || !cameraActive) return undefined;
+    if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+      message.warning('Trình duyệt chưa hỗ trợ quét trực tiếp từ camera; hãy dùng máy quét cầm tay hoặc dán chuỗi QR.');
+      setCameraActive(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    let stream = null;
+    let timer = null;
+    const videoEl = document.getElementById('dcare-cccd-qr-video');
+
+    const startScan = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        if (videoEl) {
+          videoEl.srcObject = stream;
+          await videoEl.play().catch(() => {});
+        }
+        const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+        timer = setInterval(async () => {
+          if (!videoEl || videoEl.readyState < 2) return;
+          try {
+            const codes = await detector.detect(videoEl);
+            if (codes?.[0]?.rawValue) {
+              clearInterval(timer);
+              stream?.getTracks().forEach((t) => t.stop());
+              applyCccdQrString(codes[0].rawValue);
+            }
+          } catch {
+            /* bỏ qua khung hình chưa bắt được QR */
+          }
+        }, 350);
+      } catch {
+        message.error('Không mở được camera quét QR CCCD');
+        setCameraActive(false);
+      }
+    };
+
+    startScan();
+    return () => {
+      cancelled = true;
+      if (timer) clearInterval(timer);
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, [qrScanVisible, cameraActive]);
 
   const handleSave = async () => {
     try {
@@ -326,7 +386,7 @@ export default function PatientManagementPage() {
         width={680}
         okText={selectedPatient ? 'Lưu thay đổi' : 'Tạo hồ sơ'}
         cancelText="Đóng"
-        destroyOnHidden
+        forceRender
       >
         {isIncompleteProfile(selectedPatient) && (
           <Alert
@@ -348,8 +408,8 @@ export default function PatientManagementPage() {
             defaultActiveKey="personal"
             tabBarExtraContent={
               canRegister && (
-                <Button icon={<ScanOutlined />} onClick={handleSimulateQRScan}>
-                  Quét CCCD (demo)
+                <Button icon={<ScanOutlined />} onClick={() => setQrScanVisible(true)}>
+                  Quét QR CCCD
                 </Button>
               )
             }
@@ -481,7 +541,7 @@ export default function PatientManagementPage() {
         onCancel={() => setResetPwdVisible(false)}
         onOk={handleResetPasswordSubmit}
         confirmLoading={resettingPwd}
-        destroyOnHidden
+        forceRender
         width={380}
         okText="Đặt mật khẩu"
         cancelText="Hủy"
@@ -503,6 +563,52 @@ export default function PatientManagementPage() {
             <Input.Password placeholder="Tối thiểu 6 ký tự" autoFocus />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title="Quét / Đọc mã QR trên thẻ CCCD gắn chip"
+        open={qrScanVisible}
+        onCancel={() => {
+          setCameraActive(false);
+          setQrScanVisible(false);
+        }}
+        onOk={() => applyCccdQrString(qrRawInput)}
+        okText="Áp dụng vào hồ sơ"
+        cancelText="Đóng"
+        width={520}
+      >
+        <Space orientation="vertical" size={10} style={{ width: '100%' }}>
+          <Alert
+            type="info"
+            showIcon
+            title="Hỗ trợ máy quét mã vạch cầm tay (USB/Bluetooth) hoặc camera thiết bị"
+            description="Quét mã QR góc phải mặt trước thẻ CCCD. Khi dùng đầu đọc cầm tay, chỉ cần đặt con trỏ vào ô bên dưới và bóp cò quét."
+          />
+          <div>
+            <Button
+              icon={<ScanOutlined />}
+              type={cameraActive ? 'default' : 'primary'}
+              onClick={() => setCameraActive((v) => !v)}
+            >
+              {cameraActive ? 'Tắt camera quét QR' : 'Mở camera trình duyệt để quét'}
+            </Button>
+          </div>
+          {cameraActive && (
+            <video
+              id="dcare-cccd-qr-video"
+              playsInline
+              muted
+              style={{ width: '100%', maxHeight: 220, borderRadius: 8, background: '#07111d', objectFit: 'cover' }}
+            />
+          )}
+          <Input.TextArea
+            rows={3}
+            value={qrRawInput}
+            onChange={(e) => setQrRawInput(e.target.value)}
+            placeholder="VD: 001092012345|012345678|NGUYEN VAN A|15081992|Nam|254 Minh Khai, Hai Ba Trung, Ha Noi|10052021"
+            autoFocus
+          />
+        </Space>
       </Modal>
     </PageContainer>
   );

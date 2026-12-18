@@ -153,7 +153,7 @@ export default function PharmacyPage() {
 
       <Row gutter={[12, 12]}>
         <Col xs={12} md={6}><Card size="small"><Statistic title="Tổng đơn vị tồn" value={s.totalUnits || 0} prefix={<MedicineBoxOutlined />} /></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Giá trị tồn kho (₫)" value={Math.round(s.inventoryValue || 0)} /></Card></Col>
+        <Col xs={12} md={6}><Card size="small"><Statistic title="Giá trị tồn kho (₫)" value={Math.round(s.inventoryValue || 0)} formatter={(v) => Math.round(Number(v) || 0).toLocaleString('vi-VN')} /></Card></Col>
         <Col xs={12} md={6}><Card size="small"><Statistic title="Lô cận date (≤ 60 ngày)" value={s.expiringSoonCount || 0} styles={{ content: { color: s.expiringSoonCount ? '#d97706' : undefined } }} prefix={<WarningOutlined />} /></Card></Col>
         <Col xs={12} md={6}><Card size="small"><Statistic title="Hết hạn / Dưới định mức" value={`${s.expiredCount || 0} / ${s.lowStockCount || 0}`} styles={{ content: { color: s.expiredCount ? '#dc2626' : undefined } }} /></Card></Col>
       </Row>

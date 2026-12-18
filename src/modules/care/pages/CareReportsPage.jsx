@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { App, Skeleton } from 'antd';
 import { careService } from '../../../services/careService';
+import { realtimeService } from '../../../services/expansionService';
 import { apiError } from '../careUtils';
 import '../care.css';
 
@@ -15,12 +16,14 @@ export default function CareReportsPage() {
   const { message } = App.useApp();
   const [panel, setPanel] = useState(null);
   const [refs, setRefs] = useState(null);
+  const [ratings, setRatings] = useState(null);
 
   useEffect(() => {
-    Promise.all([careService.getPanel(), careService.listReferrals()])
-      .then(([p, r]) => {
+    Promise.all([careService.getPanel(), careService.listReferrals(), realtimeService.getRatingSummary().catch(() => null)])
+      .then(([p, r, rt]) => {
         setPanel(p);
         setRefs(r);
+        setRatings(rt);
       })
       .catch((err) => message.error(apiError(err, 'Không tải được báo cáo')));
   }, [message]);
@@ -111,6 +114,17 @@ export default function CareReportsPage() {
               <b>{n}</b>
             </div>
           ))}
+          <div className="dcp-card__title" style={{ margin: '14px 0 8px' }}>
+            Hài lòng sau tư vấn (5 sao)
+          </div>
+          <div className="dcp-list-row">
+            <span>Điểm trung bình</span>
+            <b>{ratings?.total ? `${ratings.avgRating}/5 ★ (${ratings.total} lượt)` : 'Chưa có đánh giá'}</b>
+          </div>
+          <div className="dcp-list-row">
+            <span>Tỷ lệ hài lòng 5 sao</span>
+            <b style={{ color: '#057f71' }}>{ratings?.total ? `${ratings.fiveStarRate}%` : '—'}</b>
+          </div>
         </div>
       </div>
     </div>

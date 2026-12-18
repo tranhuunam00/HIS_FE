@@ -6,7 +6,11 @@ import { hubService } from '../../../services/expansionService';
 import { apiError, ddmmyyyy } from '../../care/careUtils';
 import '../../care/care.css';
 
-const vnd = (v) => `${Math.round(Number(v) || 0).toLocaleString('vi-VN')} ₫`;
+const vnd = (v) => (
+  <span style={{ whiteSpace: 'nowrap' }}>
+    {`${Math.round(Number(v) || 0).toLocaleString('vi-VN')} ₫`}
+  </span>
+);
 
 const PAYROLL_STATUS_META = {
   DRAFT: { label: 'Nháp', color: 'default' },
