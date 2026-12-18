@@ -1164,3 +1164,8 @@ a.w-header__user:hover { color: var(--teal); text-decoration: underline; }
 .w-tool-save { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .w-tool-save .w-select { background: rgba(255, 255, 255, 0.1); color: #fff; border-color: rgba(255, 255, 255, 0.22); }
 @media (max-width: 960px) { .w-pkg-hero { grid-template-columns: 1fr; } .w-flow__finish { grid-column: auto !important; } }
+
+/* Thông báo & lịch sử của người bệnh */
+.w-account__activity { width: 100%; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); }
+.w-account__activity > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.w-account__activity small { color: var(--text-2); font-size: 13px; }

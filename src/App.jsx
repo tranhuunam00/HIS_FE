@@ -60,6 +60,15 @@ import { patientService } from './services/patientService';
 import { realtimeService } from './services/expansionService';
 import { connectStaffRealtimeSocket } from './services/realtimeSocket';
 import { startIncomingRingtone, stopIncomingRingtone, unlockCallAudio } from './utils/callTone';
+import NotificationBell from './components/NotificationBell/NotificationBell';
+import {
+  desktopNotify,
+  flashTitle,
+  pushStaffNotice,
+  requestDesktopNotifyPermission,
+  stopFlashTitle,
+  updateStaffNotice,
+} from './utils/staffNotices';
 import './App.css';
 import { websiteRoutes } from './modules/website/routes';
 import CarePanelPage from './modules/care/pages/CarePanelPage';
@@ -190,7 +199,10 @@ function AdminLayout() {
   // Lắng nghe cuộc gọi WebRTC & tin nhắn đến trên MỌI trang Portal (kể cả khi đang ở /admin/org)
   useEffect(() => {
     if (!currentUser?.id) return undefined;
-    const unlock = () => unlockCallAudio();
+    const unlock = () => {
+      unlockCallAudio();
+      requestDesktopNotifyPermission();
+    };
     window.addEventListener('pointerdown', unlock, { once: true, passive: true });
 
     realtimeService
@@ -207,21 +219,67 @@ function AdminLayout() {
     const onNotif = (n) => {
       if (n?.type === 'TELEHEALTH_WAITING') {
         setWaitingCalls((c) => Math.max(1, c + 1));
+        const name = n.patientName || n.title || 'Người bệnh';
         setIncomingCall({
           roomCode: n.roomCode,
-          patientName: n.patientName || n.title || 'Người bệnh',
+          patientName: name,
           patientPhone: n.patientPhone,
           body: n.body,
         });
         startIncomingRingtone();
+        flashTitle(`📞 ${name} đang gọi…`);
+        pushStaffNotice({
+          id: `call-${n.roomCode}`,
+          kind: 'CALL_WAITING',
+          title: `${name} gọi khám từ xa`,
+          body: `${n.patientPhone ? `${n.patientPhone} · ` : ''}Phòng ${n.roomCode}`,
+          roomCode: n.roomCode,
+        });
+        desktopNotify(`${name} đang gọi khám từ xa`, `Phòng ${n.roomCode} — bấm để nghe máy`, {
+          tag: `call-${n.roomCode}`,
+          onClick: () => navigate(`${CARE_ROUTES.TELEHEALTH}?room=${encodeURIComponent(n.roomCode)}`),
+        });
       } else if (n?.type === 'CARE_CHAT') {
         message.info(`Tin nhắn mới: ${n.title || 'Người bệnh'} — ${n.body || ''}`);
+        pushStaffNotice({
+          kind: 'CHAT',
+          title: n.title || 'Tin nhắn người bệnh',
+          body: n.body,
+          conversationId: n.conversationId,
+        });
+        desktopNotify(n.title || 'Tin nhắn người bệnh', n.body || '', {
+          onClick: () => navigate(`${CARE_ROUTES.TELEHEALTH}?conv=${encodeURIComponent(n.conversationId)}`),
+        });
       }
+    };
+    const onAnswered = (payload) => {
+      if (payload?.roomCode) {
+        updateStaffNotice(`call-${payload.roomCode}`, {
+          kind: 'CALL_ENDED',
+          body: `${payload.answeredBy || 'Bác sĩ'} đã nghe máy · Phòng ${payload.roomCode}`,
+        });
+      }
+      onAnsweredOrEnded(payload);
+    };
+    const onEnded = (payload) => {
+      // Người bệnh gác máy khi chưa ai nghe → cuộc gọi nhỡ
+      setIncomingCall((cur) => {
+        if (cur && payload?.roomCode && cur.roomCode === payload.roomCode) {
+          updateStaffNotice(`call-${payload.roomCode}`, {
+            kind: 'CALL_MISSED',
+            title: `Cuộc gọi nhỡ: ${cur.patientName}`,
+            read: false,
+          });
+        }
+        return cur;
+      });
+      onAnsweredOrEnded(payload);
     };
     const onAnsweredOrEnded = (payload) => {
       setIncomingCall((cur) => {
         if (!cur || !payload?.roomCode || cur.roomCode === payload.roomCode) {
           stopIncomingRingtone();
+          stopFlashTitle();
           return null;
         }
         return cur;
@@ -233,16 +291,18 @@ function AdminLayout() {
     };
 
     sock.on('notification:new', onNotif);
-    sock.on('telehealth:answered', onAnsweredOrEnded);
-    sock.on('telehealth:ended', onAnsweredOrEnded);
+    sock.on('telehealth:answered', onAnswered);
+    sock.on('telehealth:ended', onEnded);
 
     return () => {
       window.removeEventListener('pointerdown', unlock);
       sock.off('notification:new', onNotif);
-      sock.off('telehealth:answered', onAnsweredOrEnded);
-      sock.off('telehealth:ended', onAnsweredOrEnded);
+      sock.off('telehealth:answered', onAnswered);
+      sock.off('telehealth:ended', onEnded);
       stopIncomingRingtone();
+      stopFlashTitle();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id]);
 
   const handleBranchChange = (value) => {
@@ -469,6 +529,7 @@ function AdminLayout() {
             )}
           </Space>
           <Space size={10}>
+            {hasRole(CARE_ROLES) && <NotificationBell />}
             <Button
               size="small"
               type="text"
@@ -686,6 +747,7 @@ function AdminLayout() {
               icon={<CloseOutlined style={{ color: '#c4d3e6' }} />}
               onClick={() => {
                 stopIncomingRingtone();
+                stopFlashTitle();
                 setIncomingCall(null);
               }}
             />
@@ -698,6 +760,8 @@ function AdminLayout() {
               onClick={() => {
                 const room = incomingCall.roomCode;
                 stopIncomingRingtone();
+                stopFlashTitle();
+                stopFlashTitle();
                 setIncomingCall(null);
                 navigate(`${CARE_ROUTES.TELEHEALTH}?room=${encodeURIComponent(room)}`);
               }}
@@ -707,6 +771,7 @@ function AdminLayout() {
             <Button
               onClick={() => {
                 stopIncomingRingtone();
+                stopFlashTitle();
                 setIncomingCall(null);
               }}
             >

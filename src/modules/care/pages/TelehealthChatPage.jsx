@@ -5,7 +5,20 @@ import { AudioMutedOutlined, AudioOutlined, PhoneOutlined, SendOutlined, VideoCa
 import { realtimeService } from '../../../services/expansionService';
 import { patientService } from '../../../services/patientService';
 import { connectStaffRealtimeSocket, ICE_SERVERS } from '../../../services/realtimeSocket';
+
+let iceCache = null;
+const loadIceServers = async () => {
+  if (iceCache) return iceCache;
+  try {
+    const res = await realtimeService.getIceServers();
+    if (res?.iceServers?.length) iceCache = res.iceServers;
+  } catch {
+    /* STUN mặc định */
+  }
+  return iceCache || ICE_SERVERS;
+};
 import { apiError, ddmm, hhmm } from '../careUtils';
+import { startRingbackTone, stopRingbackTone, unlockCallAudio } from '../../../utils/callTone';
 import '../care.css';
 
 /**
@@ -15,6 +28,7 @@ export default function TelehealthChatPage() {
   const { message } = App.useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(() => (searchParams.get('room') ? 'calls' : 'chats'));
+  const autoOpenedConvRef = useRef(null);
   const autoJoinedRoomRef = useRef(null);
   const [conversations, setConversations] = useState([]);
   const [activeConv, setActiveConv] = useState(null);
@@ -39,6 +53,9 @@ export default function TelehealthChatPage() {
   const pcRef = useRef(null);
   const activeConvRef = useRef(null);
   activeConvRef.current = activeConv;
+  const endingByMeRef = useRef(false);
+  const openConversationRef = useRef(null);
+  const loadAllRef = useRef(null);
 
   const loadAll = useCallback(async () => {
     try {
@@ -97,6 +114,27 @@ export default function TelehealthChatPage() {
       message.error(apiError(err, 'Không tải được tin nhắn'));
     }
   };
+
+  useEffect(() => {
+    openConversationRef.current = openConversation;
+    loadAllRef.current = loadAll;
+  });
+
+  // Mở từ chuông thông báo (?conv=...) → mở đúng hội thoại
+  useEffect(() => {
+    const convId = searchParams.get('conv');
+    if (!convId || autoOpenedConvRef.current === convId || !conversations.length) return;
+    const target = conversations.find((c) => c.id === convId);
+    if (target) {
+      autoOpenedConvRef.current = convId;
+      Promise.resolve().then(() => {
+        setActiveTab('chats');
+        openConversation(target);
+        setSearchParams({}, { replace: true });
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, conversations]);
 
   const searchPatients = async (q) => {
     if (!q || q.length < 2) return setPatientOptions([]);
@@ -170,6 +208,15 @@ export default function TelehealthChatPage() {
     cleanupCallMedia();
     setActiveSession(sessionObj);
     setInCall(true);
+    const iceServers = await loadIceServers();
+    // Mở luôn khung chat với người bệnh này để vừa gọi vừa nhắn trên nền tảng
+    if (sessionObj.patientId && activeConvRef.current?.patientId !== sessionObj.patientId) {
+      const branchId = localStorage.getItem('activeBranchId') || undefined;
+      realtimeService
+        .openConversation({ patientId: sessionObj.patientId, branchId })
+        .then((conv) => openConversationRef.current?.(conv))
+        .catch(() => {});
+    }
 
     const sock = connectStaffRealtimeSocket();
     if (!sock) return message.error('Chưa kết nối được WebSocket');
@@ -190,7 +237,10 @@ export default function TelehealthChatPage() {
             message.info('Máy tính không có webcam — đã bật micro gọi thoại 2 chiều');
           }
         } else {
-          message.warning('Không truy cập được camera/micro trình duyệt — vẫn vào phòng nhận hình người bệnh');
+          message.warning({
+            content: 'Không bật được MICRO/camera trên máy này — người bệnh sẽ KHÔNG nghe thấy bạn. Kiểm tra quyền micro của trình duyệt (biểu tượng ổ khóa trên thanh địa chỉ).',
+            duration: 10,
+          });
         }
       }
     } catch {
@@ -199,10 +249,17 @@ export default function TelehealthChatPage() {
 
     const ensurePeer = () => {
       if (pcRef.current) return pcRef.current;
-      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+      const pc = new RTCPeerConnection({ iceServers });
       if (localStreamRef.current) {
         localStreamRef.current.getTracks().forEach((t) => pc.addTrack(t, localStreamRef.current));
       }
+      // Máy không có mic/webcam vẫn phải NHẬN được tiếng & hình người bệnh:
+      // thiếu dòng media nào thì khai báo nhận-một-chiều (nếu không, offer rỗng → không kết nối)
+      ['audio', 'video'].forEach((kind) => {
+        if (!pc.getTransceivers().some((t) => (t.sender.track?.kind || t.receiver.track?.kind) === kind)) {
+          pc.addTransceiver(kind, { direction: 'recvonly' });
+        }
+      });
       pc.onicecandidate = (e) => {
         if (e.candidate) sock.emit('rtc:ice', { roomCode: sessionObj.roomCode, candidate: e.candidate });
       };
@@ -213,6 +270,10 @@ export default function TelehealthChatPage() {
           setPeerConnected(true);
         }
       };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'connected') setPeerConnected(true);
+        else if (['failed', 'closed'].includes(pc.connectionState)) setPeerConnected(false);
+      };
       pcRef.current = pc;
       return pc;
     };
@@ -222,7 +283,18 @@ export default function TelehealthChatPage() {
     sock.off('rtc:answer');
     sock.off('rtc:ice');
     sock.off('rtc:peer-left');
+    sock.off('rtc:ended');
 
+    // Người bệnh bấm Kết thúc / Từ chối: máy bác sĩ thoát cuộc gọi luôn
+    sock.on('rtc:ended', (payload) => {
+      if (payload?.roomCode !== sessionObj.roomCode || endingByMeRef.current) return;
+      sock.emit('rtc:leave', { roomCode: sessionObj.roomCode });
+      sock.off('rtc:ended');
+      message.info(`${payload.endedByName || 'Người bệnh'} đã kết thúc cuộc gọi`);
+      cleanupCallMedia();
+      setActiveSession(null);
+      loadAllRef.current?.();
+    });
     sock.on('rtc:peer-joined', () => {
       // Mới vào phòng (peersInRoom > 0) sẽ chủ động gửi offer để tránh 2 đầu gửi offer cùng lúc (WebRTC glare)
       ensurePeer();
@@ -280,18 +352,23 @@ export default function TelehealthChatPage() {
   }, [searchParams, sessions, joinCallRoom, setSearchParams]);
 
   const endCallSession = async () => {
+    endingByMeRef.current = true;
     const sock = connectStaffRealtimeSocket();
+    sock?.off('rtc:ended');
     if (activeSession?.roomCode) sock?.emit('rtc:leave', { roomCode: activeSession.roomCode });
     if (activeSession?.id) {
       await realtimeService.endSession(activeSession.id, { callSummary }).catch(() => {});
     }
     setCallSummary('');
     cleanupCallMedia();
+    setActiveSession(null);
+    endingByMeRef.current = false;
     loadAll();
   };
 
   const createCallForActivePatient = async () => {
     if (!activeConv?.patientId) return;
+    unlockCallAudio();
     try {
       const sess = await realtimeService.createSession({ patientId: activeConv.patientId });
       await loadAll();
@@ -307,6 +384,16 @@ export default function TelehealthChatPage() {
   }, [mic, cam]);
 
   useEffect(() => () => cleanupCallMedia(), [cleanupCallMedia]);
+
+  // "Tút... tút..." cho bác sĩ trong lúc chờ người bệnh nghe máy / vào phòng
+  useEffect(() => {
+    if (inCall && !peerConnected) {
+      startRingbackTone();
+      return () => stopRingbackTone();
+    }
+    stopRingbackTone();
+    return undefined;
+  }, [inCall, peerConnected]);
 
   return (
     <div className="dcp">
@@ -382,7 +469,10 @@ export default function TelehealthChatPage() {
                     {sessions.map((s) => (
                       <div key={s.id} style={{ padding: 10, border: '1px solid #e2e8f0', borderRadius: 10 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <b>{s.roomCode}</b>
+                          <span>
+                            <b>{s.patientName || 'Người bệnh'}</b>
+                            <span className="dcp-muted" style={{ fontSize: 11.5, marginLeft: 6 }}>{s.roomCode}</span>
+                          </span>
                           <Tag color={s.status === 'ACTIVE' ? 'green' : s.status === 'WAITING' ? 'gold' : 'default'}>{s.status}</Tag>
                         </div>
                         <div className="dcp-muted" style={{ fontSize: 11.5, margin: '4px 0 8px' }}>
@@ -411,7 +501,7 @@ export default function TelehealthChatPage() {
                   <Tag color={peerConnected ? 'green' : 'gold'}>
                     {peerConnected ? '● Đang kết nối P2P với người bệnh' : '○ Đang chờ người bệnh tham gia'}
                   </Tag>
-                  <b style={{ marginLeft: 8 }}>Phòng {activeSession.roomCode}</b>
+                  <b style={{ marginLeft: 8 }}>{activeSession.patientName ? `${activeSession.patientName} · ` : ''}Phòng {activeSession.roomCode}</b>
                 </div>
                 <Space>
                   <Button

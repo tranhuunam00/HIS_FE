@@ -273,6 +273,7 @@ export const webApi = {
 
   /** Lượt khám của một hồ sơ (cùng API màn Kết quả khám của app). */
   getVisits: (patientId) => request(`/visits?patientId=${encodeURIComponent(patientId)}`).then(asList),
+  getActivity: (patientId) => request(`/realtime/patients/${patientId}/activity`),
 
   /** Dịch vụ & kết quả của một lượt khám (API dành cho bệnh nhân, kiểm tra quyền sở hữu). */
   getVisitServices: (visitId) => request(`/visits/${encodeURIComponent(visitId)}/services`),

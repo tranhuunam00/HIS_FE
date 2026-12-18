@@ -53,3 +53,23 @@ export function stopIncomingRingtone() {
 export function unlockCallAudio() {
   ensureCtx();
 }
+
+// --- Nhạc chờ "tút... tút..." khi bác sĩ gọi và đang chờ người bệnh nghe máy ---
+let ringbackTimer = null;
+
+export function startRingbackTone() {
+  stopRingbackTone();
+  const tut = () => {
+    playBeep(440, 900, 0, 0.09);
+    playBeep(480, 900, 0, 0.09);
+  };
+  tut();
+  ringbackTimer = setInterval(tut, 3000);
+}
+
+export function stopRingbackTone() {
+  if (ringbackTimer) {
+    clearInterval(ringbackTimer);
+    ringbackTimer = null;
+  }
+}

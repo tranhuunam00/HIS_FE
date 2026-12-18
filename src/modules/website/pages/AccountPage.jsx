@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useOutletContext } from 'react-router-dom';
-import { CalendarDays, ChevronRight, FileText, LogOut, MapPin, Pill as PillIcon, QrCode, RefreshCw, UserRound } from 'lucide-react';
+import { Bell, CalendarDays, ChevronRight, FileText, LogOut, MapPin, MessageSquare, PhoneMissed, Pill as PillIcon, QrCode, RefreshCw, UserRound, Video } from 'lucide-react';
 import { webApi } from '../services/webApi';
 import { WEB_ROUTES } from '../data/site';
 import { Eyebrow, Modal, Pill } from '../components/ui';
@@ -310,11 +310,58 @@ function VisitModal({ visit: v, dob, onClose }) {
   );
 }
 
+const ACTIVITY_ICON = {
+  RESULT: FileText,
+  APPOINTMENT: CalendarDays,
+  CHAT: MessageSquare,
+  CALL: Video,
+};
+
+/** Thông báo & lịch sử: kết quả đã trả, lịch khám, cuộc gọi khám từ xa, tin nhắn bác sĩ */
+function ActivityList({ patientId }) {
+  const [items, setItems] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    webApi
+      .getActivity(patientId)
+      .then((list) => alive && setItems(Array.isArray(list) ? list : []))
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [patientId]);
+  if (failed) return <p className="w-account__none">Không tải được thông báo. Bấm Tải lại để thử lại.</p>;
+  if (!items) return <p className="w-account__none">Đang tải...</p>;
+  if (!items.length) return <p className="w-account__none">Chưa có thông báo nào.</p>;
+  return (
+    <ul className="w-account__list">
+      {items.map((i) => {
+        const Icon = i.kind === 'CALL' && i.status === 'MISSED' ? PhoneMissed : ACTIVITY_ICON[i.kind] || Bell;
+        const alert = i.status === 'MISSED' || i.status === 'CANCELLED';
+        return (
+          <li key={i.id}>
+            <div className="w-account__activity">
+              <Icon size={20} className="w-account__icon" style={alert ? { color: '#d4380d' } : undefined} />
+              <div>
+                <b>{i.title}</b>
+                {i.body && <small>{i.body}</small>}
+                <small>{dateTime(i.at)}</small>
+              </div>
+              {i.status === 'UNREAD' && <Pill tone="amber">Mới</Pill>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function MemberCard({ patient: p, data, branches, onOpenAppt, onOpenVisit }) {
   const [tab, setTab] = useState('appointments');
   const appointments = [...(data?.appointments || [])].sort(apptSort);
   const visits = [...(data?.visits || [])].sort(visitSort);
-  const failed = tab === 'appointments' ? data?.appointments == null : data?.visits == null;
+  const failed = tab === 'activity' ? false : tab === 'appointments' ? data?.appointments == null : data?.visits == null;
   const branchName = (id) => branches.find((b) => b.id === id)?.name;
 
   return (
@@ -336,9 +383,14 @@ function MemberCard({ patient: p, data, branches, onOpenAppt, onOpenVisit }) {
         <button type="button" role="tab" aria-selected={tab === 'visits'} className={`w-tab${tab === 'visits' ? ' is-active' : ''}`} onClick={() => setTab('visits')}>
           Lượt khám &amp; kết quả <span>{visits.length}</span>
         </button>
+        <button type="button" role="tab" aria-selected={tab === 'activity'} className={`w-tab${tab === 'activity' ? ' is-active' : ''}`} onClick={() => setTab('activity')}>
+          Thông báo &amp; lịch sử
+        </button>
       </div>
 
-      {failed ? (
+      {tab === 'activity' ? (
+        <ActivityList patientId={p.id} />
+      ) : failed ? (
         <p className="w-account__none">Không tải được dữ liệu. Bấm Tải lại để thử lại.</p>
       ) : tab === 'appointments' ? (
         appointments.length === 0 ? (
