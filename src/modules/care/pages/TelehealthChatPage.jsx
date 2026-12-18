@@ -288,13 +288,16 @@ export default function TelehealthChatPage() {
         if (remoteVideoRef.current && e.streams[0]) {
           remoteVideoRef.current.srcObject = e.streams[0];
           remoteVideoRef.current.play?.().catch(() => {});
-          setPeerConnected(true);
+          // Chỉ báo "đã kết nối" khi ICE nối thật (onconnectionstatechange), tránh báo sai rồi tút lại
         }
       };
       pc.onconnectionstatechange = () => {
         console.info('[webrtc] connectionState', pc.connectionState);
         if (pc.connectionState === 'connected') setPeerConnected(true);
-        else if (['failed', 'closed'].includes(pc.connectionState)) setPeerConnected(false);
+        else if (['disconnected', 'failed', 'closed'].includes(pc.connectionState)) setPeerConnected(false);
+        if (pc.connectionState === 'failed') {
+          message.error('Không nối được đường truyền với người bệnh (mạng di động/NAT chặn — cần máy chủ TURN).', 8);
+        }
       };
       pcRef.current = pc;
       return pc;
