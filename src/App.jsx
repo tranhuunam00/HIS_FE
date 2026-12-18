@@ -529,7 +529,7 @@ function AdminLayout() {
             )}
           </Space>
           <Space size={10}>
-            {hasRole(CARE_ROLES) && <NotificationBell />}
+            {hasRole(CARE_ROLES) && <NotificationBell staffId={currentUser?.staffId} />}
             <Button
               size="small"
               type="text"

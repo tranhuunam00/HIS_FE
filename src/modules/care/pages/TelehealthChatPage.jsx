@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { App, Badge, Button, Empty, Input, Select, Space, Tag, Tabs } from 'antd';
+import { App, Badge, Button, Empty, Input, Segmented, Select, Space, Tag, Tabs } from 'antd';
 import { AudioMutedOutlined, AudioOutlined, PhoneOutlined, SendOutlined, VideoCameraOutlined } from '@ant-design/icons';
 import { realtimeService } from '../../../services/expansionService';
 import { patientService } from '../../../services/patientService';
+import { authAdminService } from '../../../services/authAdminService';
 import { connectStaffRealtimeSocket, ICE_SERVERS } from '../../../services/realtimeSocket';
 
 let iceCache = null;
@@ -31,6 +32,8 @@ export default function TelehealthChatPage() {
   const autoOpenedConvRef = useRef(null);
   const autoJoinedRoomRef = useRef(null);
   const [conversations, setConversations] = useState([]);
+  const [myStaffId, setMyStaffId] = useState(null);
+  const [convFilter, setConvFilter] = useState('mine');
   const [activeConv, setActiveConv] = useState(null);
   const [messages, setMessages] = useState([]);
   const [chatText, setChatText] = useState('');
@@ -74,6 +77,10 @@ export default function TelehealthChatPage() {
   }, [message]);
 
   useEffect(() => {
+    authAdminService.getCurrentUser().then((u) => setMyStaffId(u?.staffId || null)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     loadAll();
     const sock = connectStaffRealtimeSocket();
     if (!sock) return undefined;
@@ -101,6 +108,10 @@ export default function TelehealthChatPage() {
       sock.off('notification:new', onNotif);
     };
   }, [loadAll, message]);
+
+  const visibleConvs = conversations.filter((c) =>
+    convFilter === 'all' ? true : convFilter === 'shared' ? !c.assignedStaffId : c.assignedStaffId && c.assignedStaffId === myStaffId,
+  );
 
   const openConversation = async (conv) => {
     setActiveConv(conv);
@@ -429,11 +440,25 @@ export default function TelehealthChatPage() {
               {
                 key: 'chats',
                 label: `Hội thoại (${conversations.length})`,
-                children: conversations.length === 0 ? (
-                  <Empty description="Chưa có hội thoại nào" />
+                children: (
+                  <>
+                  <Segmented
+                    size="small"
+                    block
+                    style={{ marginBottom: 8 }}
+                    value={convFilter}
+                    onChange={setConvFilter}
+                    options={[
+                      { value: 'mine', label: `Gửi cho tôi (${conversations.filter((c) => c.assignedStaffId && c.assignedStaffId === myStaffId).length})` },
+                      { value: 'shared', label: `Điều phối chung (${conversations.filter((c) => !c.assignedStaffId).length})` },
+                      { value: 'all', label: 'Tất cả' },
+                    ]}
+                  />
+                  {visibleConvs.length === 0 ? (
+                  <Empty description={convFilter === 'mine' ? 'Chưa có người bệnh nào nhắn riêng cho bạn' : 'Chưa có hội thoại nào'} />
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {conversations.map((c) => (
+                    {visibleConvs.map((c) => (
                       <button
                         key={c.id}
                         type="button"
@@ -451,12 +476,19 @@ export default function TelehealthChatPage() {
                           <b>{c.patientName || c.title}</b>
                           {c.unreadStaff > 0 && <Badge count={c.unreadStaff} />}
                         </div>
+                        <div style={{ marginTop: 2 }}>
+                          <Tag color={!c.assignedStaffId ? 'blue' : c.assignedStaffId === myStaffId ? 'green' : 'default'} style={{ fontSize: 11 }}>
+                            {!c.assignedStaffId ? 'Điều phối chung' : c.assignedStaffId === myStaffId ? 'Gửi cho tôi' : `Gửi ${c.assignedStaffName || 'nhân viên khác'}`}
+                          </Tag>
+                        </div>
                         <div className="dcp-muted" style={{ fontSize: 12, marginTop: 2 }}>
                           {c.lastMessagePreview || 'Chưa có tin nhắn'}
                         </div>
                       </button>
                     ))}
                   </div>
+                  )}
+                  </>
                 ),
               },
               {
@@ -551,7 +583,10 @@ export default function TelehealthChatPage() {
                 <div className="dcp-card__head">
                   <div>
                     <div className="dcp-card__title">{activeConv.patientName || activeConv.title}</div>
-                    <div className="dcp-muted" style={{ fontSize: 12 }}>{activeConv.patientPhone || 'Hồ sơ D-CARE'}</div>
+                    <div className="dcp-muted" style={{ fontSize: 12 }}>
+                      {activeConv.patientPhone || 'Hồ sơ D-CARE'} ·{' '}
+                      {!activeConv.assignedStaffId ? 'Điều phối chung (mọi nhân viên trực)' : activeConv.assignedStaffId === myStaffId ? 'Người bệnh nhắn riêng cho bạn' : `Nhắn riêng cho ${activeConv.assignedStaffName || 'nhân viên khác'}`}
+                    </div>
                   </div>
                   <Button type="primary" icon={<VideoCameraOutlined />} onClick={createCallForActivePatient}>
                     Mở phòng gọi WebRTC

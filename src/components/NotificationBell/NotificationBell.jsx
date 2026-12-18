@@ -32,7 +32,7 @@ const ICONS = {
  * Chuông thông báo trên header Portal: người bệnh đang gọi chờ nghe máy, tin nhắn chưa đọc,
  * cuộc gọi nhỡ — các việc quan trọng cần bác sĩ / điều dưỡng xử lý ngay.
  */
-export default function NotificationBell() {
+export default function NotificationBell({ staffId }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [notices, setNotices] = useState(readStaffNotices);
@@ -47,9 +47,13 @@ export default function NotificationBell() {
       .catch(() => {});
     realtimeService
       .listConversations(branchId)
-      .then((list) => setUnreadConvs((list || []).filter((c) => c.unreadStaff > 0)))
+      .then((list) =>
+        setUnreadConvs(
+          (list || []).filter((c) => c.unreadStaff > 0 && (!c.assignedStaffId || c.assignedStaffId === staffId)),
+        ),
+      )
       .catch(() => {});
-  }, []);
+  }, [staffId]);
 
   useEffect(() => {
     refresh();
