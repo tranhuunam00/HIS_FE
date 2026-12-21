@@ -63,6 +63,15 @@ export default function DoctorAttendancePage() {
         setLoading(false);
         return;
       }
+      // Chi nhánh đã đổi trong lúc trang chưa nghe sự kiện -> tải lại theo chi nhánh mới
+      const storedBranchId = localStorage.getItem('activeBranchId') || '';
+      if (storedBranchId !== activeBranchId) {
+        setActiveBranchId(storedBranchId);
+        return;
+      }
+      // Lần đầu sau đăng nhập app chưa chọn xong chi nhánh: chờ sự kiện branchChanged,
+      // không lọc theo chi nhánh rỗng (trước đây báo nhầm "chưa được phân lịch")
+      if (!activeBranchId) return;
 
       // Fetch schedules from today - 3 days to today + 3 days to capture last, current and upcoming shifts
       const start = dayjs().subtract(3, 'day').format('YYYY-MM-DD');
@@ -321,7 +330,13 @@ export default function DoctorAttendancePage() {
         }
       />
 
-      {displayShifts.length === 0 ? (
+      {(loading && displayShifts.length === 0) || !activeBranchId ? (
+        <SectionCard>
+          <div style={{ display: 'flex', justifyContent: 'center', padding: 32 }}>
+            <Spin />
+          </div>
+        </SectionCard>
+      ) : displayShifts.length === 0 ? (
         <SectionCard>
           <EmptyState description="Hôm nay và các ngày lân cận bạn chưa được phân lịch trực tại chi nhánh này." />
         </SectionCard>

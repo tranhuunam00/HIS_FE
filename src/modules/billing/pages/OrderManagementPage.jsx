@@ -184,7 +184,8 @@ export default function OrderManagementPage() {
   const [dateFilterType, setDateFilterType] = useState('TODAY');
   const [customDate, setCustomDate] = useState(getTodayStr());
   const [serviceFilterId, setServiceFilterId] = useState(undefined);
-  const [worklistScope, setWorklistScope] = useState('WAITING');
+  // Mặc định 'Tất cả' (đã giới hạn theo ngày): ca chờ kết quả D-RADS/D-SONO không bị ẩn khỏi danh sách
+  const [worklistScope, setWorklistScope] = useState('ALL');
   const [selectedVisit, setSelectedVisit] = useState(null);
   
   const [order, setOrder] = useState(null);
@@ -213,6 +214,7 @@ export default function OrderManagementPage() {
   const [resultModalVisible, setResultModalVisible] = useState(false);
   const [selectedOrderItem, setSelectedOrderItem] = useState(null);
   const [resultNotes, setResultNotes] = useState('');
+  const [savingResult, setSavingResult] = useState(false);
   
   const [activeBranchId, setActiveBranchId] = useState(getActiveBranchId());
 
@@ -686,15 +688,33 @@ export default function OrderManagementPage() {
               ? 'Đã trả chỉ định về hàng chờ'
               : 'Đã nhận việc',
       );
+      // Làm mới danh sách/lượt ở nền: không bắt người dùng chờ (modal đóng ngay khi lưu xong)
       fetchVisits();
       if (selectedVisit) {
-        const updatedVisit = await visitService.getVisitById(selectedVisit.id);
-        setSelectedVisit(updatedVisit);
+        visitService
+          .getVisitById(selectedVisit.id)
+          .then(setSelectedVisit)
+          .catch(() => {});
       }
+      return true;
     } catch (err) {
       console.error(err);
       message.error(err.response?.data?.message || 'Không lưu được kết quả');
+      return false;
     }
+  };
+
+  // [Làm mới]: tải lại danh sách, lượt + phiếu đang mở và trạng thái D-RADS (trước chỉ tải danh sách)
+  const handleRefreshAll = () => {
+    fetchVisits();
+    if (selectedVisit) {
+      fetchOrder(selectedVisit.id);
+      visitService
+        .getVisitById(selectedVisit.id)
+        .then(setSelectedVisit)
+        .catch(() => {});
+    }
+    drads.reload();
   };
 
   const handleOpenResultModal = (item) => {
@@ -705,7 +725,10 @@ export default function OrderManagementPage() {
 
   const handleSaveResultFromModal = async () => {
     if (!selectedOrderItem) return;
-    await handleSaveResult(selectedOrderItem.id, 'COMPLETED', 'COMPLETED', resultNotes);
+    setSavingResult(true);
+    const ok = await handleSaveResult(selectedOrderItem.id, 'COMPLETED', 'COMPLETED', resultNotes);
+    setSavingResult(false);
+    if (!ok) return; // lỗi: giữ modal để sửa/lưu lại, không mất nội dung đã nhập
     setResultModalVisible(false);
     setSelectedOrderItem(null);
     setResultNotes('');
@@ -934,6 +957,7 @@ export default function OrderManagementPage() {
               orderItemId={r.id}
               label={drads.byItem[r.id]?.externalStatus === 'VERIFIED' ? 'Xem' : 'Đọc'}
               onOpened={drads.reload}
+              missingCccd={!selectedVisit?.patient?.cccd}
             />
             {renderItemActions(r)}
           </Space>
@@ -1014,6 +1038,11 @@ export default function OrderManagementPage() {
                     {v.queueCode || v.queueNumber}
                   </span>{' '}
                   {v.patient?.fullName}
+                  {!v.patient?.cccd && (
+                    <span className="order-no-cccd" title="Bệnh nhân chưa có CCCD (vẫn đọc D-RADS được)">
+                      {' '}· chưa có CCCD
+                    </span>
+                  )}
                 </span>
                 <StatusTag status={getVisitRoomStatus(v)} meta={ROOM_STATUS_META} />
               </div>
@@ -1160,7 +1189,7 @@ export default function OrderManagementPage() {
         icon={<MedicineBoxOutlined />}
         title="Khám & chỉ định"
         description="Tiếp nhận bệnh nhân, chỉ định dịch vụ và nhập kết quả trong phòng bạn trực."
-        extra={<Button icon={<SyncOutlined spin={loadingVisits} />} onClick={fetchVisits}>Làm mới</Button>}
+        extra={<Button icon={<SyncOutlined spin={loadingVisits} />} onClick={handleRefreshAll}>Làm mới</Button>}
       />
 
       <div className="cashier">
@@ -1253,6 +1282,7 @@ export default function OrderManagementPage() {
           setResultNotes('');
         }}
         onOk={handleSaveResultFromModal}
+        confirmLoading={savingResult}
         okText="Lưu kết quả"
         cancelText="Đóng"
         width={520}
