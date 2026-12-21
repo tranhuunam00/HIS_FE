@@ -12,7 +12,7 @@ import { visitService } from '../../../services/visitService';
 import { orgService } from '../../../services/orgService';
 import { PageContainer, PageHeader, SectionCard, EmptyState, StatusTag } from '../../../components/Page/Page';
 import usePermissions, { getActiveBranchId } from '../../../hooks/usePermissions';
-import { ORDER_STATUS_META, ORDER_ITEM_STATUS_META } from '../../../constants/status';
+import { ORDER_STATUS_META, ORDER_ITEM_STATUS, ORDER_ITEM_STATUS_META } from '../../../constants/status';
 import { PAYMENT_METHOD_META, VIETQR_BANK_BIN } from '../../../constants/app';
 import { BRAND } from '../../../constants/brand';
 import { formatCurrency, formatDate, formatDateTime, API_DATE_FORMAT, EMPTY_TEXT } from '../../../utils/format';
@@ -353,11 +353,22 @@ table{width:100%;border-collapse:collapse;margin:6px 0}th{text-align:left;border
         </div>
       ),
     },
-    { title: 'Đơn giá', dataIndex: 'price', key: 'price', align: 'right', width: 110, render: formatCurrency },
-    { title: 'SL', dataIndex: 'quantity', key: 'quantity', align: 'center', width: 48 },
-    { title: 'Thành tiền', key: 'total', align: 'right', width: 120, render: (_, r) => <Text strong>{formatCurrency(lineTotal(r))}</Text> },
-    { title: 'Thu', key: 'isPaid', align: 'center', width: 90, render: (_, r) => <StatusTag status={String(!!r.isPaid)} meta={PAID_META} /> },
-    { title: 'Thực hiện', dataIndex: 'status', key: 'status', align: 'center', width: 120, render: (s) => <StatusTag status={s} meta={ORDER_ITEM_STATUS_META} /> },
+    { title: 'Đơn giá', dataIndex: 'price', key: 'price', align: 'right', width: 96, render: formatCurrency },
+    { title: 'SL', dataIndex: 'quantity', key: 'quantity', align: 'center', width: 40 },
+    { title: 'Thành tiền', key: 'total', align: 'right', width: 104, render: (_, r) => <Text strong>{formatCurrency(lineTotal(r))}</Text> },
+    {
+      // Gộp "Thu" và "Thực hiện" vào một cột để bảng không phải cuộn ngang trên laptop
+      title: 'Trạng thái',
+      key: 'status',
+      align: 'center',
+      width: 110,
+      render: (_, r) => (
+        <Space direction="vertical" size={2}>
+          <StatusTag status={String(!!r.isPaid)} meta={PAID_META} />
+          <StatusTag status={r.status} meta={ORDER_ITEM_STATUS_META} />
+        </Space>
+      ),
+    },
   ];
 
   const renderDetail = () => {
@@ -386,7 +397,7 @@ table{width:100%;border-collapse:collapse;margin:6px 0}th{text-align:left;border
             <span>Lý do <b>{selectedOrder.visit?.reason || 'Khám tổng quát'}</b></span>
           </div>
 
-          <Table dataSource={items} columns={itemColumns} rowKey="id" pagination={false} size="small" scroll={{ x: 600 }} locale={{ emptyText: "Phiếu chưa có dịch vụ nào" }} />
+          <Table dataSource={items} columns={itemColumns} rowKey="id" pagination={false} size="small" rowClassName={(r) => (r.status === ORDER_ITEM_STATUS.CANCELLED ? 'cashier-item--cancelled' : '')} locale={{ emptyText: "Phiếu chưa có dịch vụ nào" }} />
 
           <div className="cashier-pay">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

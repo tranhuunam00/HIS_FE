@@ -28,8 +28,9 @@
   display: block;
   width: 100%;
   text-align: left;
-  padding: 8px 10px;
-  margin-bottom: 4px;
+  padding: 6px 10px;
+  margin-bottom: 2px;
+  line-height: 18px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
@@ -75,7 +76,18 @@
 
 .cashier-order__meta {
   font-size: 12px;
+  line-height: 16px;
   color: #8c8c8c;
+}
+
+/* Dòng dịch vụ đã hủy: mờ đi, không lẫn với dòng còn hiệu lực */
+.cashier-item--cancelled td {
+  color: #bfbfbf;
+}
+
+.cashier-item--cancelled .ant-typography {
+  color: #bfbfbf;
+  text-decoration: line-through;
 }
 
 .cashier-detail__patient {

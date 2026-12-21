@@ -36,6 +36,13 @@ export const ORDER_STATUS_META = {
   CANCELLED: { label: 'Đã hủy', color: 'default' },
 };
 
+export const ORDER_ITEM_STATUS = {
+  PENDING: 'PENDING',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+};
+
 export const ORDER_ITEM_STATUS_META = {
   PENDING: { label: 'Chờ thực hiện', color: 'gold' },
   IN_PROGRESS: { label: 'Đang thực hiện', color: 'cyan' },
