@@ -113,15 +113,16 @@ ln -sf "$SITE" "/etc/nginx/sites-enabled/${DOMAIN}"
 nginx -t || restore
 systemctl reload nginx
 
-if [ ! -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" ]; then
-  echo "==> Bước 2: xin chứng chỉ SSL Let's Encrypt cho ${SERVER_NAMES}"
+CERT_FILE="/etc/letsencrypt/live/${DOMAIN}/fullchain.pem"
+if [ ! -f "$CERT_FILE" ] || ! openssl x509 -checkend 86400 -noout -in "$CERT_FILE" >/dev/null 2>&1; then
+  echo "==> Bước 2: xin/gia hạn chứng chỉ SSL Let's Encrypt cho ${SERVER_NAMES}"
   if [ -n "$EMAIL" ]; then acct=(--email "$EMAIL"); else acct=(--register-unsafely-without-email); fi
   cert_domains=(-d "$DOMAIN")
   for d in $EXTRA_DOMAINS; do cert_domains+=(-d "$d"); done
-  certbot certonly --webroot -w "$WEBROOT" "${cert_domains[@]}" --non-interactive --agree-tos "${acct[@]}" \
+  certbot certonly --webroot -w "$WEBROOT" "${cert_domains[@]}" --cert-name "$DOMAIN" --expand --force-renewal --non-interactive --agree-tos "${acct[@]}" \
     --deploy-hook "systemctl reload nginx"
 else
-  echo "==> Bước 2: đã có chứng chỉ, bỏ qua"
+  echo "==> Bước 2: chứng chỉ SSL còn hạn, bỏ qua"
 fi
 
 echo "==> Bước 3: bật HTTPS"
