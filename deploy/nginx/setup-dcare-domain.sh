@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
-# Gắn tên miền dcare.home-care.vn (HTTPS) cho DAO CARE trên VPS.
-#   - Web admin: proxy sang nginx của HIS_FE (cổng 6202, do workflow deploy cập nhật)
-#   - API:       /api/ proxy thẳng sang container backend (cổng 6201)
-#   - App bệnh nhân gọi: https://dcare.home-care.vn/api/v1
+# Gắn tên miền home-care.vn (HTTPS) cho D-CARE trên VPS.
+#   - Web (Website + D-CARE Pro Portal): proxy sang nginx của HIS_FE (cổng 6202, do workflow deploy cập nhật)
+#   - API:                               /api/ proxy thẳng sang container backend (cổng 6201)
+#   - App bệnh nhân gọi:                 https://home-care.vn/api/v1 (nếu dùng chung domain)
 #
 # Chạy trên VPS (cần quyền root):
 #   sudo bash setup-dcare-domain.sh
-# Tùy chọn: sudo DOMAIN=ten.khac.vn EMAIL=admin@home-care.vn bash setup-dcare-domain.sh
+# Tùy chọn thêm www hoặc email certbot:
+#   sudo EXTRA_DOMAINS="www.home-care.vn" EMAIL=admin@home-care.vn bash setup-dcare-domain.sh
 set -euo pipefail
 
-DOMAIN="${DOMAIN:-dcare.home-care.vn}"
+DOMAIN="${DOMAIN:-home-care.vn}"
+EXTRA_DOMAINS="${EXTRA_DOMAINS:-}"
 EMAIL="${EMAIL:-}"
 FE_UPSTREAM="${FE_UPSTREAM:-127.0.0.1:6202}"
 API_UPSTREAM="${API_UPSTREAM:-127.0.0.1:6201}"
 SITE="/etc/nginx/sites-available/${DOMAIN}"
 WEBROOT="/var/www/certbot"
+SERVER_NAMES="${DOMAIN}${EXTRA_DOMAINS:+ ${EXTRA_DOMAINS}}"
 
 [ "$(id -u)" -eq 0 ] || { echo "Chạy bằng sudo/root" >&2; exit 1; }
 
@@ -41,7 +44,7 @@ http_block() {
 cat <<EOF
 server {
     listen 80;
-    server_name ${DOMAIN};
+    server_name ${SERVER_NAMES};
 
     # Let's Encrypt xác thực tên miền
     location ^~ /.well-known/acme-challenge/ {
@@ -72,7 +75,7 @@ cat <<EOF
 
 server {
     listen 443 ssl http2;
-    server_name ${DOMAIN};
+    server_name ${SERVER_NAMES};
 
     ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
@@ -111,9 +114,11 @@ nginx -t || restore
 systemctl reload nginx
 
 if [ ! -f "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" ]; then
-  echo "==> Bước 2: xin chứng chỉ SSL Let's Encrypt cho ${DOMAIN}"
+  echo "==> Bước 2: xin chứng chỉ SSL Let's Encrypt cho ${SERVER_NAMES}"
   if [ -n "$EMAIL" ]; then acct=(--email "$EMAIL"); else acct=(--register-unsafely-without-email); fi
-  certbot certonly --webroot -w "$WEBROOT" -d "$DOMAIN" --non-interactive --agree-tos "${acct[@]}" \
+  cert_domains=(-d "$DOMAIN")
+  for d in $EXTRA_DOMAINS; do cert_domains+=(-d "$d"); done
+  certbot certonly --webroot -w "$WEBROOT" "${cert_domains[@]}" --non-interactive --agree-tos "${acct[@]}" \
     --deploy-hook "systemctl reload nginx"
 else
   echo "==> Bước 2: đã có chứng chỉ, bỏ qua"
@@ -132,4 +137,5 @@ curl -sS -o /dev/null -D - -X OPTIONS "https://${DOMAIN}/api/v1/auth/login" \
   | grep -i "access-control-allow-origin" | sed 's/^/   App (Origin http:\/\/localhost): /' \
   || echo "   (cảnh báo) API không cho phép app gọi: thêm http://localhost vào CORS_ORIGIN_WHITELIST trong .env backend"
 certbot renew --dry-run >/dev/null 2>&1 && echo "   Tự gia hạn SSL: OK" || echo "   (cảnh báo) certbot renew --dry-run lỗi"
-echo "Xong. Web admin: https://${DOMAIN} · API cho app: https://${DOMAIN}/api/v1"
+echo "Xong. Web FE: https://${DOMAIN} · API: https://${DOMAIN}/api/v1"
+echo "Lưu ý: nhớ thêm https://${DOMAIN} vào CORS_ORIGIN_WHITELIST trong .env backend và Authorized JavaScript origins trên Google Cloud."
