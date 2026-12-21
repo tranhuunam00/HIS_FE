@@ -913,7 +913,7 @@ export default function OrderManagementPage() {
         </Tooltip>
       );
     }
-    return <Text type="secondary">{EMPTY_TEXT}</Text>;
+    return null;
   };
 
   const orderItemColumns = [
@@ -957,12 +957,13 @@ export default function OrderManagementPage() {
               orderItemId={r.id}
               label={drads.byItem[r.id]?.externalStatus === 'VERIFIED' ? 'Xem' : 'Đọc'}
               onOpened={drads.reload}
-              missingCccd={!selectedVisit?.patient?.cccd}
+              // Ca đã duyệt chỉ còn xem kết quả: không cần nhắc thiếu CCCD
+              missingCccd={!selectedVisit?.patient?.cccd && drads.byItem[r.id]?.externalStatus !== 'VERIFIED'}
             />
             {renderItemActions(r)}
           </Space>
         ) : (
-          renderItemActions(r)
+          renderItemActions(r) ?? <Text type="secondary">{EMPTY_TEXT}</Text>
         ),
     },
   ];
@@ -1038,15 +1039,16 @@ export default function OrderManagementPage() {
                     {v.queueCode || v.queueNumber}
                   </span>{' '}
                   {v.patient?.fullName}
-                  {!v.patient?.cccd && (
-                    <span className="order-no-cccd" title="Bệnh nhân chưa có CCCD (vẫn đọc D-RADS được)">
-                      {' '}· chưa có CCCD
-                    </span>
-                  )}
                 </span>
                 <StatusTag status={getVisitRoomStatus(v)} meta={ROOM_STATUS_META} />
               </div>
               <div className="cashier-order__meta queue-card__ellipsis">
+                {!v.patient?.cccd && (
+                  // Đặt đầu dòng phụ để không bị cắt cùng họ tên dài
+                  <span className="order-no-cccd" title="Bệnh nhân chưa có CCCD (vẫn đọc D-RADS được)">
+                    Chưa có CCCD ·{' '}
+                  </span>
+                )}
                 {v.visitCode} · {v.reason || 'Khám tổng quát'}
               </div>
             </button>

@@ -421,7 +421,13 @@ export default function PatientManagementPage() {
                   <>
                     <Row gutter={8}>
                       <Col xs={24} sm={8}>
-                        <Form.Item name="cccd" label="Số CCCD" rules={[{ required: true, message: 'Nhập số CCCD' }]}>
+                        <Form.Item
+                          name="cccd"
+                          label="Số CCCD"
+                          // Không bắt buộc (trẻ em, người chưa mang giấy tờ): để trống được, Worklist sẽ cảnh báo "chưa có CCCD"
+                          rules={[{ pattern: /^\d{12}$/, message: 'CCCD gồm 12 chữ số' }]}
+                          extra="Không bắt buộc. Nên bổ sung khi bệnh nhân có giấy tờ."
+                        >
                           <Input placeholder="12 chữ số" maxLength={12} />
                         </Form.Item>
                       </Col>

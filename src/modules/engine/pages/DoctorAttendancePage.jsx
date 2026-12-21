@@ -115,16 +115,13 @@ export default function DoctorAttendancePage() {
 
       // Find current shift
       const curr = allShifts.find(s => nowTime >= s.shiftStart.getTime() && nowTime <= s.shiftEnd.getTime()) || null;
-      setCurrentShift(curr);
 
       // Find upcoming shift
       const upcoming = allShifts.find(s => s.shiftStart.getTime() > nowTime) || null;
-      setUpcomingShift(upcoming);
 
       // Find last shift
       const pastShifts = allShifts.filter(s => s.shiftEnd.getTime() < nowTime);
       const last = pastShifts.length > 0 ? pastShifts[pastShifts.length - 1] : null;
-      setLastShift(last);
 
       // Fetch attendance status for the unique dates of these shifts
       const uniqueDates = Array.from(new Set([last?.date, curr?.date, upcoming?.date].filter(Boolean)));
@@ -135,6 +132,10 @@ export default function DoctorAttendancePage() {
         allAttendances = attendanceResults.flat();
       }
       if (isStale()) return;
+      // Đặt ca và điểm danh CÙNG LÚC: tránh khoảnh khắc hiện "Sẵn sàng điểm danh" cho ca đã vào
+      setCurrentShift(curr);
+      setUpcomingShift(upcoming);
+      setLastShift(last);
       setAttendances(allAttendances);
     } catch (err) {
       console.error(err);
