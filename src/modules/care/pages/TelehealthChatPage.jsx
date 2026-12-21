@@ -21,6 +21,7 @@ const loadIceServers = async () => {
   return iceCache || ICE_SERVERS;
 };
 import { apiError, ddmm, hhmm } from '../careUtils';
+import { acquireLocalMedia, describeCameraError } from '../localMedia';
 import { startRingbackTone, stopRingbackTone, unlockCallAudio } from '../../../utils/callTone';
 import '../care.css';
 
@@ -241,18 +242,22 @@ export default function TelehealthChatPage() {
 
     try {
       if (navigator.mediaDevices?.getUserMedia) {
-        let stream = null;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        } catch {
-          // Fallback chỉ bật micro nếu máy tính phòng khám chưa gắn webcam
-          stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
-        }
+        // Tránh camera hồng ngoại (Windows Hello) và báo đúng nguyên nhân khi không mở được camera
+        const { stream, cameraError } = await acquireLocalMedia(navigator.mediaDevices);
         if (stream) {
           localStreamRef.current = stream;
-          if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+          const videoEl = localVideoRef.current;
+          if (videoEl) videoEl.srcObject = stream;
           if (!stream.getVideoTracks().length) {
-            message.info('Máy tính không có webcam — đã bật micro gọi thoại 2 chiều');
+            message.warning({ content: describeCameraError(cameraError), duration: 10 });
+          } else if (videoEl) {
+            // Camera "bật" nhưng không ra khung hình nào (bị app khác chiếm / tắt bằng phím camera)
+            setTimeout(() => {
+              const track = localStreamRef.current?.getVideoTracks()[0];
+              if (localVideoRef.current === videoEl && track?.readyState === 'live' && track.enabled && !videoEl.videoWidth) {
+                message.warning({ content: describeCameraError({ name: 'NotReadableError' }), duration: 10 });
+              }
+            }, 5000);
           }
         } else {
           message.warning({
