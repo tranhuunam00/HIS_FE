@@ -340,6 +340,11 @@ export const webApi = {
 
   getMyHousehold: () => request('/care/households/mine'),
 
+  getHomeVitals: (patientId, days = 30) => request(`/care/patients/${encodeURIComponent(patientId)}/vitals?days=${days}`).then(asList),
+
+  getIntakes: (patientId, from, to) =>
+    request(`/care/patients/${encodeURIComponent(patientId)}/intakes?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`).then(asList),
+
   saveScreening: (patientId, dto) => request(`/care/patients/${encodeURIComponent(patientId)}/screenings`, { method: 'POST', body: dto }),
 };
 

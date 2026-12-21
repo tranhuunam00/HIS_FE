@@ -19,7 +19,7 @@ import {
   REFERRAL_STEPS,
   WEB_ROUTES,
 } from '../data/site';
-import { webApi } from '../services/webApi';
+import { webApi, getWebSession, onWebSessionChange } from '../services/webApi';
 import { addDays, branchAddress, toDateKey, toMinutes } from '../utils';
 
 /** Thẻ thư viện ở trang chủ từ nội dung đánh dấu "hiện ở trang chủ". */
@@ -192,15 +192,53 @@ function QuickBooking({ branches, nearestId, locate, locStatus }) {
 /** Bỏ danh xưng ghi kèm trong họ tên ("BS. ", "ĐD. ") để tự gắn lại cho đồng nhất. */
 const bareName = (n) => String(n || '').replace(/^([\p{L}]+\.)+\s*/u, '');
 
+/** Chuyển mảng chỉ số huyết áp tâm thu thành tọa độ polyline trong viewBox="0 0 160 40". */
+function toSparkPoints(sysList) {
+  if (!sysList.length) return '';
+  if (sysList.length === 1) return '0,22 160,22';
+  const min = Math.min(...sysList, 90);
+  const max = Math.max(...sysList, 170);
+  const span = Math.max(20, max - min);
+  return sysList
+    .map((v, idx) => {
+      const x = Math.round((idx / (sysList.length - 1)) * 160);
+      const y = Math.round(34 - ((v - min) / span) * 26);
+      return `${x},${Math.max(4, Math.min(36, y))}`;
+    })
+    .join(' ');
+}
+
 /**
- * Minh hoạ màn hình app (PDF trang 2). Nhóm chăm sóc là bác sĩ, điều dưỡng thật của D-CARE;
- * ô chỉ số và nhắc thuốc là màn hình mẫu như thiết kế (ghi rõ "Ví dụ").
+ * Minh hoạ màn hình app (PDF trang 2). Khi người bệnh đã đăng nhập Website, tự động hiển thị
+ * dữ liệu thật của hộ gia đình (BS/ĐD phụ trách, huyết áp mới nhất, nhắc thuốc hôm nay);
+ * khi chưa đăng nhập, giữ màn hình mẫu như thiết kế (ghi rõ "Ví dụ").
  */
-function CareAppMock({ doctor, nurse }) {
+function CareAppMock({ doctor, nurse, liveCare, onAction }) {
+  const effectiveDoctor = liveCare?.doctor || doctor;
+  const effectiveNurse = liveCare?.nurse || nurse;
   const team = [
-    doctor && { key: 'd', name: doctorName(doctor), role: 'Bác sĩ gia đình chính', art: doctorArtOf(doctor, 0) },
-    nurse && { key: 'n', name: `ĐD. ${bareName(nurse.fullName)}`, role: 'Điều dưỡng điều phối', art: doctorArtOf(nurse, 1) },
+    effectiveDoctor && {
+      key: 'd',
+      name: effectiveDoctor.fullName ? `BS. ${bareName(effectiveDoctor.fullName)}` : doctorName(effectiveDoctor),
+      role: 'Bác sĩ gia đình chính',
+      art: effectiveDoctor.avatarUrl || doctorArtOf(effectiveDoctor, 0),
+    },
+    effectiveNurse && {
+      key: 'n',
+      name: `ĐD. ${bareName(effectiveNurse.fullName)}`,
+      role: 'Điều dưỡng điều phối',
+      art: effectiveNurse.avatarUrl || doctorArtOf(effectiveNurse, 1),
+    },
   ].filter(Boolean);
+
+  const isLive = Boolean(liveCare);
+  const bpLabel = isLive ? `Huyết áp · ${liveCare.memberName}` : 'Huyết áp · Mẹ';
+  const bpValue = isLive ? (liveCare.bloodPressure || '--/--') : '165/100';
+  const points = isLive ? toSparkPoints(liveCare.bpSeries) : '0,30 25,32 50,29 75,31 100,27 125,18 160,14';
+  const medName = isLive ? (liveCare.medName || 'Không có đơn thuốc') : 'Amlodipin 5mg';
+  const medSub = isLive ? liveCare.medSub : '08:00 · Mẹ';
+  const medBadge = isLive ? liveCare.medBadge : 'Đã uống';
+
   return (
     <div className="w-care__mock">
       <div className="w-mock-team">
@@ -218,26 +256,32 @@ function CareAppMock({ doctor, nurse }) {
           Gọi lại trong <b>15 phút</b> khi chỉ số vượt ngưỡng
         </p>
         <div className="w-mock-team__btns">
-          <span>Video</span>
-          <span>Chat</span>
+          <span role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => onAction?.(isLive)}>Video</span>
+          <span role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => onAction?.(isLive)}>Chat</span>
         </div>
       </div>
-      <div className="w-mock-col" aria-label="Màn hình ví dụ">
+      <div className="w-mock-col" aria-label={isLive ? 'Dữ liệu hộ gia đình của bạn' : 'Màn hình ví dụ'}>
         <div className="w-mock-card">
-          <small>Huyết áp · Mẹ</small>
-          <div className="w-mock-card__bp">165/100</div>
-          <svg viewBox="0 0 160 40" width="100%" height="40" aria-hidden="true">
-            <line x1="0" y1="26" x2="160" y2="26" stroke="#d64545" strokeDasharray="4 3" strokeWidth="1.2" />
-            <polyline points="0,30 25,32 50,29 75,31 100,27 125,18 160,14" fill="none" stroke="#057f71" strokeWidth="2.5" strokeLinejoin="round" />
-          </svg>
+          <small>{bpLabel}{!isLive ? ' (Ví dụ)' : ''}</small>
+          <div className="w-mock-card__bp" style={isLive && liveCare.bpNormal ? { color: 'var(--teal)' } : undefined}>
+            {bpValue}
+          </div>
+          {points ? (
+            <svg viewBox="0 0 160 40" width="100%" height="40" aria-hidden="true">
+              <line x1="0" y1="26" x2="160" y2="26" stroke="#d64545" strokeDasharray="4 3" strokeWidth="1.2" />
+              <polyline points={points} fill="none" stroke="#057f71" strokeWidth="2.5" strokeLinejoin="round" />
+            </svg>
+          ) : (
+            <small style={{ display: 'block', marginTop: 8 }}>Chưa có chuỗi đo huyết áp gần đây</small>
+          )}
         </div>
         <div className="w-mock-card w-mock-med">
           <IconTile name="link" size="sm" />
           <span>
-            <b>Amlodipin 5mg</b>
-            <small>08:00 · Mẹ</small>
+            <b>{medName}</b>
+            <small>{medSub}</small>
           </span>
-          <em>Đã uống</em>
+          {medBadge && <em>{medBadge}</em>}
         </div>
       </div>
     </div>
@@ -256,6 +300,74 @@ export default function HomePage() {
   const catalog = useAsync(() => webApi.getCatalog());
   const homeLibrary = useAsync(() => webApi.getContents({ home: 'true' }));
   const packages = catalog.data?.packages || [];
+  const [liveCare, setLiveCare] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadLiveCare = async () => {
+      const sess = getWebSession();
+      if (!sess?.token) {
+        if (active) setLiveCare(null);
+        return;
+      }
+      try {
+        const [patients, hh] = await Promise.all([
+          webApi.getMyPatients().catch(() => []),
+          webApi.getMyHousehold().catch(() => null),
+        ]);
+        const target = patients?.[0];
+        if (!target || !active) return;
+        const today = toDateKey();
+        const [vitals, visits, intakes] = await Promise.all([
+          webApi.getHomeVitals(target.id, 30).catch(() => []),
+          webApi.getVisits(target.id).catch(() => []),
+          webApi.getIntakes(target.id, today, today).catch(() => []),
+        ]);
+        if (!active) return;
+
+        // Tổng hợp huyết áp mới nhất từ chỉ số đo tại nhà hoặc lượt khám
+        const bpVitals = (vitals || [])
+          .filter((v) => v.type === 'BLOOD_PRESSURE' && v.systolic && v.diastolic)
+          .sort((a, b) => new Date(b.measuredAt) - new Date(a.measuredAt));
+        const bpVisit = (visits || []).find((v) => v.bloodPressure);
+        const latestBpVital = bpVitals[0];
+        let bloodPressure = null;
+        let bpNormal = true;
+        if (latestBpVital && (!bpVisit || new Date(latestBpVital.measuredAt) >= new Date(bpVisit.createdAt))) {
+          bloodPressure = `${latestBpVital.systolic}/${latestBpVital.diastolic}`;
+          bpNormal = latestBpVital.systolic < 140 && latestBpVital.diastolic < 90;
+        } else if (bpVisit?.bloodPressure) {
+          bloodPressure = bpVisit.bloodPressure;
+          const [sys, dia] = String(bpVisit.bloodPressure).split('/').map(Number);
+          bpNormal = (!sys || sys < 140) && (!dia || dia < 90);
+        }
+        const bpSeries = [...bpVitals].reverse().slice(-7).map((v) => Number(v.systolic));
+
+        // Tổng hợp đơn thuốc / lần uống gần nhất
+        const latestRxItem = (visits || []).flatMap((v) => v.prescriptions || []).flatMap((p) => p.items || [])[0];
+        const latestIntake = intakes?.[0];
+        const medName = latestIntake?.medicationName || latestRxItem?.medicationName || null;
+        const medBadge = latestIntake ? 'Đã uống' : latestRxItem ? 'Cần uống' : null;
+        const memberShort = String(target.fullName || '').trim().split(/\s+/).pop() || 'Bạn';
+
+        setLiveCare({
+          memberName: memberShort,
+          doctor: hh?.primaryDoctor || (visits || []).find((v) => v.currentDoctor)?.currentDoctor || null,
+          nurse: hh?.primaryNurse || (visits || []).find((v) => v.currentNurse)?.currentNurse || null,
+          bloodPressure,
+          bpNormal,
+          bpSeries,
+          medName,
+          medSub: medName ? `${latestIntake?.slot === 'MORNING' ? 'Sáng' : 'Hôm nay'} · ${memberShort}` : `Hồ sơ ${memberShort}`,
+          medBadge,
+        });
+      } catch {
+        if (active) setLiveCare(null);
+      }
+    };
+    loadLiveCare();
+    return onWebSessionChange(loadLiveCare);
+  }, []);
 
   const doctorCards = useMemo(
     () =>
@@ -396,7 +508,12 @@ export default function HomePage() {
           <div className="w-care__app">
             <h3>Cả nhà trên một ứng dụng</h3>
             <p>Đổi thành viên 1 chạm, nhắc uống thuốc – tái khám – tiêm chủng, chỉ số vượt ngưỡng được báo ngay cho điều dưỡng.</p>
-            <CareAppMock doctor={careDoctor} nurse={careNurse} />
+            <CareAppMock
+              doctor={careDoctor}
+              nurse={careNurse}
+              liveCare={liveCare}
+              onAction={(isLive) => navigate(isLive ? WEB_ROUTES.ACCOUNT : WEB_ROUTES.LOGIN)}
+            />
           </div>
           {PILLARS.map((p) => (
             <div key={p.letter} className="w-card w-pillar">
