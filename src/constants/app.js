@@ -42,3 +42,13 @@ export const VIETQR_BANK_BIN = {
   Agribank: '970405',
   Sacombank: '970403',
 };
+
+/** Kết nối D-RADS (đọc kết quả chẩn đoán hình ảnh). */
+export const DRADS = {
+  /** Danh mục dịch vụ được đọc trên D-RADS. */
+  SERVICE_CATEGORY: 'IMAGING',
+  /** Chức danh nhân viên được bấm [Đọc] (role 2 phần mềm khác nhau; D-RADS tự ánh xạ). */
+  READER_TITLES: ['DOCTOR'],
+  /** Làm mới trạng thái D-RADS trên Worklist (ms). */
+  POLL_MS: 15000,
+};

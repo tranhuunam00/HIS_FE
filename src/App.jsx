@@ -26,6 +26,7 @@ import {
   SafetyOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
+  ApiOutlined,
   LineChartOutlined,
   SolutionOutlined,
   VideoCameraOutlined,
@@ -51,6 +52,7 @@ import CashierPage from './modules/billing/pages/CashierPage';
 import AuditLogsPage from './modules/auth/pages/AuditLogsPage';
 import WebsiteContentPage from './modules/websiteAdmin/pages/WebsiteContentPage';
 import WebsiteRequestsPage from './modules/websiteAdmin/pages/WebsiteRequestsPage';
+import DradsIntegrationPage from './modules/integration/pages/DradsIntegrationPage';
 import { clearCurrentUserCache, isSuperUser, checkBranchPermission } from './hooks/usePermissions';
 import { PATIENT_ROLE } from './constants/app';
 import { staffService } from './services/staffService';
@@ -416,6 +418,7 @@ function AdminLayout() {
         { key: '/admin/org', icon: <SettingOutlined />, label: menuLink('/admin/org', 'Tổ chức & cơ sở'), permissionField: 'canConfigureSystem' },
         { key: '/admin/medical', icon: <MedicineBoxOutlined />, label: menuLink('/admin/medical', 'Danh mục y tế'), permissionField: 'canConfigureCatalog' },
         { key: '/admin/website', icon: <GlobalOutlined />, label: menuLink('/admin/website', 'Nội dung website'), permissionField: 'canConfigureSystem' },
+        { key: '/admin/integrations/drads', icon: <ApiOutlined />, label: menuLink('/admin/integrations/drads', 'Kết nối D-RADS'), permissionField: 'canConfigureSystem' },
         { key: '/admin/forms', icon: <FileTextOutlined />, label: menuLink('/admin/forms', 'Biểu mẫu'), permissionField: 'canConfigureSystem' },
         { key: '/admin/audit-logs', icon: <HistoryOutlined />, label: menuLink('/admin/audit-logs', 'Nhật ký hệ thống'), permissionField: 'canConfigureSystem' },
       ],
@@ -600,6 +603,7 @@ function AdminLayout() {
               <Route path="billing/orders" element={hasBranchPermission('canPerformExam') ? <OrderManagementPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="billing/cashier" element={hasBranchPermission('canCollectPayment') ? <CashierPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="audit-logs" element={hasBranchPermission('canConfigureSystem') ? <AuditLogsPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="integrations/drads" element={hasBranchPermission('canConfigureSystem') ? <DradsIntegrationPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="website" element={hasBranchPermission('canConfigureSystem') ? <WebsiteContentPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="website-requests" element={hasBranchPermission('canManageAppointment') ? <WebsiteRequestsPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="care" element={hasRole(CARE_ROLES) ? <CarePanelPage /> : <Navigate to="/admin/org" replace />} />

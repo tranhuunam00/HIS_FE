@@ -87,3 +87,14 @@ export const SUPPORT_STATUS_META = {
   IN_PROGRESS: { label: 'Đang xử lý', color: 'gold' },
   RESOLVED: { label: 'Đã xử lý', color: 'green' },
 };
+
+/** Trạng thái ca trên D-RADS (mã trong hợp đồng kết nối). */
+export const DRADS_STATUS_META = {
+  NEW: { label: 'D-RADS: Mới', color: 'default' },
+  CONSULTATION: { label: 'D-RADS: Hội chẩn', color: 'purple' },
+  IN_PROCESSING: { label: 'D-RADS: Đang đọc', color: 'blue' },
+  READ_DONE: { label: 'D-RADS: Đọc xong', color: 'cyan' },
+  WAIT_VERIFY: { label: 'D-RADS: Chờ duyệt', color: 'gold' },
+  VERIFIED: { label: 'D-RADS: Đã duyệt', color: 'green' },
+  CANCELLED: { label: 'D-RADS: Đã hủy', color: 'default' },
+};

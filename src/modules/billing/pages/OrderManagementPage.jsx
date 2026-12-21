@@ -20,6 +20,10 @@ import { PageContainer, PageHeader, SectionCard, EmptyState, StatusTag } from '.
 import usePermissions, { getActiveBranchId } from '../../../hooks/usePermissions';
 import { VISIT_STATUS_META, ORDER_ITEM_STATUS_META, PRIORITY_META, compareVisitQueue } from '../../../constants/status';
 import { formatCurrency, formatDate, GENDER_LABEL, EMPTY_TEXT, getAge, API_DATE_FORMAT } from '../../../utils/format';
+import { DRADS } from '../../../constants/app';
+import useDradsStates from '../components/useDradsStates';
+import DradsReadButton from '../components/DradsReadButton';
+import DradsResultInfo from '../components/DradsResultInfo';
 import './CashierPage.css';
 import './OrderManagementPage.css';
 
@@ -791,6 +795,14 @@ export default function OrderManagementPage() {
   const currentRoom = rooms.find((r) => r.id === selectedVisit?.currentRoomId);
   const isServiceRoom = !!currentRoom && currentRoom.type !== 'CLINIC';
   const roomItems = getRoomScopedOrderItems();
+  // Kết nối D-RADS: bác sĩ bấm [Đọc] trên dòng CĐHA đã thu tiền, kết quả đã duyệt tự về đây
+  const drads = useDradsStates(roomItems, activeBranchId);
+  const canReadOnDrads = (r) =>
+    drads.enabled &&
+    r.isPaid &&
+    r.status !== 'CANCELLED' &&
+    r.service?.category === DRADS.SERVICE_CATEGORY &&
+    DRADS.READER_TITLES.includes(currentUser?.staff?.title);
   // Chưa tải được phòng thì không khóa gì (tránh khóa nhầm toàn bộ danh mục)
   const performableServiceIds = rooms.length ? new Set(rooms.flatMap((r) => r.serviceIds || [])) : null;
   const roomTotal = roomItems.reduce((s, i) => s + Number(i.price) * i.quantity, 0);
@@ -892,6 +904,7 @@ export default function OrderManagementPage() {
             {[r.service?.code, r.performedBy?.fullName && `Thực hiện: ${r.performedBy.fullName}`].filter(Boolean).join(' · ')}
           </div>
           {r.resultNotes && <div className="order-result-note">{r.resultNotes}</div>}
+          <DradsResultInfo state={drads.byItem[r.id]} />
         </div>
       ),
     },
@@ -908,7 +921,26 @@ export default function OrderManagementPage() {
         </Space>
       ),
     },
-    { title: '', key: 'actions', align: 'right', width: 170, fixed: 'right', render: (_, r) => renderItemActions(r) },
+    {
+      title: '',
+      key: 'actions',
+      align: 'right',
+      width: 230,
+      fixed: 'right',
+      render: (_, r) =>
+        canReadOnDrads(r) ? (
+          <Space size={4}>
+            <DradsReadButton
+              orderItemId={r.id}
+              label={drads.byItem[r.id]?.externalStatus === 'VERIFIED' ? 'Xem' : 'Đọc'}
+              onOpened={drads.reload}
+            />
+            {renderItemActions(r)}
+          </Space>
+        ) : (
+          renderItemActions(r)
+        ),
+    },
   ];
 
   const canAccept = selectedVisit && (
