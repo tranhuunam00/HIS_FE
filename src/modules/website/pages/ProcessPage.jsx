@@ -298,7 +298,7 @@ export default function ProcessPage({ kind }) {
                   <p>Mọi bước được ghi nhận trong hồ sơ sức khỏe điện tử và theo dõi trên app D-CARE.</p>
                 </div>
                 <small>
-                  Góp ý chất lượng dịch vụ: {contact.hotline || '1900 89 89 89'} · {contact.email || 'info@bsgiadinh.vn'}
+                  Góp ý chất lượng dịch vụ: {[contact.hotline, contact.email].filter(Boolean).join(' · ') || 'Đang cập nhật'}
                 </small>
               </div>
             </div>

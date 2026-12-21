@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { App, AutoComplete, Button, Checkbox, Input, Modal, QRCode, Select, Spin, Table } from 'antd';
 import { careService } from '../../../services/careService';
+import { medicalService } from '../../../services/medicalService';
 import { patientService } from '../../../services/patientService';
 import {
   CARE_ROUTES,
@@ -26,6 +27,7 @@ export default function ReferralsPage() {
   const [params, setParams] = useSearchParams();
   const [list, setList] = useState(null);
   const [partners, setPartners] = useState([]);
+  const [dbSpecialties, setDbSpecialties] = useState([]);
   const [patient, setPatient] = useState(null);
   const [chart, setChart] = useState(null);
   const [step, setStep] = useState(0);
@@ -52,7 +54,23 @@ export default function ReferralsPage() {
   useEffect(() => {
     Promise.resolve().then(loadList);
     careService.listPartners().then(setPartners);
+    medicalService
+      .getSpecialties()
+      .then((res) => {
+        const items = Array.isArray(res) ? res : res?.items || res?.data || [];
+        setDbSpecialties(items.filter((x) => x.isActive !== false && x.name).map((x) => x.name));
+      })
+      .catch(() => {});
   }, [loadList]);
+
+  const specialtyChoices = useMemo(() => {
+    const merged = [
+      ...dbSpecialties,
+      ...partners.map((p) => p.specialty).filter(Boolean),
+    ];
+    const unique = [...new Set(merged.map((s) => String(s).trim()).filter(Boolean))];
+    return unique.length ? unique : SPECIALTIES;
+  }, [dbSpecialties, partners]);
 
   useEffect(() => {
     if (!patientId) {
@@ -181,7 +199,7 @@ export default function ReferralsPage() {
   const reset = () => {
     setCreated(null);
     setStep(0);
-    setForm({ specialty: SPECIALTIES[0], partnerName: '', partnerFacilityId: null, priority: 'PRIORITY', reason: '' });
+    setForm({ specialty: specialtyChoices[0] || SPECIALTIES[0], partnerName: '', partnerFacilityId: null, priority: 'PRIORITY', reason: '' });
   };
 
   const columns = [
@@ -284,7 +302,7 @@ export default function ReferralsPage() {
                   )}
                   <div className="dcp-field-label">Chuyên khoa cần chuyển</div>
                   <div className="dcp-choice">
-                    {SPECIALTIES.map((s) => (
+                    {specialtyChoices.map((s) => (
                       <button key={s} type="button" className={form.specialty === s ? 'is-active' : ''} onClick={() => setForm({ ...form, specialty: s, partnerName: '', partnerFacilityId: null })}>
                         {s}
                       </button>

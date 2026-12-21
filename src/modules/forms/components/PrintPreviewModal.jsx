@@ -52,12 +52,12 @@ export default function PrintPreviewModal({ visible, onCancel, record }) {
     const dateTimeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')} ${now.getDate().toString().padStart(2, '0')}/${(now.getMonth() + 1).toString().padStart(2, '0')}/${now.getFullYear()}`;
 
     const vars = {
-      organizationName: org?.name || 'Hệ thống Phòng khám D-CARE',
-      branchName: branch?.name || 'Cơ sở Hà Nội - Hai Bà Trưng',
+      organizationName: org?.name || '—',
+      branchName: branch?.name || '—',
       branchAddress: branch
         ? `${branch.addressDetail ? branch.addressDetail + ', ' : ''}${branch.district ? branch.district + ', ' : ''}${branch.province || ''}`
-        : 'Số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội',
-      branchHotline: branch?.hotline || '024777888',
+        : '—',
+      branchHotline: branch?.hotline || '—',
       patientName: 'Trần Quốc Bảo',
       patientCode: 'BN-2026-10482',
       patientDob: '15/08/1988',

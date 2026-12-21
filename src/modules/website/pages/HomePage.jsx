@@ -343,10 +343,13 @@ export default function HomePage() {
         }
         const bpSeries = [...bpVitals].reverse().slice(-7).map((v) => Number(v.systolic));
 
-        // Tổng hợp đơn thuốc / lần uống gần nhất
-        const latestRxItem = (visits || []).flatMap((v) => v.prescriptions || []).flatMap((p) => p.items || [])[0];
+        // Tổng hợp đơn thuốc / lần uống gần nhất (hỗ trợ cả dạng mảng item phẳng từ /visits và dạng nested p.items)
+        const flatRx = (visits || []).flatMap((v) =>
+          (v.prescriptions || []).flatMap((p) => (Array.isArray(p?.items) ? p.items : [p])),
+        );
+        const latestRxItem = flatRx[0];
         const latestIntake = intakes?.[0];
-        const medName = latestIntake?.medicationName || latestRxItem?.medicationName || null;
+        const medName = latestIntake?.medicationName || latestRxItem?.medicationName || latestRxItem?.name || null;
         const medBadge = latestIntake ? 'Đã uống' : latestRxItem ? 'Cần uống' : null;
         const memberShort = String(target.fullName || '').trim().split(/\s+/).pop() || 'Bạn';
 

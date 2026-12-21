@@ -13,7 +13,7 @@ import { orgService } from '../../../services/orgService';
 import { PageContainer, PageHeader, SectionCard, EmptyState, StatusTag } from '../../../components/Page/Page';
 import usePermissions, { getActiveBranchId } from '../../../hooks/usePermissions';
 import { ORDER_STATUS_META, ORDER_ITEM_STATUS_META } from '../../../constants/status';
-import { PAYMENT_METHOD_META, VIETQR_BANK_BIN, DEFAULT_VIETQR_ACCOUNT } from '../../../constants/app';
+import { PAYMENT_METHOD_META, VIETQR_BANK_BIN } from '../../../constants/app';
 import { BRAND } from '../../../constants/brand';
 import { formatCurrency, formatDate, formatDateTime, API_DATE_FORMAT, EMPTY_TEXT } from '../../../utils/format';
 import './CashierPage.css';
@@ -59,7 +59,7 @@ export default function CashierPage() {
   const [paymentMethod, setPaymentMethod] = useState('CASH');
   const [paying, setPaying] = useState(false);
   const [onDuty, setOnDuty] = useState(null);
-  const [bankAccount, setBankAccount] = useState(DEFAULT_VIETQR_ACCOUNT);
+  const [bankAccount, setBankAccount] = useState(null);
 
   const [rooms, setRooms] = useState([]);
   const [roomDoctors, setRoomDoctors] = useState([]);
@@ -115,8 +115,8 @@ export default function CashierPage() {
     roomService.getRooms(branchId).then((list) => setRooms(list.filter((r) => r.isActive))).catch(() => setRooms([]));
     orgService
       .getBranch(branchId)
-      .then((b) => setBankAccount(b?.bankName && b?.bankAccountNo ? b : DEFAULT_VIETQR_ACCOUNT))
-      .catch(() => setBankAccount(DEFAULT_VIETQR_ACCOUNT));
+      .then((b) => setBankAccount(b?.bankName && b?.bankAccountNo ? b : null))
+      .catch(() => setBankAccount(null));
   }, [branchId]);
 
   // Thu ngân phải điểm danh ca trực mới được thu
@@ -154,11 +154,12 @@ export default function CashierPage() {
       ? 'Bạn cần điểm danh ca trực hôm nay trước khi thu tiền.'
       : null;
 
-  const bankBin = VIETQR_BANK_BIN[bankAccount.bankName] || bankAccount.bankName;
+  const bankBin = bankAccount ? VIETQR_BANK_BIN[bankAccount.bankName] || bankAccount.bankName : '';
   const transferNote = selectedOrder ? `Thanh toan vien phi ${selectedOrder.orderCode}` : '';
-  const qrImageUrl = selectedOrder
-    ? `https://img.vietqr.io/image/${bankBin}-${bankAccount.bankAccountNo}-compact2.png?amount=${unpaidAmount}&addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(bankAccount.bankAccountName || '')}`
-    : '';
+  const qrImageUrl =
+    selectedOrder && bankAccount?.bankAccountNo
+      ? `https://img.vietqr.io/image/${bankBin}-${bankAccount.bankAccountNo}-compact2.png?amount=${unpaidAmount}&addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(bankAccount.bankAccountName || '')}`
+      : '';
 
   const handleSelectOrder = async (order) => {
     setSelectedOrder(order);
@@ -392,18 +393,25 @@ table{width:100%;border-collapse:collapse;margin:6px 0}th{text-align:left;border
               {isPending ? (
                 <>
                   <Segmented block value={paymentMethod} onChange={setPaymentMethod} options={PAYMENT_OPTIONS} />
-                  {paymentMethod === 'TRANSFER' && (
-                    <div className="cashier-qr">
-                      <img src={qrImageUrl} alt="Mã VietQR" />
-                      <div>
-                        <div>Ngân hàng <b>{bankAccount.bankName}</b></div>
-                        <div>Số TK <b>{bankAccount.bankAccountNo}</b></div>
-                        <div>Chủ TK <b>{bankAccount.bankAccountName}</b></div>
-                        <div>Nội dung <b>{transferNote}</b></div>
-                        <Text type="secondary">Đợi bệnh nhân chuyển xong rồi mới bấm xác nhận.</Text>
+                  {paymentMethod === 'TRANSFER' &&
+                    (bankAccount && qrImageUrl ? (
+                      <div className="cashier-qr">
+                        <img src={qrImageUrl} alt="Mã VietQR" />
+                        <div>
+                          <div>Ngân hàng <b>{bankAccount.bankName}</b></div>
+                          <div>Số TK <b>{bankAccount.bankAccountNo}</b></div>
+                          <div>Chủ TK <b>{bankAccount.bankAccountName || '—'}</b></div>
+                          <div>Nội dung <b>{transferNote}</b></div>
+                          <Text type="secondary">Đợi bệnh nhân chuyển xong rồi mới bấm xác nhận.</Text>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    ) : (
+                      <Alert
+                        type="warning"
+                        showIcon
+                        title="Chi nhánh hiện tại chưa cấu hình tài khoản ngân hàng nhận VietQR. Vui lòng cập nhật trong Quản lý Tổ chức & Chi nhánh."
+                      />
+                    ))}
                   {payBlockedReason && <Alert type="warning" showIcon title={payBlockedReason} />}
                 </>
               ) : (

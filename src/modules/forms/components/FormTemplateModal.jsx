@@ -55,7 +55,7 @@ export default function FormTemplateModal({ visible, onCancel, onSave, record, l
     } else if (type === 'CANVAS_DRAWING') {
       newComp.label = 'Vẽ tổn thương y khoa';
       newComp.fieldId = 'draw_' + id.slice(-4);
-      newComp.bgUrl = 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=400';
+      newComp.bgUrl = '';
     } else if (type === 'SIGNATURES') {
       newComp.showDoctor = true;
       newComp.showCashier = false;

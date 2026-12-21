@@ -374,7 +374,7 @@ export default function SupportPage() {
     {
       icon: CalendarDays,
       title: 'Đổi / hủy lịch hẹn',
-      text: 'Miễn phí trước 2 giờ, thao tác trong mục Lịch hẹn hoặc tài khoản.',
+      text: 'Miễn phí trước giờ hẹn tối thiểu 60 phút, thao tác trong mục Lịch hẹn hoặc tài khoản.',
       link: { label: 'Quản lý lịch', to: accountTarget },
     },
     {

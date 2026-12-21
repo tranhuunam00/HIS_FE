@@ -42,10 +42,3 @@ export const VIETQR_BANK_BIN = {
   Agribank: '970405',
   Sacombank: '970403',
 };
-
-/** Tài khoản nhận mặc định (giữ như cấu hình cũ) khi chi nhánh chưa khai báo ngân hàng. */
-export const DEFAULT_VIETQR_ACCOUNT = {
-  bankName: 'BIDV',
-  bankAccountNo: '2152486504',
-  bankAccountName: 'TRAN HUU NAM',
-};
