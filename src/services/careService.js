@@ -23,6 +23,10 @@ export const careService = {
   addScreening: async (patientId, data) => (await api.post(`/care/patients/${patientId}/screenings`, data)).data,
   listVitals: async (patientId, params = {}) => (await api.get(`/care/patients/${patientId}/vitals`, { params })).data,
 
+  /* Gọi hỏi thăm 48h sau khám (mục 2.6) */
+  listFollowUpCalls: async (status) => (await api.get('/care/follow-up-calls', { params: { status } })).data,
+  updateFollowUpCall: async (id, data) => (await api.patch(`/care/follow-up-calls/${id}`, data)).data,
+
   /* Hồ sơ cá nhân nhân viên (trang 60–61) */
   getMyProfile: async () => (await api.get('/care/me/profile')).data,
   updateMyProfile: async (data) => (await api.patch('/care/me/profile', data)).data,

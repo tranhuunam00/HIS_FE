@@ -76,6 +76,7 @@ import { websiteRoutes } from './modules/website/routes';
 import CarePanelPage from './modules/care/pages/CarePanelPage';
 import PatientChartPage from './modules/care/pages/PatientChartPage';
 import ReferralsPage from './modules/care/pages/ReferralsPage';
+import FollowUpCallsPage from './modules/care/pages/FollowUpCallsPage';
 import PreventionPage from './modules/care/pages/PreventionPage';
 import CareReportsPage from './modules/care/pages/CareReportsPage';
 import StaffProfilePage from './modules/care/pages/StaffProfilePage';
@@ -367,6 +368,7 @@ function AdminLayout() {
         { key: CARE_ROUTES.PANEL, icon: <AppstoreOutlined />, label: menuLink(CARE_ROUTES.PANEL, 'Bảng điều khiển hộ'), roles: CARE_ROLES },
         { key: CARE_ROUTES.CHART, icon: <FileSearchOutlined />, label: menuLink(CARE_ROUTES.CHART, 'Bệnh án điện tử'), roles: CARE_ROLES },
         { key: CARE_ROUTES.REFERRALS, icon: <LinkOutlined />, label: menuLink(CARE_ROUTES.REFERRALS, 'Chuyển tuyến'), roles: CARE_ROLES },
+        { key: CARE_ROUTES.FOLLOW_UP_CALLS, icon: <PhoneOutlined />, label: menuLink(CARE_ROUTES.FOLLOW_UP_CALLS, 'Gọi hỏi thăm sau khám'), roles: CARE_ROLES },
         // Bác sĩ/điều dưỡng xem lịch hẹn (chỉ đọc); lễ tân có canManageAppointment để đặt/sửa
         { key: '/admin/appointments', icon: <CalendarOutlined />, label: menuLink('/admin/appointments', 'Lịch hẹn'), permissionField: 'canManageAppointment', roles: CARE_ROLES },
         { key: CARE_ROUTES.PREVENTION, icon: <SafetyOutlined />, label: menuLink(CARE_ROUTES.PREVENTION, 'Tiêm chủng & tầm soát'), roles: CARE_ROLES },
@@ -610,6 +612,7 @@ function AdminLayout() {
               <Route path="care/chart" element={hasRole(CARE_ROLES) ? <PatientChartPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="care/chart/:patientId" element={hasRole(CARE_ROLES) ? <PatientChartPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="care/referrals" element={hasRole(CARE_ROLES) ? <ReferralsPage /> : <Navigate to="/admin/org" replace />} />
+              <Route path="care/follow-up-calls" element={hasRole(CARE_ROLES) ? <FollowUpCallsPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="care/prevention" element={hasRole(CARE_ROLES) ? <PreventionPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="care/telehealth" element={hasRole(CARE_ROLES) ? <TelehealthChatPage /> : <Navigate to="/admin/org" replace />} />
               <Route path="pharmacy" element={hasRole(['DOCTOR', 'NURSE', 'TECHNICIAN', 'RECEPTION', 'ACCOUNTANT', 'ADMIN']) ? <PharmacyPage /> : <Navigate to="/admin/org" replace />} />

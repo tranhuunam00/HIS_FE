@@ -4,6 +4,7 @@ export const CARE_ROUTES = {
   PANEL: '/admin/care',
   CHART: '/admin/care/chart',
   REFERRALS: '/admin/care/referrals',
+  FOLLOW_UP_CALLS: '/admin/care/follow-up-calls',
   PREVENTION: '/admin/care/prevention',
   TELEHEALTH: '/admin/care/telehealth',
   REPORTS: '/admin/care/reports',
