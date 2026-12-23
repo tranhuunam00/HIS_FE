@@ -277,6 +277,8 @@ export const webApi = {
 
   /** Dịch vụ & kết quả của một lượt khám (API dành cho bệnh nhân, kiểm tra quyền sở hữu). */
   getVisitServices: (visitId) => request(`/visits/${encodeURIComponent(visitId)}/services`),
+  getResultFileLink: (visitId, itemId, fileId) =>
+    request(`/visits/${encodeURIComponent(visitId)}/services/${encodeURIComponent(itemId)}/files/${encodeURIComponent(fileId)}`),
 
   /** Bệnh nhân tự hủy lịch hẹn (backend chặn khi còn dưới 60 phút). */
   cancelAppointment: (id, reason) => request(`/appointments/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { reason: reason || undefined } }),

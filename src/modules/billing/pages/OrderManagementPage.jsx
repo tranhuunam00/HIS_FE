@@ -25,6 +25,7 @@ import useDradsStates from '../components/useDradsStates';
 import DradsReadButton from '../components/DradsReadButton';
 import DradsResultInfo from '../components/DradsResultInfo';
 import './CashierPage.css';
+import ResultFilesUploader from '../components/ResultFilesUploader';
 import './OrderManagementPage.css';
 
 const { Text } = Typography;
@@ -1300,6 +1301,7 @@ export default function OrderManagementPage() {
           onChange={(e) => setResultNotes(e.target.value)}
           placeholder="Kết quả xét nghiệm, mô tả hình ảnh, kết luận…"
         />
+        {order?.id && selectedOrderItem?.id && <ResultFilesUploader key={selectedOrderItem.id} orderId={order.id} itemId={selectedOrderItem.id} />}
       </Modal>
     </PageContainer>
   );

@@ -191,6 +191,19 @@ function AppointmentModal({ appointment: a, branch, onClose, onCancelled }) {
 }
 
 /** Chi tiết một lượt khám: bác sĩ, chẩn đoán, lời dặn, chỉ số, kết quả dịch vụ, đơn thuốc (như app). */
+/** Mở tệp kết quả qua link tạm (mở tab trước để trình duyệt không chặn popup). */
+async function openResultFile(visitId, itemId, fileId) {
+  const tab = window.open('', '_blank');
+  try {
+    const link = await webApi.getResultFileLink(visitId, itemId, fileId);
+    if (tab) tab.location.href = link.url;
+    else window.open(link.url, '_blank', 'noopener');
+  } catch {
+    tab?.close();
+    window.alert('Chưa mở được tệp kết quả, vui lòng thử lại.');
+  }
+}
+
 function VisitModal({ visit: v, dob, onClose }) {
   const [order, setOrder] = useState(undefined);
   useEffect(() => {
@@ -275,6 +288,18 @@ function VisitModal({ visit: v, dob, onClose }) {
                         }
                       >
                         {done ? i.resultNotes || 'Đã thực hiện' : <Pill tone="amber">Chưa có kết quả</Pill>}
+                        {done &&
+                          i.resultFiles?.map((f) => (
+                            <button
+                              key={f.id}
+                              type="button"
+                              className="w-link"
+                              style={{ display: 'block', marginTop: 4 }}
+                              onClick={() => openResultFile(v.id, i.id, f.id)}
+                            >
+                              📎 {f.fileName}
+                            </button>
+                          ))}
                       </Row>
                     );
                   })}
