@@ -11,6 +11,7 @@ import '../care.css';
 
 const FOLLOW_UP_DAYS = 14;
 const DEFAULT_BP_THRESHOLD = { sys: 140, dia: 90 };
+const SOAP_FIELDS = ['subjective', 'objective', 'assessment', 'plan'];
 const ADHERENCE_WINDOW_DAYS = 14;
 
 const VITAL_CARDS = [
@@ -109,7 +110,7 @@ function PatientChart({ patientId }) {
   const [diagnoses, setDiagnoses] = useState([]);
   const [dxDirty, setDxDirty] = useState(false);
   const [icdOptions, setIcdOptions] = useState([]);
-  const [opts, setOpts] = useState({ updateMeds: true, threshold: true, followUp: false });
+  const [opts, setOpts] = useState({ threshold: true, followUp: false });
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -140,6 +141,17 @@ function PatientChart({ patientId }) {
   const latest = useMemo(() => Object.fromEntries((chart?.latestVitals || []).map((v) => [v.type, v])), [chart]);
   const openAlert = chart?.alerts.find((a) => a.status === 'OPEN');
   const visit = chart?.timeline.find((t) => t.kind === 'VISIT' && t.refId === record?.visitId);
+  // Không có tự lưu: báo rõ khi còn thay đổi chưa bấm "Lưu nháp"
+  const dirty = dxDirty || SOAP_FIELDS.some((k) => (form[k] || '') !== (record?.[k] || ''));
+  useEffect(() => {
+    if (!dirty || record?.status === 'FINALIZED') return undefined;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, record?.status]);
 
   const searchIcd = async (q) => {
     if (!q) return setIcdOptions([]);
@@ -193,7 +205,7 @@ function PatientChart({ patientId }) {
       } else {
         message.success('Đã lưu nháp');
       }
-      load();
+      await load();
     } catch (err) {
       message.error(apiError(err, 'Không lưu được bệnh án'));
     } finally {
@@ -355,7 +367,9 @@ function PatientChart({ patientId }) {
                 <span className="dcp-card__title">
                   Lượt khám {ddmm(visit?.at || record.updatedAt)} · {visit?.title || 'Khám bệnh'}
                 </span>
-                <span className="dcp-card__hint">{editable ? `Tự lưu ${hhmm(new Date())}` : 'Đã hoàn tất · chỉ xem'}</span>
+                <span className="dcp-card__hint" style={editable && dirty ? { color: '#b45309' } : undefined}>
+                  {!editable ? 'Đã hoàn tất · chỉ xem' : dirty ? 'Có thay đổi chưa lưu' : `Đã lưu ${hhmm(record.updatedAt)}`}
+                </span>
               </div>
               <div className="dcp-soap">
                 <div>
@@ -421,7 +435,13 @@ function PatientChart({ patientId }) {
                   <div className="dcp-dx">
                     {diagnoses.map((d, i) => (
                       <span key={d.icd10Id || d.name} className={`dcp-dx__chip${d.isPrimary ? ' is-primary' : ''}`}>
-                        <b>ICD-10 {d.code || '—'}</b> · {d.name}
+                        {d.code ? (
+                          <>
+                            <b>ICD-10 {d.code}</b> · {d.name}
+                          </>
+                        ) : (
+                          <b>{d.name}</b>
+                        )}
                         {editable && (
                           <button type="button" className="dcp-link" style={{ marginLeft: 6, textDecoration: 'none' }} onClick={() => removeDiagnosis(i)} aria-label="Xoá chẩn đoán">
                             ×
@@ -451,9 +471,6 @@ function PatientChart({ patientId }) {
                   </div>
                   <Input.TextArea rows={3} disabled={!editable} value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })} />
                   <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 8 }}>
-                    <Checkbox disabled={!editable} checked={opts.updateMeds} onChange={(e) => setOpts({ ...opts, updateMeds: e.target.checked })}>
-                      Cập nhật đơn thuốc &amp; nhắc uống
-                    </Checkbox>
                     <Checkbox disabled={!editable} checked={opts.threshold} onChange={(e) => setOpts({ ...opts, threshold: e.target.checked })}>
                       Ngưỡng cảnh báo HA ≥ {DEFAULT_BP_THRESHOLD.sys}/{DEFAULT_BP_THRESHOLD.dia}
                     </Checkbox>
