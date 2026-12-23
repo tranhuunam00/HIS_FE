@@ -23,6 +23,7 @@ const loadIceServers = async () => {
 import { apiError, ddmm, hhmm } from '../careUtils';
 import { acquireLocalMedia, describeCameraError } from '../localMedia';
 import { startRingbackTone, stopRingbackTone, unlockCallAudio } from '../../../utils/callTone';
+import TelehealthConditionsModal from '../components/TelehealthConditionsModal';
 import '../care.css';
 
 /**
@@ -55,6 +56,8 @@ export default function TelehealthChatPage() {
   const [mic, setMic] = useState(true);
   const [cam, setCam] = useState(true);
   const [callSummary, setCallSummary] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [conditionsOpen, setConditionsOpen] = useState(false);
 
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
@@ -83,7 +86,13 @@ export default function TelehealthChatPage() {
   }, [message]);
 
   useEffect(() => {
-    authAdminService.getCurrentUser().then((u) => setMyStaffId(u?.staffId || null)).catch(() => {});
+    authAdminService
+      .getCurrentUser()
+      .then((u) => {
+        setMyStaffId(u?.staffId || null);
+        setIsAdmin(u?.roleName === 'ADMIN');
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -465,6 +474,7 @@ export default function TelehealthChatPage() {
           <h1 className="dcp-head__title">Khám từ xa WebRTC &amp; Chat điều phối</h1>
         </div>
         <Space>
+          <Button onClick={() => setConditionsOpen(true)}>Danh mục bệnh khám từ xa</Button>
           <Tag color={pushStatus.fcmConfigured ? 'green' : 'default'}>
             {pushStatus.fcmConfigured ? 'FCM Push đã bật' : 'WebSocket In-App (chưa cấu hình FCM)'}
           </Tag>
@@ -560,6 +570,7 @@ export default function TelehealthChatPage() {
                         </div>
                         <div className="dcp-muted" style={{ fontSize: 11.5, margin: '4px 0 8px' }}>
                           {ddmm(s.createdAt)} {hhmm(s.createdAt)}
+                          {s.conditionName ? ` · Lý do: ${s.conditionName}` : ''}
                           {s.durationSeconds != null ? ` · ${s.durationSeconds}s` : ''}
                           {s.messageCount > 0 ? ` · 💬 ${s.messageCount}` : ''}
                           {s.fileCount > 0 ? ` · 📎 ${s.fileCount}` : ''}
@@ -594,6 +605,7 @@ export default function TelehealthChatPage() {
                     {peerConnected ? '● Đang kết nối P2P với người bệnh' : '○ Đang chờ người bệnh tham gia'}
                   </Tag>
                   <b style={{ marginLeft: 8 }}>{activeSession.patientName ? `${activeSession.patientName} · ` : ''}Phòng {activeSession.roomCode}</b>
+                  {activeSession.conditionName && <div style={{ fontSize: 12, marginTop: 4, opacity: 0.85 }}>Lý do khám: {activeSession.conditionName}</div>}
                 </div>
                 <Space>
                   <Button
@@ -708,6 +720,7 @@ export default function TelehealthChatPage() {
           </>
         )}
       </Modal>
+      <TelehealthConditionsModal open={conditionsOpen} onClose={() => setConditionsOpen(false)} canEdit={isAdmin} />
     </div>
   );
 }

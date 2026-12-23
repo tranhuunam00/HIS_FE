@@ -16,6 +16,9 @@ export const realtimeService = {
   getTranscript: (id) => api.get(`/realtime/telehealth/sessions/${id}/transcript`).then((r) => r.data),
   endSession: (id, body) => api.patch(`/realtime/telehealth/sessions/${id}/end`, body).then((r) => r.data),
   getPushStatus: () => api.get('/realtime/push-status').then((r) => r.data),
+  listTelehealthConditions: () => api.get('/realtime/telehealth/conditions').then((r) => r.data),
+  createTelehealthCondition: (body) => api.post('/realtime/telehealth/conditions', body).then((r) => r.data),
+  updateTelehealthCondition: (id, body) => api.patch(`/realtime/telehealth/conditions/${id}`, body).then((r) => r.data),
   getIceServers: () => api.get('/realtime/ice-servers').then((r) => r.data),
   getRatingSummary: (doctorId) => api.get('/realtime/ratings/summary', { params: { doctorId } }).then((r) => r.data),
 };
