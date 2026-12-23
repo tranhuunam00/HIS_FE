@@ -13,6 +13,14 @@ export const APPOINTMENT_STATUS_META = {
   CANCELLED: { label: 'Đã hủy', color: 'default' },
 };
 
+/** Hình thức khám của lịch hẹn (VISIT_MODE ở backend). */
+export const VISIT_MODE_META = {
+  CLINIC: { label: 'Tại phòng khám', color: 'default' },
+  HOME: { label: 'Tại nhà', color: 'orange' },
+  REHAB: { label: 'Phục hồi chức năng', color: 'purple' },
+  REMOTE: { label: 'Từ xa', color: 'geekblue' },
+};
+
 export const VISIT_STATUS_META = {
   ADMITTED: { label: 'Mới tiếp đón', color: 'blue' },
   WAITING: { label: 'Đang chờ', color: 'gold' },

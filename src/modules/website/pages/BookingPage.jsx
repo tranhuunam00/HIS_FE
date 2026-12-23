@@ -182,7 +182,7 @@ export default function BookingPage() {
     let patientDob;
     const dm = DOB_PATTERN.exec(dob);
     if (!usesProfile && dm) patientDob = `${dm[3]}-${dm[2]}-${dm[1]}`;
-    // Backend chưa có trường hình thức/nhu cầu: ghi vào ghi chú để lễ tân, điều phối thấy (như app bệnh nhân)
+    // Hình thức khám có trường riêng (visitMode); nhu cầu vẫn ghi vào ghi chú cho lễ tân
     const dto = {
       patientId: usesProfile ? profile.id : undefined,
       branchId,
@@ -191,7 +191,8 @@ export default function BookingPage() {
       appointmentDate: date,
       startTime: time,
       endTime: toHHMM(h * 60 + m + SLOT_MINUTES),
-      notes: `[${modeInfo.title}] [${need}] ${symptoms.trim()}`,
+      notes: `[${need}] ${symptoms.trim()}`,
+      visitMode: modeInfo.code,
       symptomImages: symptomImages.length ? symptomImages : undefined,
       phone: phone.replace(/\D/g, ''),
       patientFullName: usesProfile ? undefined : fullName.trim(),

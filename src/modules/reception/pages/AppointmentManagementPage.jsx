@@ -15,7 +15,7 @@ import { medicalService } from '../../../services/medicalService';
 import CheckInModal from '../components/CheckInModal';
 import { PageContainer, PageHeader, SectionCard, EmptyState, StatusTag } from '../../../components/Page/Page';
 import usePermissions, { getActiveBranchId } from '../../../hooks/usePermissions';
-import { APPOINTMENT_STATUS_META } from '../../../constants/status';
+import { APPOINTMENT_STATUS_META, VISIT_MODE_META } from '../../../constants/status';
 import { DEFAULT_PAGE_SIZE } from '../../../constants/app';
 import { API_DATE_FORMAT, DATE_FORMAT, getAge, formatTime, EMPTY_TEXT } from '../../../utils/format';
 
@@ -35,6 +35,9 @@ const TIME_FORMAT = 'HH:mm';
 const PHONE_PATTERN = /^[0-9]{10}$/;
 const EDITABLE_STATUSES = ['BOOKED', 'CONFIRMED'];
 const STATUS_FILTER_ALL = 'ALL';
+const MODE_FILTER_ALL = 'ALL';
+const DEFAULT_VISIT_MODE = 'CLINIC';
+const VISIT_MODE_OPTIONS = Object.entries(VISIT_MODE_META).map(([value, m]) => ({ value, label: m.label }));
 
 const FILTER_MODES = [
   { value: 'day', label: 'Ngày' },
@@ -74,6 +77,7 @@ export default function AppointmentManagementPage() {
   const [filterDate, setFilterDate] = useState(dayjs());
   const [filterRange, setFilterRange] = useState([dayjs(), dayjs()]);
   const [filterStatus, setFilterStatus] = useState(STATUS_FILTER_ALL);
+  const [filterVisitMode, setFilterVisitMode] = useState(MODE_FILTER_ALL);
 
   const [editorVisible, setEditorVisible] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState(null);
@@ -160,7 +164,11 @@ export default function AppointmentManagementPage() {
     return counts;
   }, [data]);
 
-  const visibleData = filterStatus === STATUS_FILTER_ALL ? data : data.filter((a) => a.status === filterStatus);
+  const visibleData = data.filter(
+    (a) =>
+      (filterStatus === STATUS_FILTER_ALL || a.status === filterStatus) &&
+      (filterVisitMode === MODE_FILTER_ALL || (a.visitMode || DEFAULT_VISIT_MODE) === filterVisitMode),
+  );
 
   const resetPatientLookup = () => {
     setPatientRegStatus(null);
@@ -183,7 +191,7 @@ export default function AppointmentManagementPage() {
   const handleAdd = () => {
     setSelectedAppointment(null);
     form.resetFields();
-    form.setFieldsValue({ appointmentDate: filterDate, startTime: suggestStartTime(filterDate) });
+    form.setFieldsValue({ appointmentDate: filterDate, startTime: suggestStartTime(filterDate), visitMode: DEFAULT_VISIT_MODE });
     resetPatientLookup();
     setFormSpecialtyId(undefined);
     setEditorVisible(true);
@@ -205,6 +213,7 @@ export default function AppointmentManagementPage() {
       appointmentDate: dayjs(record.appointmentDate),
       startTime: record.startTime ? dayjs(record.startTime, TIME_FORMAT) : null,
       notes: record.notes || '',
+      visitMode: record.visitMode || DEFAULT_VISIT_MODE,
     });
     setEditorVisible(true);
   };
@@ -291,6 +300,7 @@ export default function AppointmentManagementPage() {
         startTime: start.format(TIME_FORMAT),
         endTime: start.add(APPOINTMENT_SLOT_MINUTES, 'minute').format(TIME_FORMAT),
         notes: values.notes || undefined,
+        visitMode: values.visitMode || DEFAULT_VISIT_MODE,
         phone: values.patientPhone,
       };
 
@@ -367,7 +377,14 @@ export default function AppointmentManagementPage() {
       key: 'service',
       render: (r) => (
         <div style={{ lineHeight: 1.35 }}>
-          <div>{r.service?.name || 'Khám tổng quát'}</div>
+          <div>
+            {r.service?.name || 'Khám tổng quát'}
+            {r.visitMode && r.visitMode !== DEFAULT_VISIT_MODE && VISIT_MODE_META[r.visitMode] && (
+              <Tag color={VISIT_MODE_META[r.visitMode].color} style={{ marginInlineStart: 6 }}>
+                {VISIT_MODE_META[r.visitMode].label}
+              </Tag>
+            )}
+          </div>
           <Text type="secondary" style={{ fontSize: 12 }}>{r.doctor?.fullName || 'Chưa chỉ định bác sĩ'}</Text>
         </div>
       ),
@@ -493,7 +510,18 @@ export default function AppointmentManagementPage() {
             )}
           </Space>
         }
-        extra={<Segmented size="small" options={statusOptions} value={filterStatus} onChange={setFilterStatus} />}
+        extra={
+          <Space wrap>
+            <Select
+              size="small"
+              style={{ minWidth: 170 }}
+              value={filterVisitMode}
+              onChange={setFilterVisitMode}
+              options={[{ value: MODE_FILTER_ALL, label: 'Mọi hình thức khám' }, ...VISIT_MODE_OPTIONS]}
+            />
+            <Segmented size="small" options={statusOptions} value={filterStatus} onChange={setFilterStatus} />
+          </Space>
+        }
       >
         <Table
           dataSource={visibleData}
@@ -642,6 +670,10 @@ export default function AppointmentManagementPage() {
               </Form.Item>
             </Col>
           </Row>
+
+          <Form.Item name="visitMode" label="Hình thức khám">
+            <Segmented block options={VISIT_MODE_OPTIONS} />
+          </Form.Item>
 
           <Form.Item name="notes" label="Ghi chú">
             <Input.TextArea placeholder="Triệu chứng hoặc yêu cầu đặc biệt của bệnh nhân" autoSize={{ minRows: 2, maxRows: 4 }} />

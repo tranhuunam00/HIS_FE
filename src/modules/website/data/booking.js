@@ -1,11 +1,14 @@
 /** Lựa chọn của luồng đặt lịch trên website (dùng chung ý nghĩa với app bệnh nhân). */
 
 export const BOOKING_MODES = [
-  { key: 'clinic', title: 'Tại phòng khám', sub: 'Chi nhánh D-CARE gần nhất, không cần chờ lâu.' },
-  { key: 'home', title: 'Tại nhà', sub: 'Bác sĩ / điều dưỡng đến khám, lấy mẫu xét nghiệm.' },
-  { key: 'rehab', title: 'Phục hồi chức năng', sub: 'Tập phục hồi tại nhà hoặc tại phòng khám.' },
-  { key: 'remote', title: 'Tư vấn từ xa', sub: 'Chat, gọi thoại hoặc video với bác sĩ.' },
+  { key: 'clinic', code: 'CLINIC', title: 'Tại phòng khám', sub: 'Chi nhánh D-CARE gần nhất, không cần chờ lâu.' },
+  { key: 'home', code: 'HOME', title: 'Tại nhà', sub: 'Bác sĩ / điều dưỡng đến khám, lấy mẫu xét nghiệm.' },
+  { key: 'rehab', code: 'REHAB', title: 'Phục hồi chức năng', sub: 'Tập phục hồi tại nhà hoặc tại phòng khám.' },
+  { key: 'remote', code: 'REMOTE', title: 'Tư vấn từ xa', sub: 'Chat, gọi thoại hoặc video với bác sĩ.' },
 ];
+
+/** Nhãn hình thức khám theo mã backend (VISIT_MODE). */
+export const VISIT_MODE_LABELS = { CLINIC: 'Tại phòng khám', HOME: 'Tại nhà', REHAB: 'Phục hồi chức năng', REMOTE: 'Từ xa' };
 
 export const BOOKING_NEEDS = ['Khám bệnh', 'Tầm soát', 'Tiêm chủng', 'Bệnh mạn tính'];
 
