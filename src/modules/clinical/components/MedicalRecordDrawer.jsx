@@ -15,6 +15,7 @@ import {
   RECORD_STATUS_META, ALLERGEN_TYPE_OPTIONS, ALLERGEN_TYPE_LABEL, ALLERGY_SEVERITY_META, ALLERGY_SEVERITY_OPTIONS,
   findAllergyConflicts,
 } from '../constants';
+import { finalizeMessage } from '../followUpMessage';
 import './MedicalRecordDrawer.css';
 
 
@@ -334,8 +335,8 @@ export default function MedicalRecordDrawer({ open, visit, canEdit, onClose, onC
         setItems((prev) => prev.map((i, idx) => (reasons[idx] ? { ...i, allergyOverrideReason: reasons[idx] } : i)));
       }
       if (finalize) {
-        await clinicalService.finalizeMedicalRecord(visit.id);
-        message.success('Đã hoàn tất bệnh án');
+        const done = await clinicalService.finalizeMedicalRecord(visit.id);
+        message.success(finalizeMessage(done), done?.followUpAppointment ? 6 : 3);
       } else {
         message.success('Đã lưu bệnh án');
       }

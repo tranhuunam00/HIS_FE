@@ -6,6 +6,7 @@ import { clinicalService } from '../../../services/clinicalService';
 import { medicalService } from '../../../services/medicalService';
 import { patientService } from '../../../services/patientService';
 import { CARE_ROUTES, TIER, apiError, assetUrl, ddmm, genderLabel, hhmm, initials, vitalText } from '../careUtils';
+import { finalizeMessage } from '../../clinical/followUpMessage';
 import '../care.css';
 
 const FOLLOW_UP_DAYS = 14;
@@ -186,8 +187,12 @@ function PatientChart({ patientId }) {
     try {
       await clinicalService.saveMedicalRecord(record.visitId, payload());
       await applyThreshold();
-      if (finalize) await clinicalService.finalizeMedicalRecord(record.visitId);
-      message.success(finalize ? 'Đã ký số & hoàn tất bệnh án' : 'Đã lưu nháp');
+      if (finalize) {
+        const done = await clinicalService.finalizeMedicalRecord(record.visitId);
+        message.success(finalizeMessage(done, 'Đã ký số & hoàn tất bệnh án'), done?.followUpAppointment ? 6 : 3);
+      } else {
+        message.success('Đã lưu nháp');
+      }
       load();
     } catch (err) {
       message.error(apiError(err, 'Không lưu được bệnh án'));
