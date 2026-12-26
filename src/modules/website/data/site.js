@@ -10,6 +10,10 @@ export const WEB_ROUTES = {
   LOGIN: '/dang-nhap',
   ACCOUNT: '/tai-khoan',
   PACKAGES: '/goi-dich-vu',
+  HOME_CARE: '/kham-tai-nha',
+  SPECIALIST: '/kham-chuyen-khoa',
+  GENERAL: '/kham-tong-quat',
+  TELEHEALTH: '/kham-tu-xa',
   DOCTORS: '/bac-si',
   BRANCHES: '/chi-nhanh',
   ABOUT: '/gioi-thieu',
@@ -22,8 +26,8 @@ export const WEB_ROUTES = {
 
 export const TOP_LINKS = [
   { label: 'Chính sách bảo mật', to: `${WEB_ROUTES.POLICY}#bao-mat` },
-  { label: 'Chính sách thanh toán', to: `${WEB_ROUTES.POLICY}#thanh-toan` },
-  { label: 'Chính sách hoàn tiền', to: `${WEB_ROUTES.POLICY}#hoan-tien` },
+  { label: 'Chính sách thanh toán', to: `${WEB_ROUTES.POLICY}/thanh-toan#thanh-toan` },
+  { label: 'Chính sách hoàn tiền', to: `${WEB_ROUTES.POLICY}/thanh-toan#hoan-tien` },
   { label: 'Kiểm soát chất lượng', to: WEB_ROUTES.QUALITY },
 ];
 
@@ -67,8 +71,8 @@ export const FOOTER_COLUMNS = [
     title: 'Chính sách',
     links: [
       { label: 'Bảo mật', to: `${WEB_ROUTES.POLICY}#bao-mat` },
-      { label: 'Thanh toán', to: `${WEB_ROUTES.POLICY}#thanh-toan` },
-      { label: 'Hoàn tiền', to: `${WEB_ROUTES.POLICY}#hoan-tien` },
+      { label: 'Thanh toán', to: `${WEB_ROUTES.POLICY}/thanh-toan#thanh-toan` },
+      { label: 'Hoàn tiền', to: `${WEB_ROUTES.POLICY}/thanh-toan#hoan-tien` },
       { label: 'Kiểm soát chất lượng', to: WEB_ROUTES.QUALITY },
     ],
   },
@@ -114,10 +118,10 @@ export const FAMILY_DOCTOR_STEPS = [
   { strong: 'Chọn gói năm', rest: ' và thanh toán trực tuyến' },
 ];
 
-/** Ảnh minh họa bác sĩ (cắt từ thiết kế) – chọn theo giới tính. */
+/** Ảnh minh họa bác sĩ theo bản thiết kế – dùng khi bác sĩ chưa có ảnh thật, chọn theo giới tính. */
 export const DOCTOR_ART = {
-  FEMALE: ['/website/doctor-1.webp', '/website/doctor-3.webp'],
-  MALE: ['/website/doctor-2.webp'],
+  FEMALE: ['/website/d/bed8d5e756bf.jpg', '/website/d/a286e0ec0e14.jpg'],
+  MALE: ['/website/d/a6748167432f.jpg'],
 };
 
 /** Vòng chuyển tuyến 4 bước. */

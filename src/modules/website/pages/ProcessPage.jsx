@@ -16,7 +16,7 @@ const KINDS = {
     eyebrow: 'Kiểm soát chất lượng · Quy trình chuẩn',
     crumbs: [
       { label: 'Chính sách', to: WEB_ROUTES.POLICY },
-      { label: 'Kiểm soát chất lượng', to: `${WEB_ROUTES.POLICY}#kiem-soat-chat-luong` },
+      { label: 'Kiểm soát chất lượng', to: WEB_ROUTES.QUALITY },
     ],
     codeLabel: 'Mã quy trình',
     stepsLabel: 'bước chuẩn',
@@ -43,6 +43,42 @@ const bookingLink = (c) => {
   const mode = /phuc-hoi/.test(c.slug) ? 'rehab' : c.meta?.bookingMode || 'clinic';
   return `${WEB_ROUTES.BOOKING}?mode=${mode}`;
 };
+
+/** Clip thật theo thiết kế (public/website/d): slug → [video, poster]. Thiếu thì dùng clip mô phỏng theo sơ đồ. */
+const CLIPS = {
+  'huong-dan-dat-lich': ['54b67cf6d5dc', 'b5f2a7a92c9c'],
+  'huong-dan-thanh-toan': ['b48c8b7fa4f2', '001a8a1d308d'],
+  'huong-dan-bhyt': ['b15f0ece5b4e', 'b8c8d988a5f2'],
+  'kham-tai-phong-kham': ['d74dc4c5253c', '550cae35c0ca'],
+  'kham-tai-nha': ['ac8a7f9113b3', 'e5230b78d48e'],
+  'kham-tu-xa': ['86158c5103fe', '8bd9025e866e'],
+  'lay-mau-xet-nghiem-tai-nha': ['01ece35e8a33', 'a459edfb2022'],
+  'sieu-am-tai-nha': ['95e000f161f1', 'c2054402f6f9'],
+  'thay-bang-cat-chi-tai-nha': ['3fef39ac6d12', '07922f0fbabc'],
+  'cham-soc-vet-thuong-tai-nha': ['70961005e3ad', '0f854d5d0055'],
+  'phuc-hoi-chuc-nang-tai-nha': ['0a7202c43117', 'f9a51f6dc4c7'],
+};
+
+function VideoClip({ content, clip }) {
+  return (
+    <div className="w-card w-clip">
+      <video
+        key={content.slug}
+        src={`/website/d/${clip[0]}.mp4`}
+        poster={`/website/d/${clip[1]}.jpg`}
+        controls
+        preload="none"
+        playsInline
+        aria-label={`Clip minh họa ${content.title.toLowerCase()}`}
+        style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: '16px', background: '#11588B', display: 'block' }}
+      />
+      <div className="w-clip__caption">
+        <b>Clip minh họa · {content.steps.length} bước trong khoảng 30 giây</b>
+        <small>Nội dung clip trùng với sơ đồ quy trình bên dưới</small>
+      </div>
+    </div>
+  );
+}
 
 /** Clip minh họa: mở đầu bằng slide cover giống Design rồi tự chạy qua từng bước của sơ đồ. */
 function StepClip({ content, stepsLabel, scope }) {
@@ -126,7 +162,9 @@ function StepClip({ content, stepsLabel, scope }) {
 
 /** PDF trang 23–44: một quy trình chuẩn hoặc một hướng dẫn. kind = QUALITY_PROCESS | GUIDE. */
 export default function ProcessPage({ kind }) {
-  const { slug } = useParams();
+  const { slug: rawSlug } = useParams();
+  // Đường dẫn rút gọn theo thiết kế (/huong-dan/bhyt) trỏ về slug thật (huong-dan-bhyt).
+  const slug = kind === 'GUIDE' && !rawSlug.startsWith('huong-dan-') ? `huong-dan-${rawSlug}` : rawSlug;
   const cfg = KINDS[kind];
   const contact = useContact();
   const item = useAsync(() => webApi.getContent(slug), [slug]);
@@ -235,7 +273,7 @@ export default function ProcessPage({ kind }) {
       )}
 
       <div className="w-proc-top">
-        <StepClip content={c} stepsLabel={cfg.stepsLabel} scope={scope} />
+        {CLIPS[c.slug] ? <VideoClip content={c} clip={CLIPS[c.slug]} /> : <StepClip content={c} stepsLabel={cfg.stepsLabel} scope={scope} />}
         <div className="w-card w-kpis">
           <h3>{meta.kpiTitle || cfg.kpiTitle}</h3>
           {kpis.length === 0 && <p className="w-empty">Đang cập nhật.</p>}

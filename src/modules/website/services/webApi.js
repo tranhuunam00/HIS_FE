@@ -348,6 +348,21 @@ export const webApi = {
     request(`/care/patients/${encodeURIComponent(patientId)}/intakes?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`).then(asList),
 
   saveScreening: (patientId, dto) => request(`/care/patients/${encodeURIComponent(patientId)}/screenings`, { method: 'POST', body: dto }),
+
+  /** Cảnh báo chỉ số / quá hạn của người bệnh (Tổng quan tài khoản). */
+  getAlerts: (patientId) => request(`/care/patients/${encodeURIComponent(patientId)}/alerts`).then(asList),
+
+  /** Phiếu chuyển tuyến điện tử (kèm OTP khi còn hiệu lực). */
+  getReferrals: (patientId) => request(`/care/patients/${encodeURIComponent(patientId)}/referrals`).then(asList),
+
+  /** Sổ tiêm chủng (phòng khám ghi nhận + tự khai báo). */
+  getVaccinations: (patientId) => request(`/care/patients/${encodeURIComponent(patientId)}/vaccinations`).then(asList),
+
+  /** Tự khai báo mũi đã tiêm nơi khác (giống app: vaccineCode = mã mũi trong lịch tiêm). */
+  addVaccination: (patientId, dto) => request(`/care/patients/${encodeURIComponent(patientId)}/vaccinations`, { method: 'POST', body: dto }),
+
+  /** Kết quả tự sàng lọc đã lưu vào hồ sơ. */
+  getScreenings: (patientId) => request(`/care/patients/${encodeURIComponent(patientId)}/screenings`).then(asList),
 };
 
 /** Cache trong phiên cho dữ liệu ít đổi; lỗi thì bỏ cache để lần sau gọi lại. */

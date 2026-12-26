@@ -1,31 +1,56 @@
 /* Website D-CARE (PDF trang 1–44). Mọi lớp bắt đầu bằng .web / .w- để không ảnh hưởng cổng nhân viên (antd). */
 
 .web {
-  --bg: #f2f6f9;
-  --bg-2: #e9eff3;
-  --surface: #ffffff;
-  --surface-2: #f3f7f9;
-  --navy: #0c3060;
-  --navy-2: #123d73;
-  --navy-muted: #8fa6c4;
-  --teal: #057f71;
-  --teal-hover: #046b5f;
-  --teal-text: #ffffff;
-  --mint: #43d5a1;
+  /* Token màu theo thiết kế Bento v4 (17/12/2026) */
+  --bg: #F2F6F9;
+  --surface: #FFFFFF;
+  --surface-2: #EAF1F5;
+  --line: #DAE4EC;
+  --text: #0C2240;
+  --muted: #50637A;
+  --accent: #00857B;
+  --accent-soft: #DDF3EF;
+  --accent-ink: #006B63;
+  --on-accent: #FFFFFF;
+  --brand-navy: #11588B;
+  --brand-blue: #1783BE;
+  --brand-teal: #1AA493;
+  --brand-green: #1AA493;
+  --logo-bg: transparent;
+  --feature: #11588B;
+  --feature-2: #0E4A76;
+  --feature-text: #F2F7FC;
+  --feature-muted: #C9DDEE;
+  --feature-accent: #6FE3CF;
+  --danger: #B42318;
+  --danger-soft: #FDECEA;
+  --warn: #8A5300;
+  --warn-soft: #FDF1DC;
+  --ok: #13795B;
+  --ok-soft: #E1F4EC;
+  --shadow: 0 1px 2px rgba(12,34,64,0.05), 0 8px 24px rgba(12,34,64,0.05);
+
+  /* Tên biến cũ (các thành phần chưa chuyển) trỏ về token mới */
+  --bg-2: var(--surface-2);
+  --navy: var(--feature);
+  --navy-2: var(--feature-2);
+  --navy-muted: var(--feature-muted);
+  --teal: var(--accent);
+  --teal-hover: var(--accent-ink);
+  --teal-text: var(--on-accent);
+  --mint: var(--feature-accent);
   --mint-text: #06261f;
-  --mint-soft: #ddf3f1;
-  --mint-soft-text: #05665b;
-  --border: #e1e7eb;
-  --text: #0d223a;
-  --text-2: #5b6b7d;
-  --text-3: #8a97a6;
-  --red: #b12418;
-  --red-soft: #fde8e6;
-  --amber: #925004;
-  --amber-soft: #fdf0dc;
-  --green: #0c7a4b;
-  --green-soft: #def5e9;
-  --shadow: 0 1px 2px rgba(13, 34, 58, 0.04), 0 8px 24px rgba(13, 34, 58, 0.05);
+  --mint-soft: var(--accent-soft);
+  --mint-soft-text: var(--accent-ink);
+  --border: var(--line);
+  --text-2: var(--muted);
+  --text-3: var(--muted);
+  --red: var(--danger);
+  --red-soft: var(--danger-soft);
+  --amber: var(--warn);
+  --amber-soft: var(--warn-soft);
+  --green: var(--ok);
+  --green-soft: var(--ok-soft);
   --radius: 22px;
 
   min-height: 100vh;
@@ -38,30 +63,57 @@
 }
 
 .web[data-theme='dark'] {
-  --bg: #07111d;
-  --bg-2: #0a1828;
-  --surface: #0e1b2b;
-  --surface-2: #13233650;
-  --navy: #0b2548;
-  --navy-2: #0f2f5a;
-  --navy-muted: #7f97b8;
-  --teal: #2fc2a8;
-  --teal-hover: #4fd0b9;
-  --teal-text: #03231d;
-  --mint: #5fe1b3;
-  --mint-soft: #0e3534;
-  --mint-soft-text: #7fe9cc;
-  --border: #1d2e43;
-  --text: #e8eef5;
-  --text-2: #9fb0c3;
-  --text-3: #6f8399;
-  --red: #ff8a7d;
-  --red-soft: #3a1714;
-  --amber: #f3b765;
-  --amber-soft: #33240f;
-  --green: #6be0a8;
-  --green-soft: #0f3324;
-  --shadow: none;
+  --bg: #07111D;
+  --surface: #0D1B2B;
+  --surface-2: #13253A;
+  --line: #1F3550;
+  --text: #E8F0F8;
+  --muted: #93A7BF;
+  --accent: #2CC4A8;
+  --accent-soft: #0F3433;
+  --accent-ink: #6FDCC6;
+  --on-accent: #04141A;
+  --brand-navy: #E8F0F8;
+  --brand-blue: #4FB3E8;
+  --brand-teal: #2CC4A8;
+  --brand-green: #6FE3CF;
+  --logo-bg: #FFFFFF;
+  --feature: #0B3354;
+  --feature-2: #124266;
+  --feature-text: #E8F0F8;
+  --feature-muted: #9DB6D4;
+  --feature-accent: #6FE3CF;
+  --danger: #FF8A80;
+  --danger-soft: #3A1C1A;
+  --warn: #F2B35B;
+  --warn-soft: #3A2C15;
+  --ok: #5FD3A6;
+  --ok-soft: #0F2E2A;
+  --shadow: 0 0 0 1px rgba(255,255,255,0.02);
+  --mint-text: #03231d;
+}
+
+/* Quy tắc chung của bản thiết kế (helmet) */
+.web h1, .web h2, .web h3, .web h4 { text-wrap: balance; }
+.web p { text-wrap: pretty; hyphens: manual; }
+.web .num { font-variant-numeric: tabular-nums; }
+.web .nav-i, .web .util-i, .web .util-find { transition: background-color .15s, color .15s, box-shadow .15s; }
+.web .nav-i:hover { background: var(--surface-2) !important; color: var(--text) !important; }
+.web .nav-i[aria-current]:hover { background: var(--accent-soft) !important; color: var(--accent-ink) !important; }
+.web .util-i:hover { background: var(--surface) !important; color: var(--text) !important; }
+.web .util-i[aria-current]:hover { color: var(--accent-ink) !important; }
+.web .util-find:hover { filter: brightness(1.08); }
+.web .nav-i:focus-visible, .web .util-i:focus-visible, .web .util-find:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.web .tb { border-collapse: separate; border-spacing: 0; overflow: clip; }
+.web .tb tbody tr:last-child th, .web .tb tbody tr:last-child td { border-bottom: 0; }
+.web .dd { position: relative; }
+.web .dd-menu { display: none; position: absolute; top: 100%; left: 0; padding-top: 8px; z-index: 30; }
+.web .dd:hover .dd-menu, .web .dd:focus-within .dd-menu { display: block; }
+@media (max-width: 900px) {
+  .web .bento { grid-template-columns: repeat(1, minmax(0, 1fr)) !important; }
+  .web .bento > * { grid-column: auto !important; grid-row: auto !important; }
+  .web .hide-sm { display: none !important; }
+  .web .wrap-sm { flex-wrap: wrap !important; }
 }
 
 /* Reset bằng :where() để không lấn độ ưu tiên của các lớp .w-* */
@@ -1169,3 +1221,59 @@ a.w-header__user:hover { color: var(--teal); text-decoration: underline; }
 .w-account__activity { width: 100%; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); }
 .w-account__activity > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .w-account__activity small { color: var(--text-2); font-size: 13px; }
+
+/* ---------- Đầu trang theo thiết kế: nút menu cho màn hình hẹp ---------- */
+.w-site-header .w-menu-btn { display: none; }
+@media (max-width: 900px) {
+  .w-site-header .w-menu-btn { display: inline-flex; }
+}
+.web .w-main { padding-bottom: 0; }
+
+/* W2.1 Đăng nhập: màn hẹp xếp 1 cột, khối thương hiệu gọn lại */
+@media (max-width: 900px) {
+  .web .w-login { grid-template-columns: minmax(0, 1fr) !important; padding: 12px 16px 24px !important; gap: 20px !important; }
+  .web .w-login__brand { padding: 32px 24px !important; gap: 24px !important; border-radius: 24px !important; }
+  .web .w-login__pillars { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* W2.2–W2.6 Tài khoản: màn hẹp thanh bên lên trên, lưới xếp lại */
+@media (max-width: 1100px) {
+  .web .w-acc-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .web .w-acc-ref { grid-template-columns: minmax(0, 1fr) !important; }
+  .web .w-acc-profile { grid-template-columns: 72px minmax(0, 1fr) !important; }
+}
+@media (max-width: 900px) {
+  .web .w-account-shell { grid-template-columns: minmax(0, 1fr) !important; padding: 20px 16px 64px !important; }
+  .web .w-account-shell__side { position: static !important; }
+  .web .w-account-shell__side nav { flex-direction: row !important; overflow-x: auto; }
+  .web .w-account-shell__side nav > * { flex: 0 0 auto; }
+  .web .w-account-shell__side nav [role='separator'] { display: none; }
+  .web .w-acc-grid3, .web .w-acc-grid2, .web .w-acc-declare { grid-template-columns: minmax(0, 1fr) !important; }
+  .web .w-acc-grid3 > *, .web .w-acc-grid2 > * { grid-column: auto !important; }
+  .web .w-acc-ticket { grid-template-columns: minmax(0, 1fr) !important; justify-items: start; }
+}
+@media (max-width: 560px) {
+  .web .w-acc-grid4 { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* W4.2 Thông tin bác sĩ */
+@media (max-width: 900px) {
+  .web .w-dd-slots { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .web .w-dd-review { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@media (max-width: 560px) {
+  .web .w-dd-svc { grid-template-columns: minmax(0, 1fr) !important; }
+  .web .w-dd-row { grid-template-columns: minmax(0, 1fr) !important; gap: 4px !important; }
+  .web .w-dd-days { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .web .w-dd-slots { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
+
+/* W4.3 Đặt lịch */
+@media (max-width: 900px) {
+  .web .w-bk-main { padding: 22px !important; }
+  .web .w-bk-docs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 560px) {
+  .web .w-bk-steps span:last-child { font-size: 11px !important; }
+  .web .w-bk-days { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}
