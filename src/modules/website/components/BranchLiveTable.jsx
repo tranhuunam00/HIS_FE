@@ -72,7 +72,7 @@ export default function BranchLiveTable({ branches, error, title = 'Chi nhánh g
       </div>
       <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: '24px', boxShadow: 'var(--shadow)', overflow: 'hidden' }}>
         <div style={{ overflowX: 'auto' }}>
-          <table className="tb" style={{ width: '100%', minWidth: '1040px', fontSize: '14px', color: 'var(--text)', borderCollapse: 'collapse' }}>
+          <table className="tb w-rtable" style={{ width: '100%', minWidth: '1040px', fontSize: '14px', color: 'var(--text)', borderCollapse: 'collapse' }}>
             <thead>
               <tr>
                 <th scope="col" style={{ ...TH, width: '6%' }}>Mã</th>
@@ -93,22 +93,22 @@ export default function BranchLiveTable({ branches, error, title = 'Chi nhánh g
                 const km = distanceOf?.(b);
                 return (
                   <tr key={b.id} className="is-link" onClick={() => navigate(`${WEB_ROUTES.BOOKING}?branchId=${b.id}&step=2`)} title="Đặt lịch tại chi nhánh này" style={{ cursor: 'pointer' }}>
-                    <td className="num" style={{ ...TD, ...last, color: 'var(--muted)' }}>
+                    <td className="num" data-label="Mã" style={{ ...TD, ...last, color: 'var(--muted)' }}>
                       {b.code || String(i + 1).padStart(2, '0')}
                     </td>
                     <th scope="row" style={{ ...TD, ...last, textAlign: 'left', fontWeight: '600' }}>
                       {b.name}
                       {km && <span style={{ display: 'block', fontSize: '12px', fontWeight: '500', color: 'var(--accent-ink)', marginTop: '2px' }}>{km}</span>}
                     </th>
-                    <td style={{ ...TD, ...last, color: 'var(--muted)', fontSize: '13px' }}>{serviceAreaOf(b) || '—'}</td>
-                    <td style={{ ...TD, ...last, color: 'var(--muted)', fontSize: '13px' }}>{[b.addressDetail, b.district, b.province].filter(Boolean).join(' · ') || 'Đang cập nhật'}</td>
-                    <td style={{ ...TD, ...last, whiteSpace: 'nowrap' }}>
+                    <td data-label="Địa bàn" style={{ ...TD, ...last, color: 'var(--muted)', fontSize: '13px' }}>{serviceAreaOf(b) || '—'}</td>
+                    <td data-label="Địa chỉ" style={{ ...TD, ...last, color: 'var(--muted)', fontSize: '13px' }}>{[b.addressDetail, b.district, b.province].filter(Boolean).join(' · ') || 'Đang cập nhật'}</td>
+                    <td data-label="Giờ làm việc" style={{ ...TD, ...last, whiteSpace: 'nowrap' }}>
                       {hhmm(b.openTime)} – {hhmm(b.closeTime)}
                     </td>
-                    <td className="num" style={{ ...TD, ...last, fontWeight: '600', whiteSpace: 'nowrap' }}>
+                    <td className="num" data-label="Lịch trống hôm nay" style={{ ...TD, ...last, fontWeight: '600', whiteSpace: 'nowrap' }}>
                       {b.freeSlotsToday != null ? `${b.freeSlotsToday} khung giờ` : <span style={{ color: 'var(--muted)', fontWeight: '400' }}>—</span>}
                     </td>
-                    <td style={{ ...TD, ...last }}>
+                    <td data-label="Trạng thái" style={{ ...TD, ...last }}>
                       <LiveStatus branch={b} />
                     </td>
                   </tr>

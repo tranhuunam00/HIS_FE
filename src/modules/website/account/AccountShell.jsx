@@ -104,7 +104,7 @@ export default function AccountShell() {
     member,
     setMemberId,
     reload,
-    displayName: user.name || owner?.fullName || '',
+    displayName: owner?.fullName || user.name || '',
     relation: (p) => relationOf(household, p, owner?.id),
     openAppointment: setOpenAppt,
     openVisit: (visit, patient) => setOpenVisit({ visit, dob: patient?.dob }),

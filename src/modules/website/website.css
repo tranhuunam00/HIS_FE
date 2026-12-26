@@ -1277,3 +1277,85 @@ a.w-header__user:hover { color: var(--teal); text-decoration: underline; }
   .web .w-bk-steps span:last-child { font-size: 11px !important; }
   .web .w-bk-days { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 }
+
+/* ---------- Responsive chung cho màn hẹp ---------- */
+/* Ô lưới không được nở theo nội dung (ảnh, aspect-ratio, chữ dài) mà vượt mép màn hình */
+.web .bento > * { min-width: 0; }
+.w-tool-panel-grid > *, .w-screen-grid > *, .w-intro > *, .w-branches > *, .w-booking > *, .w-auth > * { min-width: 0; }
+/* Banner chào mừng: cao theo tỉ lệ 10:3 của bề ngang khung (tối thiểu 320px) mà không nở bề ngang */
+.web .w-home-banner { aspect-ratio: auto !important; min-height: 0 !important; height: max(320px, (min(100vw, 1280px) - 48px) * 0.3); }
+@media (max-width: 900px) {
+  .web .w-home-banner { height: auto; }
+  .web .w-home-banner__shade { background: linear-gradient(180deg, rgba(10,37,71,0.9) 0%, rgba(10,37,71,0.82) 100%) !important; }
+}
+@media (max-width: 600px) {
+  /* Tiêu đề trang thiết kế cho desktop (48–64px) thu về cỡ đọc được trên điện thoại */
+  .web h1 { font-size: clamp(30px, 8.6vw, 38px) !important; letter-spacing: -1px !important; line-height: 1.12 !important; }
+  /* Thẻ lớn đệm 40–48px theo desktop: thu lại để nội dung đủ chỗ */
+  .web [style*="padding: 48px;"], .web [style*="padding: 40px 48px;"], .web [style*="padding: 56px 56px 48px;"] { padding: 28px 22px !important; }
+  .web [style*="padding: 36px;"] { padding: 24px 20px !important; }
+  .web .w-home-banner > div:not([aria-hidden]) { padding: 28px 22px !important; }
+  .web .w-home-banner p[style*="font-size: 40px"] { font-size: 30px !important; }
+  .web .w-cancer-note { flex-direction: column; align-items: flex-start; gap: 8px; }
+  /* Lưới 2–4 cột chật trên điện thoại: xếp 1 cột */
+  .web .w-stack-sm { grid-template-columns: minmax(0, 1fr) !important; }
+  .web .w-stack-sm > * { grid-column: auto !important; }
+}
+
+/* Đầu trang trên điện thoại: bỏ thanh phụ (đã có trong menu), logo + nút một hàng */
+.w-cta-short { display: none; }
+.w-mobile-nav__theme { cursor: pointer; }
+@media (max-width: 600px) {
+  .w-site-header .w-util-bar { display: none; }
+  .w-site-header .w-head-row { flex-wrap: nowrap !important; gap: 10px !important; padding: 10px 16px !important; }
+  .w-site-header .w-theme-btn { display: none !important; }
+  .w-site-header .w-mobile-nav__theme { display: inline-flex; }
+}
+@media (max-width: 420px) {
+  .w-site-header .w-brand-tag { display: none; }
+  .w-site-header .w-cta-long { display: none; }
+  .w-site-header .w-cta-short { display: inline; }
+}
+
+/* Bảng nhiều cột (danh sách chi nhánh) thành thẻ trên điện thoại */
+@media (max-width: 700px) {
+  .web .w-rtable { min-width: 0 !important; }
+  .web .w-rtable thead { display: none; }
+  .web .w-rtable, .web .w-rtable tbody, .web .w-rtable tr { display: block; width: 100%; }
+  .web .w-rtable tr { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .web .w-rtable tr:last-child { border-bottom: 0; }
+  .web .w-rtable th[scope='row'] { display: block; padding: 0 0 6px !important; border: 0 !important; font-size: 15px; }
+  .web .w-rtable td { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 3px 0 !important; border: 0 !important; text-align: right; white-space: normal !important; }
+  .web .w-rtable td[data-label]::before { content: attr(data-label); flex: none; max-width: 42%; text-align: left; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+  .web .w-rtable td[data-label='Mã'] { display: none; }
+}
+@media (max-width: 600px) {
+  /* Đăng nhập: khối thương hiệu gọn để form hiện sớm */
+  .web .w-login__pillars { display: none !important; }
+}
+@media (max-width: 560px) {
+  /* Tổng quan tài khoản: thẻ lịch hẹn sắp tới xuống dòng thay vì ép chữ */
+  .web .w-next-card { flex-wrap: wrap !important; gap: 14px 16px !important; padding: 20px !important; }
+  .web .w-next-card > :nth-child(2) { flex: 1 1 160px; min-width: 0; }
+  .web .w-next-card > :last-child { margin-left: 0 !important; }
+}
+@media (max-width: 600px) {
+  .w-policy { padding: 20px; }
+  .w-policy__head { flex-direction: column; gap: 10px; }
+  .w-policy__head h2 { font-size: 22px; }
+}
+@media (max-width: 900px) {
+  /* Giới thiệu: lãnh đạo và 12 hội đồng 2 cột thay vì mỗi người một hàng */
+  .web .bento.w-ab-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .web .bento.w-ab-grid > * { grid-column: 1 / -1 !important; }
+  .web .bento.w-ab-grid > .w-ab-half { grid-column: auto !important; }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .web .bento.w-ab-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
+/* Menu chính 6 mục cần ~1260px: hẹp hơn thì dùng nút menu thu gọn để đầu trang không xuống 2 hàng */
+@media (max-width: 1260px) {
+  .w-site-header .w-main-nav { display: none !important; }
+  .w-site-header .w-menu-btn { display: inline-flex; }
+}
+.w-site-header .w-mobile-nav { max-height: calc(100dvh - 64px); overflow-y: auto; }

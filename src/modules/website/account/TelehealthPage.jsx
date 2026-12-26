@@ -166,8 +166,8 @@ export default function TelehealthPage() {
             {shares.map(([k, t, s]) => (
               <label key={k} style={{ display: 'flex', gap: '10px', alignItems: 'center', fontSize: '14px', padding: '10px 12px', border: '1px solid var(--line)', borderRadius: '12px' }}>
                 <input type="checkbox" checked={share[k]} onChange={() => setShare((x) => ({ ...x, [k]: !x[k] }))} style={{ width: '18px', height: '18px', accentColor: 'var(--accent)' }} />
-                <span style={{ flex: '1' }}>{t}</span>
-                <span style={{ fontSize: '12px', color: 'var(--muted)', textAlign: 'right' }}>{s}</span>
+                <span style={{ flex: '1 1 140px', minWidth: '0' }}>{t}</span>
+                <span style={{ fontSize: '12px', color: 'var(--muted)', textAlign: 'right', flex: '0 1 auto', minWidth: '0', maxWidth: '50%' }}>{s}</span>
               </label>
             ))}
           </div>

@@ -242,7 +242,7 @@ export default function DoctorsPage() {
           </div>
           {tab === 0 ? (
             <>
-              <div className="wrap-sm" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1.3fr)', gap: '12px', alignItems: 'end' }}>
+              <div className="wrap-sm w-stack-sm" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1.3fr) minmax(0, 1.3fr)', gap: '12px', alignItems: 'end' }}>
                 <label style={LABEL}>
                   <span>Tên bác sĩ</span>
                   <span style={{ height: '44px', borderRadius: '12px', border: '1px solid var(--line)', background: 'var(--surface)', display: 'flex', alignItems: 'center', gap: '8px', padding: '0 12px' }}>
@@ -290,7 +290,7 @@ export default function DoctorsPage() {
                 ))}
                 {servicesState.data && groups.length === 0 && <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Chưa có dịch vụ được công bố.</span>}
               </div>
-              <div className="wrap-sm" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) auto', gap: '12px', alignItems: 'end' }}>
+              <div className="wrap-sm w-stack-sm" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr) auto', gap: '12px', alignItems: 'end' }}>
                 <label style={LABEL}>
                   <span>2. Dịch vụ</span>
                   <select value={service?.id || ''} onChange={(e) => (setServiceId(e.target.value), setArea(''), setLimit(PAGE))} style={SELECT}>

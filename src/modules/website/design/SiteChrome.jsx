@@ -1,7 +1,7 @@
 /* Thanh đầu trang + chân trang theo thiết kế (giống nhau ở mọi bảng W*, trừ W2.1 Đăng nhập). */
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { LogOut, Menu, X } from 'lucide-react';
+import { LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { A } from './kit';
 import { initials } from './tokens';
 
@@ -92,16 +92,17 @@ export function BrandMark({ size = 'sm' }) {
       </span>
       <span style={{ display: 'flex', flexDirection: 'column', gap: '1px', lineHeight: '1.1' }}>
         <span style={{ fontWeight: '800', fontSize: lg ? '22px' : '18px', letterSpacing: '0.2px', color: 'var(--brand-navy)' }}>D-CARE</span>
-        <span style={{ fontSize: lg ? '13px' : '11px', fontWeight: '500', color: 'var(--accent-ink)', whiteSpace: 'nowrap' }}>An tâm từng nhịp sống</span>
+        <span className="w-brand-tag" style={{ fontSize: lg ? '13px' : '11px', fontWeight: '500', color: 'var(--accent-ink)', whiteSpace: 'nowrap' }}>An tâm từng nhịp sống</span>
       </span>
     </A>
   );
 }
 
-export function ThemeButton({ theme, toggleTheme }) {
+export function ThemeButton({ theme, toggleTheme, className }) {
   return (
     <button
       type="button"
+      className={className}
       onClick={toggleTheme}
       aria-label={theme === 'dark' ? 'Chế độ sáng' : 'Chế độ tối'}
       style={{ width: '40px', height: '40px', borderRadius: '10px', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
@@ -121,7 +122,7 @@ export function ThemeButton({ theme, toggleTheme }) {
 }
 
 /** Menu thu gọn cho màn hình hẹp (thiết kế ẩn menu chính dưới 900px). */
-function MobileMenu({ session, loginTo, onLogout }) {
+function MobileMenu({ session, loginTo, onLogout, theme, toggleTheme }) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const [path, setPath] = useState(location.pathname);
@@ -158,6 +159,11 @@ function MobileMenu({ session, loginTo, onLogout }) {
               {l.label}
             </Link>
           ))}
+          {toggleTheme && (
+            <button type="button" className="w-mobile-nav__theme" onClick={toggleTheme}>
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />} {theme === 'dark' ? 'Chế độ sáng' : 'Chế độ tối'}
+            </button>
+          )}
           {session ? (
             <>
               <Link to="/tai-khoan" className="w-btn w-btn--outline w-btn--block">
@@ -184,7 +190,7 @@ export function SiteHeader({ contact, session, theme, toggleTheme, loginTo, onLo
   const userName = session?.user?.name || session?.user?.fullName || '';
   return (
     <header className="w-site-header" style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--bg)', borderBottom: '1px solid var(--line)' }}>
-      <div style={{ borderBottom: '1px solid var(--line)', background: 'var(--surface-2)' }}>
+      <div className="w-util-bar" style={{ borderBottom: '1px solid var(--line)', background: 'var(--surface-2)' }}>
         <nav aria-label="Menu phụ" style={{ maxWidth: '1280px', margin: '0 auto', padding: '0 24px', minHeight: '36px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '6px 20px' }}>
           <span className="hide-sm" style={{ fontSize: '12px', color: 'var(--muted)' }}>
             {contact.hotline && (
@@ -215,9 +221,9 @@ export function SiteHeader({ contact, session, theme, toggleTheme, loginTo, onLo
           </div>
         </nav>
       </div>
-      <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '12px 24px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px', position: 'relative' }}>
+      <div className="w-head-row" style={{ maxWidth: '1280px', margin: '0 auto', padding: '12px 24px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px', position: 'relative' }}>
         <BrandMark />
-        <nav aria-label="Điều hướng chính" className="hide-sm" style={{ display: 'flex', alignItems: 'center', gap: '0', flex: '1 1 auto' }}>
+        <nav aria-label="Điều hướng chính" className="hide-sm w-main-nav" style={{ display: 'flex', alignItems: 'center', gap: '0', flex: '1 1 auto' }}>
           <A
             href="/"
             className="nav-i"
@@ -250,7 +256,7 @@ export function SiteHeader({ contact, session, theme, toggleTheme, loginTo, onLo
           })}
         </nav>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
-          <ThemeButton theme={theme} toggleTheme={toggleTheme} />
+          <ThemeButton className="w-theme-btn" theme={theme} toggleTheme={toggleTheme} />
           {session ? (
             <>
               <A
@@ -273,9 +279,10 @@ export function SiteHeader({ contact, session, theme, toggleTheme, loginTo, onLo
             </A>
           )}
           <A href="/dat-lich" style={{ height: '40px', padding: '0 16px', borderRadius: '10px', display: 'flex', alignItems: 'center', textDecoration: 'none', fontSize: '14px', fontWeight: '600', color: 'var(--on-accent)', background: 'var(--accent)', whiteSpace: 'nowrap' }}>
-            Đặt lịch khám
+            <span className="w-cta-long">Đặt lịch khám</span>
+            <span className="w-cta-short">Đặt lịch</span>
           </A>
-          <MobileMenu session={session} loginTo={loginTo} onLogout={onLogout} />
+          <MobileMenu session={session} loginTo={loginTo} onLogout={onLogout} theme={theme} toggleTheme={toggleTheme} />
         </div>
       </div>
     </header>

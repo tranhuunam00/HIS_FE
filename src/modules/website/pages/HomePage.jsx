@@ -369,7 +369,7 @@ function ScreeningBlock() {
               </button>
             ))}
           </div>
-          <ul style={{ margin: '0', padding: '0', listStyle: 'none', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}>
+          <ul className="w-stack-sm" style={{ margin: '0', padding: '0', listStyle: 'none', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}>
             {tiles.map((t) => (
               <li key={t.id}>
                 <A href={`${WEB_ROUTES.SCREENING}?tool=${t.id}`} style={{ minHeight: '76px', padding: '12px 14px', borderRadius: '16px', border: '1px solid var(--line)', background: 'var(--bg)', color: 'var(--text)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -515,9 +515,9 @@ export default function HomePage() {
       {/* Banner + giới thiệu + đặt lịch nhanh */}
       <section style={{ maxWidth: '1280px', margin: '0 auto', padding: '32px 24px 0', width: '100%', boxSizing: 'border-box' }}>
         <div className="bento" style={BENTO}>
-          <div style={{ gridColumn: 'span 12', position: 'relative', minHeight: '320px', aspectRatio: '10 / 3', borderRadius: '28px', overflow: 'hidden', background: '#11588B', color: '#F2F7FC', display: 'flex', alignItems: 'center', isolation: 'isolate' }}>
+          <div className="w-home-banner" style={{ gridColumn: 'span 12', position: 'relative', minWidth: '0', minHeight: '320px', aspectRatio: '10 / 3', borderRadius: '28px', overflow: 'hidden', background: '#11588B', color: '#F2F7FC', display: 'flex', alignItems: 'center', isolation: 'isolate' }}>
             <video ref={video} src="/website/d/dfc66e8f2ff1.mp4" poster="/website/d/6d28ece8126e.jpg" autoPlay muted loop playsInline preload="auto" aria-hidden="true" style={{ position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'right center', zIndex: '-2' }} />
-            <div aria-hidden="true" style={{ position: 'absolute', inset: '0', zIndex: '-1', background: 'linear-gradient(90deg, rgba(10,37,71,0.94) 0%, rgba(10,37,71,0.78) 26%, rgba(10,37,71,0) 46%)' }} />
+            <div aria-hidden="true" className="w-home-banner__shade" style={{ position: 'absolute', inset: '0', zIndex: '-1', background: 'linear-gradient(90deg, rgba(10,37,71,0.94) 0%, rgba(10,37,71,0.78) 26%, rgba(10,37,71,0) 46%)' }} />
             <div style={{ padding: '36px 44px', display: 'flex', flexDirection: 'column', gap: '14px', width: '100%', maxWidth: '544px', boxSizing: 'border-box' }}>
               <span style={{ alignSelf: 'flex-start', height: '32px', padding: '0 14px', borderRadius: '999px', background: 'rgba(63,214,163,0.16)', color: '#6FE3CF', fontSize: '14px', fontWeight: '700', display: 'flex', alignItems: 'center' }}>Xin chào!</span>
               <p style={{ margin: '0', fontSize: '40px', lineHeight: '1.1', letterSpacing: '-1.2px', fontWeight: '700', textWrap: 'balance', textAlign: 'left' }}>Chào mừng bạn đến với D-CARE</p>
@@ -599,7 +599,7 @@ export default function HomePage() {
               <h3 style={{ margin: '0', fontSize: '24px', letterSpacing: '-0.5px', fontWeight: '700' }}>Cả nhà trên một ứng dụng</h3>
               <p style={{ margin: '0', fontSize: '15px', lineHeight: '1.6', color: 'var(--muted)', maxWidth: '440px', textAlign: 'justify' }}>Đổi thành viên 1 chạm, nhắc uống thuốc – tái khám – tiêm chủng, chỉ số vượt ngưỡng được báo ngay cho điều dưỡng.</p>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px', flex: '1' }}>
+            <div className="w-stack-sm" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px', flex: '1' }}>
               <div style={{ background: 'var(--feature)', color: 'var(--feature-text)', borderRadius: '18px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <span style={{ fontSize: '11px', fontWeight: '600', letterSpacing: '1px', color: 'var(--feature-accent)' }}>NHÓM CHĂM SÓC</span>
                 <CareTeamPerson person={careDoctor} photo={CARE_PHOTO.doctor} role="Bác sĩ gia đình chính" prefix="BS." profile={(doctors || []).some((d) => d.id === careDoctor?.id)} />

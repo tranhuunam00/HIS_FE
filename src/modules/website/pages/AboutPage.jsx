@@ -74,7 +74,7 @@ export default function AboutPage() {
 
   return (
     <main style={{ maxWidth: '1280px', margin: '0 auto', padding: '32px 24px 96px' }}>
-      <div className="bento" style={{ display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: '16px' }}>
+      <div className="bento w-ab-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: '16px' }}>
         <div id="su-menh" style={{ gridColumn: 'span 8', gridRow: 'span 2', background: 'var(--feature)', color: 'var(--feature-text)', borderRadius: '28px', padding: '48px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '32px', minHeight: '440px' }}>
           <span style={{ ...EYEBROW, color: 'var(--feature-accent)' }}>Về D-CARE · Sứ mệnh</span>
           <h1 style={{ margin: '0', fontSize: '60px', lineHeight: '1.04', letterSpacing: '-2px', fontWeight: '700', maxWidth: '640px' }}>{about.mission || '…'}</h1>
@@ -149,7 +149,7 @@ export default function AboutPage() {
 
         <Head id="lanh-dao" eyebrow="Đội ngũ lãnh đạo" title="Những người dẫn dắt D-CARE" />
         {leaders.map((l, i) => (
-          <div key={`${l.role}-${i}`} style={{ ...CARD, gridColumn: 'span 3', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div key={`${l.role}-${i}`} className="w-ab-half" style={{ ...CARD, gridColumn: 'span 3', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <img src={l.img} alt={l.name || `Ảnh minh họa – ${l.role}`} style={{ ...IMG, borderRadius: '18px' }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', padding: '0 4px 4px' }}>
               <strong style={{ fontSize: '16px', color: l.name ? undefined : 'var(--muted)' }}>{l.name ? String(l.name).toUpperCase() : PENDING}</strong>
@@ -160,7 +160,7 @@ export default function AboutPage() {
 
         <Head id="hoi-dong" eyebrow="Hội đồng chuyên môn" title="12 hội đồng chuyên ngành bảo đảm chất lượng chuyên môn" sub="Mỗi hội đồng do một chuyên gia đầu ngành làm chủ tịch, duyệt phác đồ, quy trình chuẩn và nội dung y khoa của nhóm chuyên khoa mình." />
         {SPECIALTY_GROUPS.map((g, i) => (
-          <div key={g.name} className="w-ab-council" style={{ ...CARD, gridColumn: 'span 2', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div key={g.name} className="w-ab-council w-ab-half" style={{ ...CARD, gridColumn: 'span 2', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <img src={COUNCIL_ART[i % COUNCIL_ART.length]} alt={`Ảnh minh họa – Chủ tịch Hội đồng chuyên môn ${g.name}`} style={{ ...IMG, borderRadius: '14px' }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', padding: '0 2px 2px' }}>
               <span style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--accent-ink)' }}>{g.name}</span>

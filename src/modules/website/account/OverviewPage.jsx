@@ -74,6 +74,7 @@ export default function OverviewPage() {
           <button
             type="button"
             onClick={() => openAppointment(next)}
+            className="w-next-card"
             style={{ gridColumn: 'span 2', background: 'var(--feature)', color: 'var(--feature-text)', borderRadius: '20px', padding: '24px', border: '0', font: 'inherit', textAlign: 'left', cursor: 'pointer', display: 'flex', gap: '20px', alignItems: 'center' }}
           >
             <span style={{ width: '72px', height: '72px', borderRadius: '18px', background: 'var(--feature-2)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' }}>
@@ -92,7 +93,7 @@ export default function OverviewPage() {
             <span style={{ marginLeft: 'auto', height: '44px', padding: '0 16px', borderRadius: '12px', background: 'var(--feature-accent)', color: '#062033', fontWeight: '700', fontSize: '14px', display: 'flex', alignItems: 'center', flex: '0 0 auto' }}>Xem chi tiết</span>
           </button>
         ) : (
-          <A href="/dat-lich" style={{ gridColumn: 'span 2', background: 'var(--feature)', color: 'var(--feature-text)', borderRadius: '20px', padding: '24px', textDecoration: 'none', display: 'flex', gap: '20px', alignItems: 'center' }}>
+          <A href="/dat-lich" className="w-next-card" style={{ gridColumn: 'span 2', background: 'var(--feature)', color: 'var(--feature-text)', borderRadius: '20px', padding: '24px', textDecoration: 'none', display: 'flex', gap: '20px', alignItems: 'center' }}>
             <span style={{ width: '72px', height: '72px', borderRadius: '18px', background: 'var(--feature-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto', color: 'var(--feature-accent)' }}>
               <Icon name="calendar" size={30} />
             </span>
