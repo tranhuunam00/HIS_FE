@@ -64,6 +64,8 @@ function calendarLink({ title, date, time, location, details }) {
 }
 
 /** W4.3 Đặt lịch khám (4 bước). */
+const PROFILES_LOADING = 'Đang tải hồ sơ của bạn, vui lòng chờ giây lát.';
+
 export default function BookingPage() {
   const { session } = useOutletContext();
   const soon = useSoon();
@@ -88,7 +90,8 @@ export default function BookingPage() {
   const [fullSlots, setFullSlots] = useState(() => new Set());
   const timeWindow = useRef({ after: params.get('after'), before: params.get('before') });
 
-  const [profiles, setProfiles] = useState([]);
+  // null = đang tải hồ sơ của tài khoản (chưa biết có hồ sơ hay không)
+  const [profiles, setProfiles] = useState(null);
   const [profileId, setProfileId] = useState('');
   const [who, setWho] = useState(0);
   const [fullName, setFullName] = useState('');
@@ -140,6 +143,7 @@ export default function BookingPage() {
         if (!alive) return;
         setProfiles(list);
         if (list[0]) pickProfile(list[0]);
+        setError((e) => (e === PROFILES_LOADING ? '' : e));
       })
       .catch(() => alive && setProfiles([]));
     return () => {
@@ -147,7 +151,8 @@ export default function BookingPage() {
     };
   }, [session]);
 
-  const myProfiles = session ? profiles : [];
+  const profilesLoading = !!session && profiles === null;
+  const myProfiles = session ? profiles || [] : [];
   const profile = myProfiles.find((p) => p.id === profileId);
   function pickProfile(p) {
     setProfileId(p.id);
@@ -271,6 +276,7 @@ export default function BookingPage() {
       if (!time) return 'Ngày này đã hết giờ trống, vui lòng chọn ngày khác.';
     }
     if (step === 2) {
+      if (profilesLoading) return PROFILES_LOADING;
       if (myProfiles.length && !profile) return 'Vui lòng chọn hồ sơ người khám.';
       if (!myProfiles.length && !fullName.trim()) return 'Vui lòng nhập họ tên người khám.';
       if (!PHONE_PATTERN.test(phone.replace(/\D/g, ''))) return 'Số điện thoại liên hệ gồm 10 chữ số, bắt đầu bằng 0.';
@@ -626,7 +632,11 @@ export default function BookingPage() {
                     <h1 style={H1}>Thông tin người đi khám</h1>
                     <p style={{ ...LEAD, fontSize: '14px' }}>{session ? 'Chọn hồ sơ trong tài khoản của bạn.' : 'Không cần tạo tài khoản. Hồ sơ được tạo tự động bằng số điện thoại và đồng bộ vào app.'}</p>
                   </div>
-                  {myProfiles.length > 0 ? (
+                  {profilesLoading ? (
+                    <p style={{ ...LEAD, fontSize: '14px' }} role="status">
+                      Đang tải hồ sơ của bạn…
+                    </p>
+                  ) : myProfiles.length > 0 ? (
                     <>
                       <div role="group" aria-label="Hồ sơ" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                         {myProfiles.map((p) => (
