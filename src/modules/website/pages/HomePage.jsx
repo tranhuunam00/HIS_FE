@@ -4,7 +4,7 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import LibraryReader from '../components/LibraryReader';
 import { readerItem, toArticle, toInfographic, toSeason } from '../libraryContent';
 import { REGIONS, branchCoords, branchRegion, distanceKm, formatKm, provinceInfo } from '../data/regions';
-import { doctorArtOf, doctorName, primaryAssignment, profileScore } from '../doctorUtils';
+import { doctorArtOf, doctorIllustration, doctorName, primaryAssignment, profileScore } from '../doctorUtils';
 import { useAsync, useSiteSettings } from '../hooks';
 import { QUICK_NEEDS, QUICK_TIMES } from '../data/booking';
 import { TOOLS, TOOL_GROUPS } from '../data/screeningTools';
@@ -12,7 +12,7 @@ import { WEB_ROUTES } from '../data/site';
 import { webApi, getWebSession, onWebSessionChange } from '../services/webApi';
 import { addDays, branchAddress, toDateKey, toMinutes } from '../utils';
 import VnMap from '../design/VnMap';
-import { A, Badge, CheckItem, HeadLink, Icon, IconBox, SectionHead } from '../design/kit';
+import { A, PhotoImg, Badge, CheckItem, HeadLink, Icon, IconBox, SectionHead } from '../design/kit';
 import { BENTO, CARD, SECTION } from '../design/tokens';
 import { useUserLocation } from '../design/hooks';
 
@@ -418,7 +418,7 @@ function CareTeamPerson({ person, photo, role, prefix, profile }) {
   const name = `${prefix} ${bareName(person.fullName || doctorName(person))}`.toUpperCase();
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-      <img src={person.avatarUrl || photo} alt="" width="40" height="40" style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover', display: 'block', flex: '0 0 auto' }} />
+      <PhotoImg src={person.avatarUrl} fallback={photo} width="40" height="40" style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover', display: 'block', flex: '0 0 auto' }} />
       <span style={{ display: 'flex', flexDirection: 'column' }}>
         <strong style={{ fontSize: '15px' }}>
           {profile && person.id ? (
@@ -683,7 +683,7 @@ export default function HomePage() {
             const line = [a?.specialtyName, a?.branchName].filter(Boolean).join(' · ');
             return (
               <div key={d.id} style={{ gridColumn: 'span 3', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: '24px', padding: '20px', boxShadow: 'var(--shadow)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <img src={doctorArtOf(d, i)} alt="" style={{ width: '100%', aspectRatio: '4 / 3', borderRadius: '16px', objectFit: 'cover', display: 'block' }} />
+                <PhotoImg src={doctorArtOf(d, i)} fallback={doctorIllustration(d, i)} alt="" style={{ width: '100%', aspectRatio: '4 / 3', borderRadius: '16px', objectFit: 'cover', display: 'block' }} />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <strong style={{ fontSize: '16px' }}>
                     <A href={`${WEB_ROUTES.DOCTORS}/${d.id}`} style={nameLink}>

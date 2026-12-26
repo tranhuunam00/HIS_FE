@@ -2,11 +2,11 @@ import { toDisplayUrl } from '../../utils/fileUrl';
 import { DOCTOR_ART } from './data/site';
 
 /** Ảnh bác sĩ: ảnh thật nếu có, không thì ảnh minh họa theo giới tính (xoay vòng để không trùng). */
-export const doctorArtOf = (d, i = 0) => {
-  if (d?.avatarUrl) return toDisplayUrl(d.avatarUrl);
+export const doctorIllustration = (d, i = 0) => {
   const list = DOCTOR_ART[d?.gender] || [...DOCTOR_ART.FEMALE, ...DOCTOR_ART.MALE];
   return list[i % list.length];
 };
+export const doctorArtOf = (d, i = 0) => (d?.avatarUrl ? toDisplayUrl(d.avatarUrl) : doctorIllustration(d, i));
 
 export const primaryAssignment = (d) => (d?.assignments || []).find((a) => a.isPrimary) || d?.assignments?.[0] || null;
 

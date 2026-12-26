@@ -2,7 +2,7 @@ import { PILLARS, WEB_ROUTES } from '../data/site';
 import { SPECIALTY_GROUPS } from '../data/booking';
 import { webApi } from '../services/webApi';
 import { useAsync } from '../hooks';
-import { A, Icon } from '../design/kit';
+import { A, Icon, PhotoImg } from '../design/kit';
 
 const PENDING = 'Đang cập nhật';
 const EYEBROW = { fontSize: '12px', fontWeight: '600', letterSpacing: '1.4px', textTransform: 'uppercase', color: 'var(--accent-ink)' };
@@ -49,8 +49,8 @@ export default function AboutPage() {
   const history = Array.isArray(s.history) ? s.history : [];
   const configured = Array.isArray(s.leaders) ? s.leaders : [];
   const leaders = configured.length
-    ? configured.map((l, i) => ({ name: l.name, role: l.role, img: l.photoUrl || LEADER_SLOTS[i % LEADER_SLOTS.length].img }))
-    : LEADER_SLOTS.map((l) => ({ ...l, name: '' }));
+    ? configured.map((l, i) => ({ name: l.name, role: l.role, img: l.photoUrl, art: LEADER_SLOTS[i % LEADER_SLOTS.length].img }))
+    : LEADER_SLOTS.map((l) => ({ ...l, art: l.img, name: '' }));
   const legal = s.legal || {};
   const st = stats.data;
   const num = (v) => (st ? (v ?? 0) : '…');
@@ -150,7 +150,7 @@ export default function AboutPage() {
         <Head id="lanh-dao" eyebrow="Đội ngũ lãnh đạo" title="Những người dẫn dắt D-CARE" />
         {leaders.map((l, i) => (
           <div key={`${l.role}-${i}`} className="w-ab-half" style={{ ...CARD, gridColumn: 'span 3', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <img src={l.img} alt={l.name || `Ảnh minh họa – ${l.role}`} style={{ ...IMG, borderRadius: '18px' }} />
+            <PhotoImg src={l.img} fallback={l.art} alt={l.name || `Ảnh minh họa – ${l.role}`} style={{ ...IMG, borderRadius: '18px' }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', padding: '0 4px 4px' }}>
               <strong style={{ fontSize: '16px', color: l.name ? undefined : 'var(--muted)' }}>{l.name ? String(l.name).toUpperCase() : PENDING}</strong>
               <span style={{ fontSize: '13px', color: 'var(--muted)' }}>{l.role}</span>

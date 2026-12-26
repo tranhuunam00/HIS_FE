@@ -3,11 +3,11 @@ import { useSearchParams } from 'react-router-dom';
 import BranchLiveTable from '../components/BranchLiveTable';
 import { WEB_ROUTES } from '../data/site';
 import { branchCoords, distanceKm, formatKm } from '../data/regions';
-import { doctorArtOf, doctorLine, doctorName, doctorTags, primaryAssignment } from '../doctorUtils';
+import { doctorArtOf, doctorIllustration, doctorLine, doctorName, doctorTags, primaryAssignment } from '../doctorUtils';
 import { webApi } from '../services/webApi';
 import { useAsync, useContact } from '../hooks';
 import { toMinutes } from '../utils';
-import { A, Icon } from '../design/kit';
+import { A, PhotoImg, Icon } from '../design/kit';
 import { useUserLocation } from '../design/hooks';
 
 /** Thứ trong tuần theo lịch làm việc ở backend (tên tiếng Anh). */
@@ -67,7 +67,7 @@ function DoctorDetail({ doctor, index }) {
   return (
     <div className="bento" style={{ gridColumn: 'span 8', alignSelf: 'start', display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0, 1fr))', gap: '16px' }}>
       <div style={{ gridColumn: 'span 8', background: 'var(--feature)', color: 'var(--feature-text)', borderRadius: '24px', padding: '28px', display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'center' }}>
-        <img src={doctorArtOf(doctor, index)} alt={`Ảnh ${name}`} width="112" height="112" style={{ width: '112px', height: '112px', borderRadius: '28px', objectFit: 'cover', display: 'block', flex: '0 0 auto' }} />
+        <PhotoImg src={doctorArtOf(doctor, index)} fallback={doctorIllustration(doctor, index)} alt={`Ảnh ${name}`} width="112" height="112" style={{ width: '112px', height: '112px', borderRadius: '28px', objectFit: 'cover', display: 'block', flex: '0 0 auto' }} />
         <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <span style={{ alignSelf: 'flex-start', fontSize: '12px', fontWeight: '600', padding: '4px 10px', borderRadius: '999px', ...(doctor.acceptingFamilies ? { background: 'var(--feature-accent)', color: '#062033' } : { background: 'var(--feature-2)', color: 'var(--feature-muted)' }) }}>
             {doctor.acceptingFamilies ? 'Đang nhận hộ gia đình mới' : 'Đã đủ số hộ phụ trách'}
@@ -339,7 +339,7 @@ export default function DoctorsPage() {
             const on = selected?.id === d.id;
             return (
               <button key={d.id} type="button" onClick={() => select(d.id)} aria-pressed={on} style={itemStyle(on)}>
-                <img src={doctorArtOf(d, i)} alt="" width="52" height="52" style={{ width: '52px', height: '52px', borderRadius: '16px', objectFit: 'cover', display: 'block', flex: '0 0 auto' }} />
+                <PhotoImg src={doctorArtOf(d, i)} fallback={doctorIllustration(d, i)} alt="" width="52" height="52" style={{ width: '52px', height: '52px', borderRadius: '16px', objectFit: 'cover', display: 'block', flex: '0 0 auto' }} />
                 <span style={{ display: 'flex', flexDirection: 'column', gap: '4px', textAlign: 'left', flex: '1', minWidth: '0' }}>
                   <strong style={{ fontSize: '15px' }}>{doctorName(d).toUpperCase()}</strong>
                   <span style={{ fontSize: '13px', lineHeight: '1.4', color: 'var(--muted)' }}>{[doctorLine(d) || 'Đang cập nhật phân công', kmLabel(doctorKm(d))].filter(Boolean).join(' · ')}</span>

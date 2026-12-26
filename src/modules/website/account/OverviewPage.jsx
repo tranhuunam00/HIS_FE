@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { A, Icon } from '../design/kit';
+import { A, Icon, PhotoImg } from '../design/kit';
 import { webApi } from '../services/webApi';
 import { DOCTOR_ART } from '../data/site';
 import { AccountHead, MemberAvatar } from './AccountShell';
@@ -10,7 +10,6 @@ import {
 const TILE = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: '20px', padding: '18px', textDecoration: 'none', color: 'var(--text)', display: 'flex', flexDirection: 'column', gap: '10px' };
 const TILE_ICON = { width: '40px', height: '40px', borderRadius: '12px', background: 'var(--accent-soft)', color: 'var(--accent-ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' };
 
-const staffPhoto = (s, fallback) => s?.avatarUrl || fallback;
 
 /** Thành viên ngắn gọn: tên cuối (vd "Lan") để ghép câu. */
 const shortName = (p) => String(p?.fullName || '').trim().split(/\s+/).pop() || '';
@@ -221,7 +220,7 @@ export default function OverviewPage() {
               .filter(([s]) => s)
               .map(([s, role, art]) => (
                 <div key={s.id} style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                  <img src={staffPhoto(s, art)} alt="" width="48" height="48" style={{ width: '48px', height: '48px', borderRadius: '14px', objectFit: 'cover', display: 'block' }} />
+                  <PhotoImg src={s.avatarUrl} fallback={art} width="48" height="48" style={{ width: '48px', height: '48px', borderRadius: '14px', objectFit: 'cover', display: 'block' }} />
                   <span style={{ display: 'flex', flexDirection: 'column' }}>
                     <strong style={{ fontSize: '14px' }}>
                       <A href={`/bac-si/${s.id}`} style={LINK}>

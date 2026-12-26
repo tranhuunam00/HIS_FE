@@ -4,10 +4,10 @@ import { Camera, Check, ChevronLeft, ShieldCheck, UserRound, X } from 'lucide-re
 import { BOOKING_GROUPS, BOOKING_ITEM_NOTES, BOOKING_MODES, BOOKING_STEPS, DAYS_AHEAD, normName, REHAB_ITEM, SLOT_MINUTES, SYMPTOM_CHIPS } from '../data/booking';
 import { WEB_ROUTES } from '../data/site';
 import { REGIONS, branchRegion } from '../data/regions';
-import { doctorArtOf, doctorName, doctorTags } from '../doctorUtils';
+import { doctorArtOf, doctorIllustration, doctorName, doctorTags } from '../doctorUtils';
 import { webApi } from '../services/webApi';
 import { addDays, fullDate, parseDateKey, shortDay, toDateKey, toHHMM, toMinutes, WEEKDAY_SHORT } from '../utils';
-import { A } from '../design/kit';
+import { A, PhotoImg } from '../design/kit';
 import { useSoon } from '../design/hooks';
 
 /** Khung 30 phút theo giờ mở cửa của chi nhánh (ca khám kết thúc trước giờ đóng cửa). Chi nhánh chưa khai giờ thì không có giờ trống. */
@@ -561,7 +561,7 @@ export default function BookingPage() {
                           const line = (pub && (doctorTags(pub).join(', ') || pub.specialtyGroup)) || specialties.find((s) => (d.assignments || []).some((a) => a.specialtyId === s.id && a.branchId === branchId))?.name || 'Bác sĩ gia đình';
                           return (
                             <button key={d.id} type="button" aria-pressed={d.id === doctorSel} onClick={() => setDoctorId(d.id)} style={{ padding: '12px', borderRadius: '14px', font: 'inherit', cursor: 'pointer', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '6px', ...sel(d.id === doctorSel) }}>
-                              <img src={doctorArtOf(d, i)} alt="" width="44" height="44" style={{ width: '44px', height: '44px', borderRadius: '12px', objectFit: 'cover', display: 'block' }} />
+                              <PhotoImg src={doctorArtOf(d, i)} fallback={doctorIllustration(d, i)} alt="" width="44" height="44" style={{ width: '44px', height: '44px', borderRadius: '12px', objectFit: 'cover', display: 'block' }} />
                               <strong style={{ fontSize: '13px', lineHeight: '1.35' }}>{doctorName(pub || d).toUpperCase()}</strong>
                               <span style={{ fontSize: '12px', lineHeight: '1.4', color: 'var(--muted)', fontWeight: '400' }}>{line}</span>
                             </button>

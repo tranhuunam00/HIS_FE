@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { A } from '../design/kit';
+import { A, PhotoImg } from '../design/kit';
 import { useSoon } from '../design/hooks';
 import { webApi } from '../services/webApi';
 import { DOCTOR_ART } from '../data/site';
@@ -107,7 +107,7 @@ export default function TelehealthPage() {
     ['other', 'Ảnh, tài liệu khác', 'Tải lên từ máy'],
   ];
   const nameOf = (id) => patients.find((p) => p.id === id)?.fullName || '';
-  const photo = doctor?.avatarUrl || (doctor?.gender === 'MALE' ? DOCTOR_ART.MALE[0] : DOCTOR_ART.FEMALE[0]);
+  const art = doctor?.gender === 'MALE' ? DOCTOR_ART.MALE[0] : DOCTOR_ART.FEMALE[0];
   const checks = [
     ['Camera', devices.camera],
     ['Micro', devices.mic],
@@ -121,7 +121,7 @@ export default function TelehealthPage() {
       <div className="w-acc-grid2" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)', gap: '16px', alignItems: 'start' }}>
         <section style={{ ...CARD, gap: '16px' }}>
           <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-            <img src={photo} alt="" width="64" height="64" style={{ width: '64px', height: '64px', borderRadius: '18px', objectFit: 'cover', display: 'block' }} />
+            <PhotoImg src={doctor?.avatarUrl} fallback={art} width="64" height="64" style={{ width: '64px', height: '64px', borderRadius: '18px', objectFit: 'cover', display: 'block' }} />
             <span style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '0' }}>
               <span style={{ fontSize: '12px', fontWeight: '600', letterSpacing: '1px', color: 'var(--accent-ink)' }}>
                 {next ? `LỊCH HẸN · ${weekday(apptAt(next))} ${dayMonth(apptAt(next))} ${hhmm(next.startTime)}` : 'PHIÊN TƯ VẤN · BÁC SĨ GIA ĐÌNH'}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, Outlet, useLocation, useOutletContext } from 'react-router-dom';
 import { A, Icon } from '../design/kit';
 import { initials } from '../design/tokens';
+import { toDisplayUrl } from '../../../utils/fileUrl';
 import { WEB_ROUTES } from '../data/site';
 import { ageAt, loadAccountData, relationOf } from './accountData';
 import { AppointmentModal, VisitModal } from './Modals';
@@ -29,7 +30,9 @@ const memberStyle = (on) => ({
 /** Ảnh đại diện thành viên: ảnh hồ sơ, nếu không có thì chữ viết tắt. */
 export function MemberAvatar({ patient, size = 36, radius = '50%' }) {
   const box = { width: `${size}px`, height: `${size}px`, borderRadius: radius, flex: '0 0 auto', display: 'block' };
-  if (patient?.avatarUrl) return <img src={patient.avatarUrl} alt="" width={size} height={size} referrerPolicy="no-referrer" style={{ ...box, objectFit: 'cover' }} />;
+  const url = toDisplayUrl(patient?.avatarUrl);
+  const [failed, setFailed] = useState('');
+  if (url && failed !== url) return <img src={url} alt="" width={size} height={size} referrerPolicy="no-referrer" onError={() => setFailed(url)} style={{ ...box, objectFit: 'cover' }} />;
   return (
     <span aria-hidden="true" style={{ ...box, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--accent-soft)', color: 'var(--accent-ink)', fontWeight: '700', fontSize: `${Math.round(size * 0.36)}px` }}>
       {initials(patient?.fullName) || '?'}

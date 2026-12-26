@@ -1,7 +1,9 @@
 /* Bộ công cụ dựng trang website theo bản thiết kế D-CARE (Website · 32 bảng W1.1–W7.10).
  * Markup trong các trang giữ nguyên style nội tuyến của thiết kế để khớp từng điểm ảnh;
  * màu lấy từ biến CSS (--bg, --accent…) khai báo ở website.css theo chế độ sáng/tối. */
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { toDisplayUrl } from '../../../utils/fileUrl';
 import { ICON_PATHS } from './tokens';
 
 /** Liên kết: đường dẫn nội bộ đi qua router, còn lại (tel:, mailto:, http…) là thẻ a thường. */
@@ -88,4 +90,15 @@ export function CheckItem({ children, color = 'var(--accent)', style }) {
       <span>{children}</span>
     </li>
   );
+}
+
+/**
+ * Ảnh từ kho lưu trữ (ảnh bác sĩ, thành viên): trang chạy https thì link http của kho được đổi sang proxy /storage
+ * (trình duyệt chặn ảnh http trong trang https); ảnh lỗi hoặc không có thì hiện ảnh dự phòng.
+ */
+export function PhotoImg({ src, fallback, alt = '', ...rest }) {
+  const url = toDisplayUrl(src) || fallback;
+  const [failed, setFailed] = useState('');
+  const shown = failed === url && fallback ? fallback : url;
+  return <img {...rest} alt={alt} src={shown} onError={() => url !== fallback && setFailed(url)} />;
 }

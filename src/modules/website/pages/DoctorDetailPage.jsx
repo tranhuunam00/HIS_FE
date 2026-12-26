@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { WEB_ROUTES } from '../data/site';
 import { DAYS_AHEAD, SLOT_MINUTES } from '../data/booking';
-import { doctorArtOf, doctorName, doctorPrefix, doctorTags, primaryAssignment } from '../doctorUtils';
+import { doctorArtOf, doctorIllustration, doctorName, doctorPrefix, doctorTags, primaryAssignment } from '../doctorUtils';
 import { webApi } from '../services/webApi';
 import { useAsync, useContact } from '../hooks';
 import { addDays, toDateKey, toHHMM, toMinutes, WEEKDAY_SHORT } from '../utils';
-import { A, Icon } from '../design/kit';
+import { A, PhotoImg, Icon } from '../design/kit';
 import { useSoon } from '../design/hooks';
 
 const DOW_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -175,7 +175,7 @@ export default function DoctorDetailPage() {
       </nav>
 
       <section aria-label="Thông tin chính" style={{ background: 'var(--feature)', color: 'var(--feature-text)', borderRadius: '28px', padding: '32px', display: 'flex', flexWrap: 'wrap', gap: '28px', alignItems: 'center' }}>
-        <img src={doctorArtOf(doctor)} alt={`Ảnh ${name}`} width="148" height="148" style={{ width: '148px', height: '148px', borderRadius: '36px', objectFit: 'cover', display: 'block', flex: '0 0 auto', background: 'var(--surface-2)' }} />
+        <PhotoImg src={doctorArtOf(doctor)} fallback={doctorIllustration(doctor)} alt={`Ảnh ${name}`} width="148" height="148" style={{ width: '148px', height: '148px', borderRadius: '36px', objectFit: 'cover', display: 'block', flex: '0 0 auto', background: 'var(--surface-2)' }} />
         <div style={{ flex: '1 1 380px', display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '0' }}>
           <span style={{ alignSelf: 'flex-start', fontSize: '12px', fontWeight: '600', padding: '4px 10px', borderRadius: '999px', ...(statusOn ? { background: 'var(--feature-accent)', color: '#062033' } : { background: 'var(--feature-2)', color: 'var(--feature-muted)' }) }}>{statusText}</span>
           <h1 style={{ margin: '0', fontSize: '40px', lineHeight: '1.08', letterSpacing: '-1.2px', fontWeight: '700' }}>{name}</h1>
@@ -323,7 +323,7 @@ export default function DoctorDetailPage() {
             <h2 style={{ ...H2, fontSize: '16px' }}>Bác sĩ khác tại {a?.branchName || 'D-CARE'}</h2>
             {colleagues.map((c, i) => (
               <A key={c.id} href={`/bac-si/${c.id}`} style={{ display: 'flex', gap: '12px', alignItems: 'center', padding: '10px', borderRadius: '14px', border: '1px solid var(--line)', textDecoration: 'none', color: 'var(--text)' }}>
-                <img src={doctorArtOf(c, i + 1)} alt="" width="44" height="44" style={{ width: '44px', height: '44px', borderRadius: '12px', objectFit: 'cover', display: 'block', flex: '0 0 auto' }} />
+                <PhotoImg src={doctorArtOf(c, i + 1)} fallback={doctorIllustration(c, i + 1)} alt="" width="44" height="44" style={{ width: '44px', height: '44px', borderRadius: '12px', objectFit: 'cover', display: 'block', flex: '0 0 auto' }} />
                 <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '0' }}>
                   <strong style={{ fontSize: '13px' }}>{doctorName(c).toUpperCase()}</strong>
                   <span style={{ fontSize: '12px', color: 'var(--muted)' }}>{[c.specialtyGroup || primaryAssignment(c)?.specialtyName || 'Bác sĩ', a?.branchName].filter(Boolean).join(' · ')}</span>
